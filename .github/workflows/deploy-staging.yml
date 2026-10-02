@@ -45,7 +45,8 @@ jobs:
       - name: Publier la PWA et la config
         run: |
           rsync -az --delete apps/pwa/dist/ bazila@${{ secrets.STAGING_HOST }}:/opt/bazila/www/
-          rsync -az infra/docker-compose.staging.yml infra/scripts/deploy-staging.sh bazila@${{ secrets.STAGING_HOST }}:/opt/bazila/
+          rsync -az infra/docker-compose.staging.yml infra/scripts/deploy-staging.sh infra/scripts/garage-init.sh bazila@${{ secrets.STAGING_HOST }}:/opt/bazila/
+          rsync -az infra/garage/ bazila@${{ secrets.STAGING_HOST }}:/opt/bazila/garage/
           rsync -az infra/caddy/ bazila@${{ secrets.STAGING_HOST }}:/opt/bazila/caddy/
       - name: Déployer l'API
         run: ssh bazila@${{ secrets.STAGING_HOST }} 'echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin >/dev/null && bash /opt/bazila/deploy-staging.sh ${{ github.sha }}'

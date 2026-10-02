@@ -42,7 +42,7 @@ L'application est une PWA (ADR 001). Il faut une stack qui tienne le budget de p
 | Jobs et planification | **pg-boss** (file d'attente dans Postgres) : expiration des offres, relances Click & Collect, envoi SMS et push, rapports journaliers, exports. Pas de Redis. |
 | Authentification | Maison : OTP SMS, PIN haché **argon2id**, passkeys via **SimpleWebAuthn**, JWT d'accès 15 min + refresh token rotatif en cookie `HttpOnly; Secure; SameSite=Lax`, multi-compte par appareil. |
 | Push | **web-push** (VAPID). |
-| Fichiers | Stockage S3-compatible : **MinIO** auto-hébergé au MVP, avec sauvegarde externe quotidienne ; migration vers un stockage objet managé si le volume de photos KYC/produits l'exige. |
+| Fichiers | Stockage S3-compatible : **Garage** (dxflrs/garage) auto-hébergé au MVP, nœud unique, avec sauvegarde externe quotidienne ; migration vers un stockage objet managé si le volume de photos KYC/produits l'exige. MinIO était prévu, mais ses images Docker publiques ne sont plus distribuées (constaté au déploiement du 2026-10-02). |
 | Paiements | **Wave Business API** en direct (voir ci-dessous). |
 | SMS | Fournisseur à valider par un test de délivrabilité au Sénégal (API Orange SMS ou agrégateur local). Abstraction `SmsProvider` pour en changer sans toucher au métier. |
 | Observabilité | **Sentry** front et back, logs structurés **pino**, métriques de base exposées pour Uptime Kuma. |
@@ -61,12 +61,12 @@ L'application est une PWA (ADR 001). Il faut une stack qui tienne le budget de p
 
 **Décision.**
 
-- **Staging BAZILA sur ce VPS, en cohabitation.** Stack Docker Compose isolée (`/opt/bazila`), réseau Docker interne, aucun port publié : `api`, `postgres`, `minio`. Caddy système reste l'unique point d'entrée ; on **ajoute** des blocs de site au Caddyfile sans toucher au bloc existant, après sauvegarde du fichier.
+- **Staging BAZILA sur ce VPS, en cohabitation.** Stack Docker Compose isolée (`/opt/bazila`), réseau Docker interne, aucun port publié : `api`, `postgres`, `garage`. Caddy système reste l'unique point d'entrée ; on **ajoute** des blocs de site au Caddyfile sans toucher au bloc existant, après sauvegarde du fichier.
 - **Production sur un VPS dédié** (KVM 2 minimum : 2 vCPU, 8 Go) commandé à l'approche du lancement. La même stack Compose et le même pipeline s'y déploient sans changement de code.
 - **Domaines de staging** : le propriétaire n'a pas la main sur les DNS de `chuckoumar.tech`. On utilise **sslip.io**, service DNS public gratuit qui encode l'IP dans le nom : `bazila.2-24-110-184.sslip.io` (PWA) et `api-bazila.2-24-110-184.sslip.io` (API). HTTPS indispensable (passkeys, service worker, caméra, push exigent un contexte sécurisé) : Caddy obtient les certificats via Let's Encrypt avec repli ZeroSSL. Limites : sslip.io n'est pas dans la Public Suffix List, les quotas Let's Encrypt sont partagés avec les autres utilisateurs du service ; les passkeys de staging sont liées à ce nom et ne seront pas transférables. Le domaine définitif arrive avec la production.
-- Limites de ressources Compose : API 512 Mo, Postgres 512 Mo, MinIO 256 Mo, pour ne jamais asphyxier n8n.
+- Limites de ressources Compose : API 512 Mo, Postgres 512 Mo, Garage 256 Mo, pour ne jamais asphyxier n8n.
 - La PWA est servie par Caddy (fichiers statiques, Brotli, cache long sur les assets hachés). Cloudflare en proxy gratuit reste recommandé pour la production.
-- **Sauvegardes** : `pg_dump` quotidien et copie des objets MinIO vers un stockage externe au VPS, en plus des sauvegardes hebdomadaires Hostinger. Test de restauration mensuel avant la mise en production.
+- **Sauvegardes** : `pg_dump` quotidien et copie des objets Garage vers un stockage externe au VPS, en plus des sauvegardes hebdomadaires Hostinger. Test de restauration mensuel avant la mise en production.
 - **Environnements** : `dev` en local via Docker Compose ; `staging` sur ce VPS ; `prod` sur le VPS dédié. Déploiement par **GitHub Actions** : build des images, push vers GHCR, `docker compose pull && up -d` via SSH.
 - **Secrets** : fichiers `.env` sur le VPS, hors Git ; clés Wave et SMS uniquement sur `prod`.
 

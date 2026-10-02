@@ -32,7 +32,8 @@ Prérequis : Node 22+, Docker. pnpm est fourni par Corepack.
 ```bash
 corepack enable
 pnpm install
-pnpm db:up                 # Postgres + MinIO en conteneurs
+pnpm db:up                 # Postgres + Garage (S3) en conteneurs
+pnpm s3:init               # bucket et clé S3 de dev (une fois)
 cp .env.example apps/api/.env
 pnpm --filter @bazila/api db:migrate
 pnpm dev                   # API sur :3001, PWA sur :5173 (proxy /api → API)

@@ -11,7 +11,8 @@ services:
       NODE_ENV: staging
       PORT: '3001'
       DATABASE_URL: postgres://bazila:${POSTGRES_PASSWORD}@postgres:5432/bazila
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://garage:3900
+      S3_REGION: garage
     ports: ['127.0.0.1:3001:3001']
     depends_on:
       postgres: { condition: service_healthy }
@@ -41,15 +42,21 @@ services:
       retries: 10
     deploy: { resources: { limits: { memory: 512M } } }
     command: ['postgres', '-c', 'shared_buffers=128MB', '-c', 'max_connections=40']
-  minio:
-    image: minio/minio:latest
+  garage:
+    image: dxflrs/garage:v2.1.0
     restart: unless-stopped
-    command: server /data
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
-    volumes: [miniodata:/data]
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      S3_BUCKET: ${S3_BUCKET}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - garagemeta:/var/lib/garage/meta
+      - garagedata:/var/lib/garage/data
     deploy: { resources: { limits: { memory: 256M } } }
 volumes:
   pgdata:
-  miniodata:
+  garagemeta:
+  garagedata:

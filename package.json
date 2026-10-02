@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose -f infra/docker-compose.dev.yml up -d",
     "db:down": "docker compose -f infra/docker-compose.dev.yml down",
-    "sync:issues": "python3 scripts/sync_issues.py"
+    "sync:issues": "python3 scripts/sync_issues.py",
+    "s3:init": "bash infra/scripts/garage-init.sh"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

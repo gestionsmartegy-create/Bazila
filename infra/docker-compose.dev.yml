@@ -13,14 +13,21 @@ services:
       test: ['CMD-SHELL', 'pg_isready -U bazila']
       interval: 5s
       retries: 10
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  garage:
+    image: dxflrs/garage:v2.1.0
     environment:
-      MINIO_ROOT_USER: bazila
-      MINIO_ROOT_PASSWORD: bazila-dev-secret
-    ports: ['9000:9000', '9001:9001']
-    volumes: [miniodata:/data]
+      GARAGE_RPC_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      GARAGE_ADMIN_TOKEN: dev-admin-token
+      S3_BUCKET: bazila
+      S3_ACCESS_KEY: GK0123456789abcdef01234567
+      S3_SECRET_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    ports: ['3900:3900']
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - garagemeta:/var/lib/garage/meta
+      - garagedata:/var/lib/garage/data
+    # Après le premier `pnpm db:up` : pnpm s3:init
 volumes:
   pgdata:
-  miniodata:
+  garagemeta:
+  garagedata:
