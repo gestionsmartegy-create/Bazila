@@ -1,0 +1,35 @@
+name: User story
+description: Une fonctionnalité vue par un utilisateur BAZILA
+title: "US-XXX-000 · "
+labels: ["type:user-story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      description: En tant que… je veux… afin de…
+      placeholder: "**En tant que** acheteur, **je veux** … **afin de** …"
+    validations:
+      required: true
+  - type: input
+    id: figma
+    attributes:
+      label: Écran Figma
+      placeholder: https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/...?node-id=11-4058
+  - type: textarea
+    id: ac
+    attributes:
+      label: Critères d'acceptation
+      placeholder: |
+        - Étant donné … quand … alors …
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priorité
+      options: ["P0 · indispensable au MVP", "P1 · important", "P2 · plus tard"]
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / questions ouvertes
