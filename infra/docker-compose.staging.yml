@@ -21,7 +21,7 @@ services:
     logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
   migrate:
     image: ghcr.io/gestionsmartegy-create/bazila-api:${API_TAG:-staging}
-    command: ['npx', 'drizzle-kit', 'migrate']
+    command: ['node', 'dist/migrate.js']
     env_file: .env.staging
     environment:
       DATABASE_URL: postgres://bazila:${POSTGRES_PASSWORD}@postgres:5432/bazila
