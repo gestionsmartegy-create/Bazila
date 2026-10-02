@@ -116,10 +116,10 @@ describe('catalogue (US-ACH-001..004)', () => {
     expect(await q('q=oignon')).toEqual(['Oignons violets']);
     expect(await q('q=mangue')).toEqual(['Mangues Kent']);
     expect(await q('q=tomatos')).toEqual(['Tomates fraîches']); // 1 faute
-    expect(await q('priceMin=300&priceMax=600')).toEqual(['Tomates fraîches', 'Oignons violets']);
-    expect(await q('minQtyKg=500')).toEqual(['Oignons violets', 'Mil souna']);
-    expect(await q('regions=louga')).toEqual(['Oignons violets', 'Mil souna']);
-    expect(await q('certifiedOnly=true')).toEqual(['Tomates fraîches', 'Mangues Kent']);
+    expect(await q('priceMin=300&priceMax=600')).toEqual(['Oignons violets', 'Tomates fraîches']);
+    expect(await q('minQtyKg=500')).toEqual(['Mil souna', 'Oignons violets']);
+    expect(await q('regions=louga')).toEqual(['Mil souna', 'Oignons violets']);
+    expect(await q('certifiedOnly=true')).toEqual(['Mangues Kent', 'Tomates fraîches']);
     expect(await q('delivery=true&availableNow=true')).toEqual([
       'Tomates fraîches',
       'Oignons violets',

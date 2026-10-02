@@ -69,7 +69,7 @@ export class DrizzleCatalogRepo implements CatalogRepo {
       .from(products)
       .innerJoin(users, eq(users.id, products.producerId))
       .where(w)
-      .orderBy(desc(users.isCertified), desc(products.createdAt))
+      .orderBy(desc(users.isCertified), desc(products.createdAt), products.id)
       .limit(f.limit)
       .offset(f.offset);
     const [c] = await this.db
