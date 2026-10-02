@@ -57,11 +57,17 @@ L'application est une PWA (ADR 001). Il faut une stack qui tienne le budget de p
 
 ### Hébergement : Hostinger
 
-- **VPS Hostinger KVM 2** (2 vCPU, 8 Go RAM, 100 Go NVMe) sous **Ubuntu LTS**, Docker et Docker Compose. KVM 1 suffit pour le développement ; KVM 4 si la charge monte.
-- Conteneurs : **Caddy** (reverse proxy, HTTPS automatique, sert la PWA statique), `api`, `postgres`, `minio`, `uptime-kuma`.
-- La PWA est servie par Caddy avec compression Brotli et en-têtes de cache longs sur les assets hachés. Un CDN devant Caddy (Cloudflare en mode proxy, offre gratuite) est recommandé pour les points de présence en Afrique de l'Ouest et la protection DDoS ; il ne change rien au code.
-- **Sauvegardes** : `pg_dump` quotidien et copie des objets MinIO vers un stockage externe au VPS, en plus des sauvegardes hebdomadaires Hostinger. Test de restauration mensuel.
-- **Environnements** : `dev` en local via Docker Compose, `staging` et `prod` sur le VPS (deux stacks Compose, deux sous-domaines). Déploiement par **GitHub Actions** : build des images, push vers GHCR, `docker compose pull && up -d` via SSH.
+**État réel au 2026-10-02.** Le VPS fourni (`srv1805661`, Ubuntu 24.04) est un KVM 1 : 1 vCPU, 4 Go de RAM, 50 Go NVMe, 2 Go de swap. Il héberge déjà un autre projet du propriétaire (« chuck-stack » : n8n, Postgres pgvector, workers vidéo, environ 1,2 Go de RAM) derrière un **Caddy installé comme service système** servant `chuckoumar.tech`. UFW refuse tout en entrée sauf SSH.
+
+**Décision.**
+
+- **Staging BAZILA sur ce VPS, en cohabitation.** Stack Docker Compose isolée (`/opt/bazila`), réseau Docker interne, aucun port publié : `api`, `postgres`, `minio`. Caddy système reste l'unique point d'entrée ; on **ajoute** des blocs de site au Caddyfile sans toucher au bloc existant, après sauvegarde du fichier.
+- **Production sur un VPS dédié** (KVM 2 minimum : 2 vCPU, 8 Go) commandé à l'approche du lancement. La même stack Compose et le même pipeline s'y déploient sans changement de code.
+- **Domaines de staging** : `bazila.chuckoumar.tech` (PWA) et `api-bazila.chuckoumar.tech` (API), en attendant le domaine définitif de BAZILA pour la production.
+- Limites de ressources Compose : API 512 Mo, Postgres 512 Mo, MinIO 256 Mo, pour ne jamais asphyxier n8n.
+- La PWA est servie par Caddy (fichiers statiques, Brotli, cache long sur les assets hachés). Cloudflare en proxy gratuit reste recommandé pour la production.
+- **Sauvegardes** : `pg_dump` quotidien et copie des objets MinIO vers un stockage externe au VPS, en plus des sauvegardes hebdomadaires Hostinger. Test de restauration mensuel avant la mise en production.
+- **Environnements** : `dev` en local via Docker Compose ; `staging` sur ce VPS ; `prod` sur le VPS dédié. Déploiement par **GitHub Actions** : build des images, push vers GHCR, `docker compose pull && up -d` via SSH.
 - **Secrets** : fichiers `.env` sur le VPS, hors Git ; clés Wave et SMS uniquement sur `prod`.
 
 ### Qualité
@@ -75,7 +81,7 @@ L'application est une PWA (ADR 001). Il faut une stack qui tienne le budget de p
 - **Supabase** : excellent pour démarrer, mais l'auth OTP + PIN + WebAuthn + multi-compte et les webhooks de paiement auraient exigé un second service ; deux systèmes à entretenir.
 - **NestJS + Prisma** : même architecture, plus structurant mais plus verbeux ; réévaluer si l'équipe grandit.
 - **Agrégateurs de paiement** (PayDunya, CinetPay, Bizao) : couverture multi-opérateurs immédiate, mais commission supplémentaire et dépendance ; le propriétaire préfère Wave en direct, dominant au Sénégal, avec abstraction pour ajouter les autres.
-- **Cloudflare Pages + Fly.io + Neon** : coût quasi nul et CDN natif, mais le propriétaire préfère centraliser sur Hostinger.
+- **Cloudflare Pages + Fly.io + Neon** : coût quasi nul et CDN natif, mais le propriétaire préfère centraliser sur Hostinger, où il a déjà un VPS.
 
 ## Conséquences
 
