@@ -10,6 +10,7 @@ Ce dépôt porte **le produit** : cadrage, maquettes, user stories, puis le code
 |---|---|
 | `docs/design/` | Design system, inventaire des 54 écrans avec leurs identifiants Figma, exports PNG des maquettes |
 | `docs/user-stories/` | User stories par périmètre. **Source de vérité** des issues GitHub |
+| `docs/decisions/` | Architecture Decision Records. [ADR 001](docs/decisions/001-pwa.md) : l'app est une PWA |
 | `scripts/sync_issues.py` | Crée ou met à jour les issues GitHub à partir des user stories |
 | `.github/ISSUE_TEMPLATE/` | Gabarit d'issue « User story » |
 
@@ -39,7 +40,8 @@ python3 scripts/sync_issues.py docs/user-stories/acheteur.md
 
 - [x] Maquettes v2.0 (juillet 2025, générées avec Manus, importées dans Figma)
 - [x] Design system extrait
-- [x] User stories Transverse (onboarding, auth, profil) et Acheteur
+- [x] User stories Transverse (onboarding, auth, profil) et Acheteur, avec notes techniques PWA
+- [x] Plateforme : PWA + TWA Play Store ([ADR 001](docs/decisions/001-pwa.md))
 - [ ] User stories Producteur, Franchisé, Admin
-- [ ] Choix de la stack technique
+- [ ] Choix du framework web, du backend et de l'agrégateur de paiement
 - [ ] Développement M0 → M4

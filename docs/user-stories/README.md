@@ -23,6 +23,7 @@ figma: 11:4058 330:19237
 - **labels** : un `role:*`, un `epic:*`, une priorité `P0` (MVP), `P1`, `P2`. Les labels sont créés à la volée par le script.
 - **milestone** : nom exact, créé à la volée si absent.
 - **figma** : un ou plusieurs nœuds (`section:id`). Le script génère les liens.
+- **Notes techniques (PWA)** : sous-section optionnelle qui traduit la story en contraintes de plateforme, conformément à l'[ADR 001](../decisions/001-pwa.md).
 
 ## Fichiers
 
@@ -38,7 +39,7 @@ figma: 11:4058 330:19237
 
 | Milestone | Contenu |
 |---|---|
-| M0 · Socle & Onboarding | Squelette app, design system, splash, choix du profil, OTP |
+| M0 · Socle & Onboarding | Squelette PWA (manifeste, service worker, TWA), design system, splash, choix du profil, OTP, installation |
 | M1 · Authentification & Profil | Remember me, PIN, biométrie, multi-compte, profil, KYC, réglages |
 | M2 · Acheteur : Catalogue & Panier | Catalogue, recherche, fiche produit, favoris, panier, adresses |
 | M3 · Acheteur : Paiement & Suivi | Mobile money, suivi commande, Click & Collect, historique |

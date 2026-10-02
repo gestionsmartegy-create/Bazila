@@ -71,3 +71,14 @@ Barre d'onglets Producteur (5 entrées, lue sur les maquettes) : Accueil · Prod
 ## Icônes et illustrations
 
 Les maquettes utilisent des emojis comme pictogrammes (🍅 🧅 🌾 🏪 🚚). À remplacer par un jeu d'icônes cohérent à l'implémentation, en conservant la couleur et la lisibilité à 24px minimum.
+
+## Contraintes de plateforme (PWA)
+
+Décision : [ADR 001 · PWA](../decisions/001-pwa.md). Conséquences pour le design :
+
+- Prévoir l'écran et le tutoriel d'installation (Android : prompt natif ; iOS : « Partager → Sur l'écran d'accueil »).
+- Les invites biométriques sont celles du système (feuille Face ID, boîte empreinte Android) : ne pas les redessiner, seulement l'écran qui les précède.
+- Toute action critique doit avoir un état « hors ligne » ou « en attente de réseau » visible, avec file d'attente et reprise automatique.
+- Le push n'est pas garanti sur iOS : chaque notification critique a un équivalent SMS.
+- Hauteur utile variable (barre d'adresse Safari, encoche) : les CTA en bas d'écran respectent `env(safe-area-inset-bottom)` et ne sont jamais masqués.
+- Budget de poids : images produit en WebP/AVIF, tailles servies selon l'écran, pas de police hors Inter.

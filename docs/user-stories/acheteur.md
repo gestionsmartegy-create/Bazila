@@ -22,6 +22,10 @@ figma: 11:4058 330:19237
 - Barre d'onglets : Accueil, Chercher, Panier (avec badge quantité), Commandes, Profil.
 - Hors ligne : la dernière liste chargée reste consultable avec un bandeau « Hors ligne ».
 
+#### Notes techniques (PWA)
+- Hors ligne : le service worker sert le shell et la dernière page de catalogue consultée (stratégie stale-while-revalidate) ; les images produits sont mises en cache à la volée avec un plafond de 50 Mo.
+- Images en WebP/AVIF, dimensionnées pour une carte de ~170px de large ; `loading="lazy"`.
+
 ### US-ACH-002 · Rechercher et filtrer les produits
 labels: role:acheteur, epic:catalogue, P0
 milestone: M2 · Acheteur : Catalogue & Panier
@@ -64,6 +68,9 @@ figma: 11:4555 330:18904
 - Bandeau jaune : « Nous vous alerterons par SMS dès que les {produit} seront disponibles. » ; SMS et push envoyés au retour en stock.
 - Compteur « 3 produits » dans l'en-tête.
 
+#### Notes techniques (PWA)
+- Un favori ajouté hors ligne est mis en file d'attente et synchronisé à la reconnexion (Background Sync si disponible, sinon au prochain lancement).
+
 ---
 
 ## Panier & adresses
@@ -82,6 +89,9 @@ figma: 11:4655 330:18778
 - Récapitulatif Sous-total, Livraison, Total ; CTA « Payer 7 500 FCFA ».
 - Le panier est persistant (serveur) et multi-producteurs ; un produit devenu indisponible est signalé avant paiement.
 - Frais de livraison : forfait 1 500 FCFA au MVP, règle par zone à venir.
+
+#### Notes techniques (PWA)
+- Le panier est persisté côté serveur et mis en cache localement ; les modifications hors ligne sont rejouées à la reconnexion, le serveur arbitre les quantités devenues indisponibles.
 
 ### US-ACH-006 · Gérer mes adresses de livraison
 labels: role:acheteur, epic:panier, P1
@@ -117,6 +127,11 @@ figma: 11:4789 330:18161
 #### Notes
 Options : PayDunya, CinetPay, Bizao (agrégateurs couvrant Wave/OM/Free), ou API Wave Business directe. À trancher en M3.
 
+#### Notes techniques (PWA)
+- Wave : ouverture du lien de paiement (deep link `wave://` avec repli web). Retour dans la PWA via l'URL de callback ; le statut final est fourni par le webhook serveur, l'écran interroge le serveur jusqu'à confirmation (timeout 3 min).
+- Orange Money / Free Money : via l'agrégateur retenu ; l'écran affiche « Validez le paiement sur votre téléphone » pendant l'attente.
+- La page de paiement n'est jamais servie depuis le cache.
+
 ### US-ACH-008 · Suivre ma commande livrée à domicile
 labels: role:acheteur, epic:commande, P0
 milestone: M3 · Acheteur : Paiement & Suivi
@@ -130,6 +145,9 @@ figma: 11:4996 330:18480
 - Timeline : Commande confirmée (horodatée), En préparation « Collecte chez le producteur », En livraison « Livraison en cours · Dakar », Livré (estimé) ; étapes faites en vert, courante en gras, à venir en gris.
 - Carte agent de livraison : avatar, nom, « Agent de livraison BAZILA », bouton appel 📞 (numéro masqué via relais si possible, sinon direct).
 - Les changements d'état déclenchent push/SMS selon les réglages (US-PROF-005).
+
+#### Notes techniques (PWA)
+- Pas de position en temps réel du livreur au MVP (pas de géolocalisation en arrière-plan en PWA) : la timeline est horodatée par les actions du livreur.
 
 ### US-ACH-009 · Retirer ma commande au kiosque (Click & Collect)
 labels: role:acheteur, epic:commande, P0
@@ -145,6 +163,10 @@ figma: 11:5101 330:18368
 - Carte kiosque : nom, adresse, horaires, boutons « 📍 Itinéraire » (ouvre Maps) et « 📞 Appeler ».
 - Section « Code de retrait » : QR code + code court `BZ-2847`, « Montrez ce code au kiosque ». Le scan par le franchisé passe la commande en « Récupéré ».
 - Rappel SMS/push à la mise à disposition, puis J+2 si non récupérée.
+
+#### Notes techniques (PWA)
+- Le QR code est généré côté client (librairie légère type `qrcode`) et mis en cache avec la commande, pour être affichable hors ligne au kiosque.
+- « Itinéraire » ouvre `https://maps.google.com/?q=lat,lng` (pris en charge par Google Maps et Apple Plans).
 
 ### US-ACH-010 · Consulter l'historique de mes commandes
 labels: role:acheteur, epic:commande, P1
@@ -192,3 +214,7 @@ figma: 11:5383 330:18283
 - Commentaire optionnel ≤ 300 caractères, « Ajouter une photo » (max 3).
 - « Envoyer mon évaluation » actif dès que la note globale est donnée ; une seule évaluation par commande, modifiable 7 jours.
 - La note alimente la moyenne du produit et du producteur, et le critère « Note ≥ 4.5/5 » du label BAZILA.
+
+#### Notes techniques (PWA)
+- Photos d'avis : `<input type="file" accept="image/*" multiple>`, compression côté client comme pour le KYC.
+
