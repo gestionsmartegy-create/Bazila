@@ -6,10 +6,12 @@ import { ScreenHeader } from '../components/ScreenHeader.js';
 import { getAccessToken, setAccessToken } from '../lib/session.js';
 import { avatarSrc, getMe } from '../lib/users-api.js';
 import { resetOnboarding } from '../onboarding/store.js';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** Accueil provisoire : affiche le profil créé en attendant les accueils par rôle. */
 export function HomePlaceholder() {
   const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const me = useQuery({
     queryKey: ['me'],

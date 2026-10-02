@@ -11,6 +11,7 @@ import { compressAvatar } from '../lib/image.js';
 import { setAccessToken } from '../lib/session.js';
 import { register, uploadAvatar } from '../lib/users-api.js';
 import { useOnboarding } from './store.js';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 const ROLE_EMOJI: Record<OnboardingRole, string> = {
   producteur: '👨‍🌾',
@@ -21,6 +22,7 @@ const ROLE_EMOJI: Record<OnboardingRole, string> = {
 /** US-ONB-005 · Créer mon profil minimal : photo (optionnelle), prénom, nom, langue. */
 export function ProfileScreen() {
   const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const { onboardingToken, role } = useOnboarding();
   const [firstName, setFirstName] = useState('');

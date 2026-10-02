@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../lib/api.js';
 import { requestOtp, verifyOtp, type OtpRequestResponse } from '../lib/auth-api.js';
 import { setOnboarding, useOnboarding } from './store.js';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 const LENGTH = 6;
 const MAX_RESENDS = 3;
@@ -14,6 +15,7 @@ const MAX_RESENDS = 3;
 /** US-ONB-004 · Vérification du code SMS : 6 cases, auto-remplissage WebOTP / iOS, renvoi, verrouillage. */
 export function OtpScreen() {
   const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const { phone } = useOnboarding();
   const initial = useRouterState({
