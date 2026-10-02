@@ -16,6 +16,9 @@ import {
 export const roleEnum = pgEnum('role', ['producteur', 'acheteur', 'franchise', 'admin', 'agent']);
 export const languageEnum = pgEnum('language', ['wo', 'fr', 'ff', 'srr']);
 export const kycStatusEnum = pgEnum('kyc_status', ['none', 'pending', 'approved', 'rejected']);
+export const kycDocTypeEnum = pgEnum('kyc_doc_type', ['cni_front', 'cni_back', 'selfie', 'farm']);
+export const visibilityEnum = pgEnum('profile_visibility', ['all', 'verified']);
+export const locationSharingEnum = pgEnum('location_sharing', ['region', 'none']);
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -28,6 +31,16 @@ export const users = pgTable('users', {
   region: text('region'),
   pinHash: text('pin_hash'),
   kycStatus: kycStatusEnum('kyc_status').notNull().default('none'),
+  kycRejectionReason: text('kyc_rejection_reason'),
+  kycSubmittedAt: timestamp('kyc_submitted_at', { withTimezone: true }),
+  bio: text('bio'),
+  department: text('department'),
+  commune: text('commune'),
+  surfaceHa: integer('surface_dha'), // en dixièmes d'hectare (3,5 ha = 35)
+  profileVisibility: visibilityEnum('profile_visibility').notNull().default('all'),
+  locationSharing: locationSharingEnum('location_sharing').notNull().default('region'),
+  notificationPrefs: text('notification_prefs'), // JSON
+  deletionRequestedAt: timestamp('deletion_requested_at', { withTimezone: true }),
   isSuspended: boolean('is_suspended').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -121,4 +134,16 @@ export const franchiseRequests = pgTable('franchise_requests', {
   message: text('message'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
+});
+
+/** Pièces KYC (US-PROF-003), stockées dans Garage ; validées par l'Admin (US-ADM-003). */
+export const kycDocuments = pgTable('kyc_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  type: kycDocTypeEnum('type').notNull(),
+  objectKey: text('object_key').notNull(),
+  contentType: text('content_type').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
