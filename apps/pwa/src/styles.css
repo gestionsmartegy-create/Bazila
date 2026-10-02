@@ -11,6 +11,19 @@ html,
 body,
 #root {
   height: 100%;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+
+/*
+ * iOS en mode installé : la hauteur « 100 % » exclut la zone sûre du bas et laisse voir
+ * le fond du body sous l'indicateur d'accueil. Chaque écran couvre la hauteur dynamique
+ * complète (dvh, repli -webkit-fill-available) et peint son propre fond jusqu'en bas.
+ */
+#root > main {
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
 }
 
 /* Les CTA en bas d'écran respectent la zone sûre (encoche, barre iOS). */
