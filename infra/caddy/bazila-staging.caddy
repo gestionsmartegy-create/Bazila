@@ -6,7 +6,7 @@ bazila.2-24-110-184.sslip.io {
     encode zstd gzip
 
     # Assets Vite hachés : cache long et immuable.
-    @hashed path_regexp \.[A-Za-z0-9_-]{8,}\.(js|css|woff2|png|svg|map)$
+    @hashed path_regexp [-.][A-Za-z0-9_-]{8,}\.(js|css|woff2|png|svg|map)$
     header @hashed Cache-Control "public, max-age=31536000, immutable"
 
     # Shell, manifeste et service worker : toujours revalidés.
