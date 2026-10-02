@@ -3,7 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
-concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -17,7 +17,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm test
-      - name: Budget JS (ADR 002 : < 300 Ko gzip au premier chargement)
+      - name: 'Budget JS (ADR 002 : < 300 Ko gzip au premier chargement)'
         run: |
           total=$(find apps/pwa/dist/assets -name 'index-*.js' -o -name 'react-*.js' -o -name 'query-*.js' | xargs -I{} sh -c 'gzip -c {} | wc -c' | awk '{s+=$1} END {print s}')
           echo "JS initial gzip: ${total} octets"
