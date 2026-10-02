@@ -28,6 +28,16 @@ import { FarmScreen } from './profile/FarmScreen.js';
 import { NotificationSettingsScreen } from './profile/NotificationSettingsScreen.js';
 import { PrivacyScreen } from './profile/PrivacyScreen.js';
 import { ChangePinScreen } from './profile/ChangePinScreen.js';
+import { CatalogScreen } from './catalog/CatalogScreen.js';
+import { SearchScreen } from './catalog/SearchScreen.js';
+import { ProductScreen } from './catalog/ProductScreen.js';
+import { FavoritesScreen } from './catalog/FavoritesScreen.js';
+import { CartScreen } from './catalog/CartScreen.js';
+import { OrdersPlaceholder } from './catalog/OrdersPlaceholder.js';
+import { getActiveRole } from './lib/active-role.js';
+import { useQuery } from '@tanstack/react-query';
+import { getMe } from './lib/users-api.js';
+import { getAccessToken } from './lib/session.js';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -152,11 +162,42 @@ const changePinRoute = createRoute({
   component: ChangePinScreen,
 });
 
-/** Accueil provisoire jusqu'aux accueils par rôle. */
+/** Accueil : catalogue pour les acheteurs (US-ACH-001) ; placeholder pour les autres rôles en attendant leurs tableaux de bord. */
+function HomeByRole() {
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: Boolean(getAccessToken()) });
+  if (!getAccessToken()) return <CatalogScreen />;
+  if (!me.data) return <main className="h-full bg-bg" />;
+  return getActiveRole(me.data.roles) === 'acheteur' ? <CatalogScreen /> : <HomePlaceholder />;
+}
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/home',
-  component: HomePlaceholder,
+  component: HomeByRole,
+});
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/search',
+  component: SearchScreen,
+});
+const productRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/products/$id',
+  component: ProductScreen,
+});
+const favoritesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/favorites',
+  component: FavoritesScreen,
+});
+const cartRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/cart',
+  component: CartScreen,
+});
+const ordersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders',
+  component: OrdersPlaceholder,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -181,6 +222,11 @@ const routeTree = rootRoute.addChildren([
   privacyRoute,
   changePinRoute,
   homeRoute,
+  searchRoute,
+  productRoute,
+  favoritesRoute,
+  cartRoute,
+  ordersRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

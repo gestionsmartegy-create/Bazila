@@ -12,7 +12,8 @@
     "or": "ou",
     "cancel": "Annuler",
     "comingSoon": "Bientôt disponible",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "clear": "Effacer"
   },
   "onboarding": {
     "welcome": "Bienvenue",
@@ -305,5 +306,83 @@
     "deleteNow": "Supprimer mon compte",
     "cancelDeletion": "Annuler la suppression",
     "deletionPending": "Suppression programmée. Vous pouvez l'annuler depuis Confidentialité & Sécurité."
+  },
+  "tabs": {
+    "home": "Accueil",
+    "search": "Chercher",
+    "cart": "Panier",
+    "orders": "Commandes",
+    "profile": "Profil"
+  },
+  "offline": {
+    "banner": "Hors ligne · vous consultez le dernier catalogue chargé"
+  },
+  "catalog": {
+    "hello": "Bonjour",
+    "notifications": "Notifications",
+    "searchPlaceholder": "Tomates, oignons...",
+    "filters": "Filtres",
+    "categories": "Catégories",
+    "available": "Produits disponibles",
+    "results": "{{n}} résultats",
+    "error": "Impossible de charger le catalogue. Vérifiez votre connexion.",
+    "empty": "Aucun produit ne correspond.",
+    "unavailable": "Indisponible",
+    "addToCart": "Ajouter au panier",
+    "addedToCart": "{{name}} ajouté au panier",
+    "addFavorite": "Ajouter aux favoris",
+    "removeFavorite": "Retirer des favoris",
+    "favoriteAdded": "Ajouté à vos favoris"
+  },
+  "search": {
+    "field": "Recherche",
+    "price": "Prix (FCFA/kg)",
+    "priceMin": "Prix minimum",
+    "priceMax": "Prix maximum",
+    "minQty": "Quantité minimum",
+    "region": "Région du producteur",
+    "options": "Options",
+    "certifiedOnly": "Producteurs certifiés BAZILA uniquement",
+    "delivery": "Livraison disponible",
+    "pickup": "Click & Collect kiosque",
+    "availableNow": "Disponible maintenant",
+    "reset": "Réinitialiser",
+    "see": "Voir {{n}} résultats"
+  },
+  "product": {
+    "notFound": "Ce produit n'est plus disponible.",
+    "certified": "Certifié BAZILA",
+    "reviews": "{{n}} avis",
+    "noReviews": "Pas encore d'avis",
+    "producerSince": "Producteur · {{n}} an(s) sur BAZILA",
+    "verified": "Vérifié",
+    "available": "Disponible",
+    "delivery": "Livraison",
+    "pickupOnly": "Retrait kiosque",
+    "pro": "Acheteur professionnel ?",
+    "proHint": "Négociez le prix pour +{{n}} kg",
+    "negotiate": "Négocier",
+    "negotiateSoon": "La négociation arrive bientôt (US-ACH-011).",
+    "added": "{{q}} kg de {{name}} ajoutés au panier"
+  },
+  "favorites": {
+    "title": "Mes favoris",
+    "count": "{{n}} produits",
+    "empty": "Touchez le cœur d'un produit pour le retrouver ici.",
+    "by": "par {{name}}",
+    "restockAlert": "Nous vous alerterons par SMS dès que {{names}} seront disponibles."
+  },
+  "cart": {
+    "title": "Mon panier",
+    "empty": "Votre panier est vide.",
+    "browse": "Voir le catalogue",
+    "subtotal": "Sous-total",
+    "next": "Mode de réception et paiement à l'étape suivante (bientôt).",
+    "pay": "Payer {{total}}",
+    "checkoutSoon": "Le paiement arrive avec la prochaine livraison (US-ACH-005)."
+  },
+  "orders": {
+    "title": "Mes commandes",
+    "soon": "Vos commandes apparaîtront ici (US-ACH-008 à 010)."
   }
 }

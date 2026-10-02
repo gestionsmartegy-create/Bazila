@@ -12,7 +12,8 @@
     "lint": "eslint src",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "seed:demo": "tsx src/seed/demo.ts"
   },
   "dependencies": {
     "@bazila/shared": "workspace:*",

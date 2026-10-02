@@ -1,0 +1,85 @@
+/**
+ * Jeu de données de démonstration (staging) : producteurs + produits du catalogue.
+ * Idempotent : les producteurs sont retrouvés par numéro, les produits par (producteur, nom).
+ *   DATABASE_URL=... pnpm --filter @bazila/api seed:demo
+ */
+import { and, eq } from 'drizzle-orm';
+import { createDb } from '../db/client.js';
+import { products, userRoles, users } from '../db/schema.js';
+import { normalize } from '../catalog/repo.js';
+import { DEMO_PRODUCERS, DEMO_PRODUCTS } from './demo-data.js';
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error('DATABASE_URL manquant');
+  process.exit(1);
+}
+const db = createDb(url);
+const ids = new Map<string, string>();
+
+for (const p of DEMO_PRODUCERS) {
+  const [existing] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.phone, p.phone))
+    .limit(1);
+  let id = existing?.id;
+  if (!id) {
+    const [row] = await db
+      .insert(users)
+      .values({
+        phone: p.phone,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        language: 'wo',
+        region: p.region,
+        commune: p.commune,
+        bio: p.bio,
+        isCertified: p.certified,
+        kycStatus: p.certified ? 'approved' : 'none',
+      })
+      .returning({ id: users.id });
+    id = row!.id;
+    await db.insert(userRoles).values({ userId: id, role: 'producteur' }).onConflictDoNothing();
+  } else {
+    await db
+      .update(users)
+      .set({ isCertified: p.certified, region: p.region, commune: p.commune, bio: p.bio })
+      .where(eq(users.id, id));
+  }
+  ids.set(p.phone, id);
+}
+
+let created = 0;
+for (const pr of DEMO_PRODUCTS) {
+  const producerId = ids.get(pr.producer)!;
+  const [existing] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(and(eq(products.producerId, producerId), eq(products.name, pr.name)))
+    .limit(1);
+  const values = {
+    producerId,
+    name: pr.name,
+    searchName: normalize(pr.name),
+    category: pr.category,
+    description: pr.description,
+    pricePerKg: pr.price,
+    quantityKg: pr.qty,
+    deliveryAvailable: pr.delivery ?? true,
+    pickupAvailable: pr.pickup ?? true,
+    ratingAvg: pr.rating?.[0] ?? null,
+    ratingCount: pr.rating?.[1] ?? 0,
+    status: 'active' as const,
+    updatedAt: new Date(),
+  };
+  if (existing) await db.update(products).set(values).where(eq(products.id, existing.id));
+  else {
+    await db.insert(products).values(values);
+    created++;
+  }
+}
+console.log(
+  `seed démo : ${DEMO_PRODUCERS.length} producteurs, ${DEMO_PRODUCTS.length} produits (${created} créés)`,
+);
+process.exit(0);
