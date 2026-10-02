@@ -1,9 +1,21 @@
 import { BrandMark } from '@bazila/ui';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** US-ONB-001 · Écran de démarrage : marque BAZILA blanche sur fond vert, BAZILA / MARKET. */
-export function Splash() {
+export function Splash({
+  onDone,
+  durationMs = 1500,
+}: {
+  onDone?: () => void;
+  durationMs?: number;
+}) {
   const { t } = useTranslation();
+  useEffect(() => {
+    if (!onDone) return;
+    const id = setTimeout(onDone, durationMs);
+    return () => clearTimeout(id);
+  }, [onDone, durationMs]);
   return (
     <main className="relative flex h-full flex-col items-center justify-center bg-primary-dark text-white safe-top safe-bottom">
       <BrandMark className="h-32 w-32" aria-hidden />

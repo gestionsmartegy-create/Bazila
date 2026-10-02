@@ -1,13 +1,59 @@
 {
-  "app": { "name": "BAZILA", "tagline": "MARKET" },
-  "common": { "continue": "Continuer", "back": "Retour", "listen": "Écouter" },
+  "app": {
+    "name": "BAZILA",
+    "tagline": "MARKET"
+  },
+  "common": {
+    "continue": "Continuer",
+    "back": "Retour",
+    "listen": "Écouter",
+    "retry": "Réessayer"
+  },
   "onboarding": {
     "welcome": "Bienvenue",
     "whoAreYou": "Qui êtes-vous ?",
     "roles": {
-      "producteur": { "title": "Producteur", "subtitle": "Je vends ma récolte" },
-      "acheteur": { "title": "Acheteur", "subtitle": "Je cherche des produits" },
-      "franchise": { "title": "Franchisé", "subtitle": "Je gère un kiosque BAZILA" }
+      "producteur": {
+        "title": "Producteur",
+        "subtitle": "Je vends ma récolte"
+      },
+      "acheteur": {
+        "title": "Acheteur",
+        "subtitle": "Je cherche des produits"
+      },
+      "franchise": {
+        "title": "Franchisé",
+        "subtitle": "Je gère un kiosque BAZILA"
+      }
+    }
+  },
+  "phone": {
+    "title": "Mon numéro",
+    "heading": "Entrez votre numéro",
+    "subtitle": "Un code SMS vous sera envoyé",
+    "fieldLabel": "Numéro de téléphone",
+    "hint": "Numéro mobile sénégalais, 9 chiffres commençant par 7",
+    "cta": "Recevoir le code SMS",
+    "errors": {
+      "invalid": "Ce numéro n'est pas un mobile sénégalais valide.",
+      "network": "Impossible d'envoyer le SMS. Vérifiez votre connexion et réessayez."
+    }
+  },
+  "otp": {
+    "title": "Vérification",
+    "heading": "Code envoyé !",
+    "subtitle": "Entrez le code reçu par SMS au",
+    "fieldLabel": "Code à 6 chiffres",
+    "notReceived": "Pas reçu ?",
+    "resendIn": "Renvoyer ({{s}}s)",
+    "resend": "Renvoyer",
+    "cta": "Confirmer",
+    "devCode": "Code de test (staging) :",
+    "errors": {
+      "invalid": "Code incorrect. Il vous reste {{n}} essai(s).",
+      "expired": "Ce code a expiré. Demandez un nouveau code.",
+      "locked": "Trop de tentatives. Compte bloqué pendant {{min}} minutes.",
+      "tooMany": "Trop de demandes. Patientez 15 minutes avant de réessayer."
     }
   }
 }
