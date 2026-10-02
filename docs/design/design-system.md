@@ -2,6 +2,21 @@
 
 Extrait du bloc « Design System BAZILA » présent sous chaque section des maquettes Figma (v2.0, juillet 2025). Police unique : **Inter**.
 
+## Logo
+
+Nouveau logo fourni par le propriétaire le 2026-10-02 (`brand/logo-source.jpg`) : un triangle formé de **trois paires de barres** (une longue à l'extérieur, une courte à l'intérieur), en symétrie de rotation d'ordre 3, avec le mot-symbole **BAZILA** en capitales grasses. Il remplace la feuille des maquettes v2.0 : les écrans Figma ne sont pas à jour sur ce point.
+
+| Fichier | Usage |
+|---|---|
+| `brand/bazila-mark.svg` | Marque seule, hérite de `currentColor` |
+| `brand/bazila-lockup.svg` | Marque + mot-symbole, vertical |
+| `brand/bazila-icon.svg` | Icône PWA : marque blanche sur vert `#0B6B3A`, marge compatible « maskable » |
+| `brand/logo-source.jpg` | Original reçu |
+
+Règles : noir `#1D1D1F` ou blanc selon le fond, vert `primary` autorisé pour le favicon et les petites tailles ; jamais d'autre couleur ; zone de protection d'au moins une épaisseur de barre ; taille minimale 24 px pour la marque seule. Le composant React est `BrandMark` dans `packages/ui`.
+
+Les SVG sont une vectorisation fidèle mais manuelle du JPG. Si le fichier vectoriel d'origine (AI, SVG, PDF) existe, le substituer sans changer les noms de fichiers.
+
 ## Couleurs
 
 | Token | Hex | Usage |
