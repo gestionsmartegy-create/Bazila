@@ -44,9 +44,9 @@ export class DrizzleCatalogRepo implements CatalogRepo {
     const conds: SQL[] = [eq(products.status, 'active')];
     if (f.q) {
       const nq = normalize(f.q);
-      // sous-chaîne, ou similarité trigramme (pg_trgm) pour les fautes simples
+      // sous-chaîne, ou similarité par mot (pg_trgm word_similarity) : « tomatos » → 0,63, mot sans rapport → < 0,2
       conds.push(
-        sql`(${products.searchName} LIKE ${'%' + nq + '%'} OR similarity(${products.searchName}, ${nq}) > 0.3)`,
+        sql`(${products.searchName} LIKE ${'%' + nq + '%'} OR word_similarity(${nq}, ${products.searchName}) > 0.5)`,
       );
     }
     if (f.categories?.length)
