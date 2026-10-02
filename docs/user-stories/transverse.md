@@ -226,7 +226,7 @@ figma: 2:1668
 ### US-PROF-001 · Consulter mon profil
 labels: role:transverse, epic:profil, P0
 milestone: M1 · Authentification & Profil
-figma: 2:2579 330:15647 330:14926
+figma: 330:15647 330:14926 2:2579
 
 **En tant qu'** utilisateur, **je veux** voir mon profil et accéder à mes réglages **afin de** gérer mon compte au même endroit.
 
@@ -239,7 +239,7 @@ figma: 2:2579 330:15647 330:14926
 ### US-PROF-002 · Modifier mon profil
 labels: role:transverse, epic:profil, P0
 milestone: M1 · Authentification & Profil
-figma: 2:2796 330:15756
+figma: 330:15756 2:2796
 
 **En tant qu'** utilisateur, **je veux** modifier ma photo, mes noms, mon email, ma bio et ma langue **afin que** mon profil reste à jour.
 
@@ -252,7 +252,7 @@ figma: 2:2796 330:15756
 ### US-PROF-003 · Vérifier mon identité (KYC)
 labels: role:transverse, epic:kyc, P0
 milestone: M1 · Authentification & Profil
-figma: 2:2888 330:15152
+figma: 330:15152 2:2888
 
 **En tant que** producteur, **je veux** envoyer ma CNI, un selfie et une photo de mon exploitation **afin de** recevoir des paiements sans limite et obtenir le badge « Vérifié ».
 
@@ -269,7 +269,7 @@ figma: 2:2888 330:15152
 ### US-PROF-004 · Localiser mon exploitation
 labels: role:transverse, epic:profil, P1
 milestone: M1 · Authentification & Profil
-figma: 2:2985 330:15226
+figma: 330:15226 2:2985
 
 **En tant que** producteur, **je veux** indiquer où se trouve mon exploitation et sa surface **afin que** les acheteurs filtrent par région et que la logistique soit possible.
 
@@ -282,7 +282,7 @@ figma: 2:2985 330:15226
 ### US-PROF-005 · Régler mes notifications
 labels: role:transverse, epic:notifications, P1
 milestone: M1 · Authentification & Profil
-figma: 2:3073 330:15824
+figma: 330:15824 2:3073
 
 **En tant qu'** utilisateur, **je veux** choisir pour chaque type d'événement si je reçois un push, un SMS, ou les deux **afin de** ne recevoir que ce qui m'importe sans manquer une vente.
 
@@ -299,7 +299,7 @@ figma: 2:3073 330:15824
 ### US-PROF-006 · Gérer confidentialité et sécurité
 labels: role:transverse, epic:profil, P1
 milestone: M1 · Authentification & Profil
-figma: 2:3260 330:15979
+figma: 330:15979 2:3260
 
 **En tant qu'** utilisateur, **je veux** contrôler ma sécurité et mes données **afin de** rester maître de mon compte.
 
@@ -317,7 +317,7 @@ figma: 2:3260 330:15979
 ### US-NOTIF-001 · Consulter le centre de notifications
 labels: role:transverse, epic:notifications, P1
 milestone: M4 · Acheteur : Négociation & Avis
-figma: 2:3395 330:16073
+figma: 330:16073 2:3395
 
 **En tant qu'** utilisateur, **je veux** retrouver toutes mes notifications dans l'app **afin de** ne pas dépendre des SMS et de retrouver une information passée.
 

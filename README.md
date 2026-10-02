@@ -18,7 +18,7 @@ Ce dépôt porte **le produit** : cadrage, maquettes, user stories, puis le code
 
 Fichier Figma : [BAZILA APP (Copy)](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-) — 54 écrans, 7 sections, 5 profils (Producteur, Acheteur, Franchisé, Admin, Agent de livraison implicite).
 
-Voir [`docs/design/screens.md`](docs/design/screens.md) pour la liste complète et [`docs/design/design-system.md`](docs/design/design-system.md) pour les tokens.
+Pour les rôles Acheteur, Producteur et Franchisé, la référence est la frame native [Group 45](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-14922). Voir [`docs/design/screens.md`](docs/design/screens.md) pour la liste complète et [`docs/design/design-system.md`](docs/design/design-system.md) pour les tokens.
 
 ## Workflow produit
 

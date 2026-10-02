@@ -9,7 +9,7 @@ Barre d'onglets Franchisé : Accueil · Commandes · Stock · Rapports · Profil
 ### US-FRA-001 · Piloter mon kiosque depuis le tableau de bord
 labels: role:franchise, epic:dashboard, P0
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1062 330:17537
+figma: 330:17537
 
 **En tant que** franchisé, **je veux** voir mes ventes du jour, les retraits en attente et les alertes stock **afin de** gérer la journée sans naviguer.
 
@@ -23,7 +23,7 @@ figma: 11:1062 330:17537
 ### US-FRA-002 · Gérer la file Click & Collect et valider un retrait
 labels: role:franchise, epic:commande, P0
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1229 330:17665
+figma: 330:17665
 
 **En tant que** franchisé, **je veux** voir les commandes attendues au kiosque et valider un retrait en scannant le code du client **afin que** chaque remise soit tracée.
 
@@ -40,7 +40,7 @@ figma: 11:1229 330:17665
 ### US-FRA-003 · Suivre mon stock et commander aux producteurs
 labels: role:franchise, epic:stock, P0
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1352 330:17759
+figma: 330:17759
 
 **En tant que** franchisé, **je veux** voir mes niveaux de stock et réapprovisionner en un tap **afin de** ne jamais être en rupture sur les produits qui se vendent.
 
@@ -55,7 +55,7 @@ figma: 11:1352 330:17759
 ### US-FRA-004 · Consulter et exporter le rapport du jour
 labels: role:franchise, epic:rapports, P1
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1469 330:17855
+figma: 330:17855
 
 **En tant que** franchisé, **je veux** un rapport quotidien de mon activité et de ma commission **afin de** tenir ma comptabilité et la partager avec BAZILA.
 
@@ -70,7 +70,7 @@ figma: 11:1469 330:17855
 ### US-FRA-005 · Consulter les prix du marché et les alertes de suroffre
 labels: role:franchise, epic:marche, P1
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1602 330:17964
+figma: 330:17964
 
 **En tant que** franchisé, **je veux** connaître les prix et les excès d'offre de la semaine **afin d'** acheter au bon moment et fixer mes prix de vente.
 
@@ -84,7 +84,7 @@ figma: 11:1602 330:17964
 ### US-FRA-006 · Obtenir le label BAZILA pour mon kiosque
 labels: role:franchise, epic:label, P2
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1753 330:18084
+figma: 330:18084
 
 **En tant que** franchisé, **je veux** suivre les critères de certification et demander la visite d'un agent **afin d'** afficher le badge qualité sur mon kiosque.
 
@@ -98,7 +98,7 @@ figma: 11:1753 330:18084
 ### US-FRA-007 · Vendre au comptoir à un client de passage
 labels: role:franchise, epic:commande, P1
 milestone: M7 · Franchisé : Kiosque
-figma: 11:1062
+figma: 330:17537
 
 **En tant que** franchisé, **je veux** enregistrer une vente directe au kiosque **afin que** mon stock, mon chiffre d'affaires et ma commission soient justes.
 

@@ -9,7 +9,7 @@ Parcours de **Fatou Ndiaye**, acheteuse à Dakar (restauratrice ou grossiste), d
 ### US-ACH-001 · Parcourir le catalogue
 labels: role:acheteur, epic:catalogue, P0
 milestone: M2 · Acheteur : Catalogue & Panier
-figma: 11:4058 330:19237
+figma: 330:19237
 
 **En tant qu'** acheteuse, **je veux** voir les produits disponibles près de chez moi avec leur prix au kilo **afin de** trouver rapidement quoi commander.
 
@@ -29,7 +29,7 @@ figma: 11:4058 330:19237
 ### US-ACH-002 · Rechercher et filtrer les produits
 labels: role:acheteur, epic:catalogue, P0
 milestone: M2 · Acheteur : Catalogue & Panier
-figma: 11:4279 330:19082
+figma: 330:19082
 
 **En tant qu'** acheteuse professionnelle, **je veux** filtrer par catégorie, prix, quantité minimale, région et options **afin de** ne voir que les offres qui correspondent à mon besoin.
 
@@ -43,7 +43,7 @@ figma: 11:4279 330:19082
 ### US-ACH-003 · Consulter une fiche produit
 labels: role:acheteur, epic:catalogue, P0
 milestone: M2 · Acheteur : Catalogue & Panier
-figma: 11:4432 330:18996
+figma: 330:18996
 
 **En tant qu'** acheteuse, **je veux** voir le détail d'un produit et de son producteur **afin de** décider en confiance.
 
@@ -58,7 +58,7 @@ figma: 11:4432 330:18996
 ### US-ACH-004 · Gérer mes favoris et être alerté du retour en stock
 labels: role:acheteur, epic:catalogue, P1
 milestone: M2 · Acheteur : Catalogue & Panier
-figma: 11:4555 330:18904
+figma: 330:18904
 
 **En tant qu'** acheteuse, **je veux** mettre des produits en favori et être prévenue quand un produit indisponible revient **afin de** ne pas rater les produits que j'achète souvent.
 
@@ -78,7 +78,7 @@ figma: 11:4555 330:18904
 ### US-ACH-005 · Gérer mon panier et choisir le mode de réception
 labels: role:acheteur, epic:panier, P0
 milestone: M2 · Acheteur : Catalogue & Panier
-figma: 11:4655 330:18778
+figma: 330:18778
 
 **En tant qu'** acheteuse, **je veux** ajuster les quantités, choisir entre livraison et retrait en kiosque, et voir le total **afin de** valider ma commande sans surprise.
 
@@ -96,7 +96,7 @@ figma: 11:4655 330:18778
 ### US-ACH-006 · Gérer mes adresses de livraison
 labels: role:acheteur, epic:panier, P1
 milestone: M2 · Acheteur : Catalogue & Panier
-figma: 11:5514 330:18229
+figma: 330:18229
 
 **En tant qu'** acheteuse, **je veux** enregistrer plusieurs adresses (maison, bureau, entrepôt) **afin de** me faire livrer au bon endroit sans ressaisir.
 
@@ -112,7 +112,7 @@ figma: 11:5514 330:18229
 ### US-ACH-007 · Payer par mobile money ou à la livraison
 labels: role:acheteur, epic:paiement, P0
 milestone: M3 · Acheteur : Paiement & Suivi
-figma: 11:4789 330:18161
+figma: 330:18161
 
 **En tant qu'** acheteuse, **je veux** payer avec Wave, Orange Money, Free Money ou en espèces à la livraison **afin d'** utiliser le moyen que j'ai déjà.
 
@@ -135,7 +135,7 @@ Options : PayDunya, CinetPay, Bizao (agrégateurs couvrant Wave/OM/Free), ou API
 ### US-ACH-008 · Suivre ma commande livrée à domicile
 labels: role:acheteur, epic:commande, P0
 milestone: M3 · Acheteur : Paiement & Suivi
-figma: 11:4996 330:18480
+figma: 330:18480
 
 **En tant qu'** acheteuse, **je veux** voir l'état de ma commande et contacter le livreur **afin de** savoir quand je serai livrée.
 
@@ -152,7 +152,7 @@ figma: 11:4996 330:18480
 ### US-ACH-009 · Retirer ma commande au kiosque (Click & Collect)
 labels: role:acheteur, epic:commande, P0
 milestone: M3 · Acheteur : Paiement & Suivi
-figma: 11:5101 330:18368
+figma: 330:18368
 
 **En tant qu'** acheteuse ayant choisi le retrait, **je veux** savoir quand ma commande est au kiosque et présenter un code **afin de** la récupérer sans friction.
 
@@ -171,7 +171,7 @@ figma: 11:5101 330:18368
 ### US-ACH-010 · Consulter l'historique de mes commandes
 labels: role:acheteur, epic:commande, P1
 milestone: M3 · Acheteur : Paiement & Suivi
-figma: 11:5240 330:18561
+figma: 330:18561
 
 **En tant qu'** acheteuse, **je veux** retrouver toutes mes commandes par statut **afin de** suivre mes dépenses et recommander facilement.
 
@@ -188,7 +188,7 @@ figma: 11:5240 330:18561
 ### US-ACH-011 · Négocier un prix en gros avec le producteur
 labels: role:acheteur, epic:negociation, P1
 milestone: M4 · Acheteur : Négociation & Avis
-figma: 11:4890 330:18701
+figma: 330:18701
 
 **En tant qu'** acheteuse professionnelle, **je veux** proposer un prix au kilo pour une grande quantité et recevoir des contre-offres **afin d'** obtenir un tarif de gros.
 
@@ -204,7 +204,7 @@ figma: 11:4890 330:18701
 ### US-ACH-012 · Évaluer une commande livrée
 labels: role:acheteur, epic:avis, P1
 milestone: M4 · Acheteur : Négociation & Avis
-figma: 11:5383 330:18283
+figma: 330:18283
 
 **En tant qu'** acheteuse, **je veux** noter le produit et le producteur après livraison **afin d'** aider les autres acheteurs et faire progresser les producteurs vers le label BAZILA.
 

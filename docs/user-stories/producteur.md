@@ -13,7 +13,7 @@ Barre d'onglets Producteur : Accueil · Produits · Offres · Revenus · Profil.
 ### US-PROD-001 · Voir mon tableau de bord
 labels: role:producteur, epic:dashboard, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:4521 330:16150
+figma: 330:16150
 
 **En tant que** producteur, **je veux** voir d'un coup d'œil mon solde, mes produits en vente, mes offres et mes ventes **afin de** savoir quoi faire aujourd'hui.
 
@@ -28,7 +28,7 @@ figma: 4:4521 330:16150
 ### US-PROD-002 · Être guidé pour ma première publication
 labels: role:producteur, epic:produits, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:4695 330:16275
+figma: 330:16275
 
 **En tant que** nouveau producteur sans produit, **je veux** comprendre en quatre images comment BAZILA fonctionne **afin d'** oser publier ma première récolte.
 
@@ -46,7 +46,7 @@ figma: 4:4695 330:16275
 ### US-PROD-003 · Gérer mes produits, brouillons et archives
 labels: role:producteur, epic:produits, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:4771 330:16333
+figma: 330:16333
 
 **En tant que** producteur, **je veux** retrouver mes produits en vente, mes brouillons et mes archives **afin de** reprendre une publication inachevée ou retirer un produit.
 
@@ -60,7 +60,7 @@ figma: 4:4771 330:16333
 ### US-PROD-004 · Créer un produit : photo et catégorie
 labels: role:producteur, epic:produits, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:4913 330:16460
+figma: 330:16460
 
 **En tant que** producteur, **je veux** commencer une annonce par une photo et une catégorie **afin que** la publication soit rapide et visuelle.
 
@@ -76,7 +76,7 @@ figma: 4:4913 330:16460
 ### US-PROD-005 · Créer un produit : quantité et prix guidé par le marché
 labels: role:producteur, epic:produits, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:5002 330:16586
+figma: 330:16586
 
 **En tant que** producteur, **je veux** indiquer ma quantité et fixer mon prix en voyant le prix du marché du jour **afin de** vendre au bon prix sans me tromper.
 
@@ -90,7 +90,7 @@ figma: 4:5002 330:16586
 ### US-PROD-006 · Créer un produit : vérifier et publier
 labels: role:producteur, epic:produits, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:5117 330:16667
+figma: 330:16667
 
 **En tant que** producteur, **je veux** voir ce que je vais toucher après commission avant de publier **afin de** publier en confiance.
 
@@ -108,7 +108,7 @@ figma: 4:5117 330:16667
 ### US-PROD-007 · Consulter les offres reçues
 labels: role:producteur, epic:negociation, P0
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:5214 330:16742
+figma: 330:16742
 
 **En tant que** producteur, **je veux** voir toutes les offres des acheteurs sur mes produits **afin de** répondre vite et ne pas perdre une vente.
 
@@ -122,7 +122,7 @@ figma: 4:5214 330:16742
 ### US-PROD-008 · Négocier une offre en détail
 labels: role:producteur, epic:negociation, P1
 milestone: M5 · Producteur : Publier & Vendre
-figma: 4:5346 330:16833
+figma: 330:16833
 
 **En tant que** producteur, **je veux** comparer l'offre à mon prix, voir qui est l'acheteur et proposer un contre-prix **afin de** conclure au meilleur prix.
 
@@ -142,7 +142,7 @@ figma: 4:5346 330:16833
 ### US-PROD-009 · Consulter l'historique de mes ventes
 labels: role:producteur, epic:revenus, P1
 milestone: M6 · Producteur : Revenus & Label
-figma: 4:5468 330:16925
+figma: 330:16925
 
 **En tant que** producteur, **je veux** voir mes ventes par mois et la liste de mes transactions **afin de** suivre mon activité sur l'année.
 
@@ -155,7 +155,7 @@ figma: 4:5468 330:16925
 ### US-PROD-010 · Suivre mes revenus
 labels: role:producteur, epic:revenus, P1
 milestone: M6 · Producteur : Revenus & Label
-figma: 4:5779 330:17167
+figma: 330:17167
 
 **En tant que** producteur, **je veux** voir mon total encaissé et l'évolution sur 12 mois **afin de** comprendre mes meilleures périodes.
 
@@ -171,7 +171,7 @@ US-PROD-009 et US-PROD-010 se recouvrent dans les maquettes. Proposition : fusio
 ### US-PROD-011 · Retirer mes gains vers mobile money ou banque
 labels: role:producteur, epic:paiement, P0
 milestone: M6 · Producteur : Revenus & Label
-figma: 4:5655 330:17071
+figma: 330:17071
 
 **En tant que** producteur, **je veux** transférer mon solde vers Orange Money, Wave ou mon compte bancaire **afin de** disposer de mon argent rapidement.
 
@@ -193,7 +193,7 @@ figma: 4:5655 330:17071
 ### US-PROD-012 · Progresser vers le label BAZILA
 labels: role:producteur, epic:label, P1
 milestone: M6 · Producteur : Revenus & Label
-figma: 4:5949 330:17306
+figma: 330:17306
 
 **En tant que** producteur, **je veux** voir où j'en suis dans la certification et ce qu'elle m'apporte **afin d'** être motivé à compléter les étapes.
 
@@ -207,7 +207,7 @@ figma: 4:5949 330:17306
 ### US-PROD-013 · Suivre les prix du marché et créer une alerte
 labels: role:producteur, epic:marche, P1
 milestone: M6 · Producteur : Revenus & Label
-figma: 4:6103 330:17428
+figma: 330:17428
 
 **En tant que** producteur, **je veux** connaître les prix du jour et être alerté quand un produit dépasse un seuil **afin de** vendre au bon moment.
 

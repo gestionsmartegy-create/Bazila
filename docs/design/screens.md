@@ -2,13 +2,19 @@
 
 Fichier Figma : [BAZILA APP (Copy)](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-) · clé `R1lxA9BI1m6IHVpzjzS5UN` · page unique `0:1`.
 
-Le fichier contient deux représentations des mêmes écrans :
+## Référence par rôle
 
-1. **Sept maquettes desktop** importées depuis le site Manus avec html.to.design. Chaque maquette est une frame 1920px « 1920w default » qui présente une section de l'app avec ses écrans 375px côte à côte, suivie du bloc Design System. Ce sont les identifiants listés ci-dessous.
-2. **Une frame native « Group 45 »** (`330:14922`) qui regroupe environ 50 écrans 375px reconstruits en calques Figma natifs, sur trois planches : Acheteur (vert), Producteur (rose), Franchisé (beige). Préférer ces nœuds pour `get_design_context` quand ils existent ; la correspondance est donnée en fin de document.
+**Pour Acheteur, Producteur et Franchisé, la référence de design est la frame native « Group 45 »** ([330:14922](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-14922)) : trois planches d'écrans 375px reconstruits en calques Figma natifs (auto-layout, composants, textes éditables), exploitables avec `get_design_context`.
+
+| Planche | Export |
+|---|---|
+| Acheteur (fond vert) | ![](screenshots/native-acheteur.png) |
+| Producteur (fond rose) | ![](screenshots/native-producteur.png) |
+| Franchisé (fond beige) | ![](screenshots/native-franchise.png) |
+
+Les **sept maquettes desktop** importées depuis le site Manus avec html.to.design (frames 1920px « 1920w default ») restent la référence pour **Onboarding, Authentification, Profil & Paramètres et Admin**, qui n'ont pas d'équivalent natif. Pour les trois rôles, elles ne servent que de contexte (texte d'origine, bloc Design System) ; en cas d'écart, la planche native fait foi.
 
 Export PNG de chaque section : `docs/design/screenshots/`.
-
 
 ## Onboarding
 
@@ -54,34 +60,34 @@ Nœud section : [2:2569](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZ
 
 Nœud section : [4:4511](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4511) · 13 écrans · Dashboard, produits, brouillons, négociation, revenus, retrait, label BAZILA · ![](screenshots/04-producteur.png)
 
-| # | Écran | Nœud Figma |
-|---|---|---|
-| 01 | Tableau de bord | [4:4521](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4521) |
-| 02 | État vide (1er produit) | [4:4695](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4695) |
-| 03 | Mes produits & brouillons | [4:4771](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4771) |
-| 04 | Créer produit — Photo | [4:4913](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4913) |
-| 05 | Créer produit — Quantité | [4:5002](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5002) |
-| 06 | Créer produit — Confirmer | [4:5117](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5117) |
-| 07 | Offres reçues | [4:5214](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5214) |
-| 08 | Négociation (détail) | [4:5346](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5346) |
-| 09 | Historique des ventes | [4:5468](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5468) |
-| 10 | Retirer mes gains | [4:5655](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5655) |
-| 11 | Mes revenus | [4:5779](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5779) |
-| 12 | Label BAZILA | [4:5949](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5949) |
-| 13 | Prix du marché & alertes | [4:6103](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-6103) |
+| # | Écran | **Nœud natif (référence)** | Import desktop |
+|---|---|---|---|
+| 01 | Tableau de bord | [330:16150](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16150) | [4:4521](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4521) |
+| 02 | État vide (1er produit) | [330:16275](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16275) | [4:4695](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4695) |
+| 03 | Mes produits & brouillons | [330:16333](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16333) | [4:4771](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4771) |
+| 04 | Créer produit — Photo | [330:16460](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16460) | [4:4913](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-4913) |
+| 05 | Créer produit — Quantité | [330:16586](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16586) | [4:5002](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5002) |
+| 06 | Créer produit — Confirmer | [330:16667](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16667) | [4:5117](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5117) |
+| 07 | Offres reçues | [330:16742](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16742) | [4:5214](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5214) |
+| 08 | Négociation (détail) | [330:16833](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16833) | [4:5346](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5346) |
+| 09 | Historique des ventes | [330:16925](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-16925) | [4:5468](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5468) |
+| 10 | Retirer mes gains | [330:17071](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17071) | [4:5655](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5655) |
+| 11 | Mes revenus | [330:17167](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17167) | [4:5779](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5779) |
+| 12 | Label BAZILA | [330:17306](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17306) | [4:5949](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-5949) |
+| 13 | Prix du marché & alertes | [330:17428](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17428) | [4:6103](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=4-6103) |
 
 ## Franchisé
 
 Nœud section : [11:1052](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1052) · 6 écrans · Dashboard, Click & Collect, stock, rapport journalier, prix marché · ![](screenshots/05-franchise.png)
 
-| # | Écran | Nœud Figma |
-|---|---|---|
-| 01 | Dashboard kiosque | [11:1062](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1062) |
-| 02 | Click & Collect (file) | [11:1229](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1229) |
-| 03 | Gestion du stock | [11:1352](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1352) |
-| 04 | Rapport du jour | [11:1469](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1469) |
-| 05 | Prix du marché | [11:1602](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1602) |
-| 06 | Label BAZILA (kiosque) | [11:1753](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1753) |
+| # | Écran | **Nœud natif (référence)** | Import desktop |
+|---|---|---|---|
+| 01 | Dashboard kiosque | [330:17537](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17537) | [11:1062](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1062) |
+| 02 | Click & Collect (file) | [330:17665](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17665) | [11:1229](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1229) |
+| 03 | Gestion du stock | [330:17759](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17759) | [11:1352](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1352) |
+| 04 | Rapport du jour | [330:17855](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17855) | [11:1469](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1469) |
+| 05 | Prix du marché | [330:17964](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-17964) | [11:1602](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1602) |
+| 06 | Label BAZILA (kiosque) | [330:18084](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18084) | [11:1753](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-1753) |
 
 ## Admin
 
@@ -98,24 +104,24 @@ Nœud section : [11:2410](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BA
 
 Nœud section : [11:4048](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4048) · 12 écrans · Catalogue, filtres, favoris, panier, paiement, négociation B2B, suivi, avis · ![](screenshots/07-acheteur.png)
 
-| # | Écran | Nœud Figma |
-|---|---|---|
-| 01 | Catalogue produits | [11:4058](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4058) |
-| 02 | Recherche & Filtres | [11:4279](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4279) |
-| 03 | Fiche produit | [11:4432](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4432) |
-| 04 | Favoris | [11:4555](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4555) |
-| 05 | Panier | [11:4655](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4655) |
-| 06 | Paiement Mobile Money | [11:4789](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4789) |
-| 07 | Négociation B2B | [11:4890](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4890) |
-| 08 | Suivi commande | [11:4996](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4996) |
-| 09 | Suivi livraison (détail) | [11:5101](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5101) |
-| 10 | Historique commandes | [11:5240](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5240) |
-| 11 | Évaluer la commande | [11:5383](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5383) |
-| 12 | Mes adresses | [11:5514](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5514) |
+| # | Écran | **Nœud natif (référence)** | Import desktop |
+|---|---|---|---|
+| 01 | Catalogue produits | [330:19237](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-19237) | [11:4058](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4058) |
+| 02 | Recherche & Filtres | [330:19082](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-19082) | [11:4279](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4279) |
+| 03 | Fiche produit | [330:18996](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18996) | [11:4432](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4432) |
+| 04 | Favoris | [330:18904](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18904) | [11:4555](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4555) |
+| 05 | Panier | [330:18778](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18778) | [11:4655](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4655) |
+| 06 | Paiement Mobile Money | [330:18161](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18161) | [11:4789](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4789) |
+| 07 | Négociation B2B | [330:18701](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18701) | [11:4890](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4890) |
+| 08 | Suivi commande | [330:18480](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18480) | [11:4996](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-4996) |
+| 09 | Suivi livraison (détail) | [330:18368](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18368) | [11:5101](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5101) |
+| 10 | Historique commandes | [330:18561](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18561) | [11:5240](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5240) |
+| 11 | Évaluer la commande | [330:18283](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18283) | [11:5383](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5383) |
+| 12 | Mes adresses | [330:18229](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-18229) | [11:5514](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=11-5514) |
 
 **Total : 54 écrans.**
 
-## Correspondance avec les écrans natifs (Group 45)
+## Correspondance complète avec les écrans natifs (Group 45)
 
 | Écran | Nœud natif |
 |---|---|
