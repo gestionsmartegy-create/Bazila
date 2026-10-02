@@ -1,0 +1,26 @@
+/** Client HTTP minimal. En dev, Vite proxifie /api vers l'API ; en staging/prod, VITE_API_URL est défini. */
+const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly body: unknown,
+  ) {
+    super(`API ${status}`);
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const { json, ...rest } = init ?? {};
+  const req: RequestInit = {
+    ...rest,
+    method: rest.method ?? (json !== undefined ? 'POST' : 'GET'),
+    headers: { 'Content-Type': 'application/json', ...(rest.headers ?? {}) },
+    credentials: 'include',
+  };
+  if (json !== undefined) req.body = JSON.stringify(json);
+  const res = await fetch(`${BASE}${path}`, req);
+  const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, body);
+  return body as T;
+}
