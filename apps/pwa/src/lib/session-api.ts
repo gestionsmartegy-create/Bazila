@@ -1,6 +1,7 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { api } from './api.js';
 import { getAccessToken } from './session.js';
+import type { UserDto } from './users-api.js';
 
 export interface RememberedAccount {
   userId: string;
@@ -16,17 +17,44 @@ export interface SessionResponse {
   accessToken: string;
   userId: string;
 }
+export interface AccountLookup {
+  exists: boolean;
+  hasPin: boolean;
+  hasEmail: boolean;
+  maskedEmail: string | null;
+  knownDevice: boolean;
+  lastDevice: { name: string | null; lastUsedAt: string } | null;
+}
+export interface FranchiseRequest {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+}
 
 const bearer = (t: string | null) => (t ? { Authorization: `Bearer ${t}` } : {});
 
-export const getRememberedAccount = () =>
-  api<{ account: RememberedAccount | null }>('/v1/auth/session').then((r) => r.account);
-export const forgetDevice = () => api<null>('/v1/auth/forget', { method: 'POST' });
+/** US-AUTH-001 / 007 · Comptes mémorisés sur cet appareil, le plus récent en premier. */
+export const getRememberedAccounts = () =>
+  api<{ accounts: RememberedAccount[] }>('/v1/auth/session').then((r) => r.accounts);
+/** Oublie un compte, ou tous les comptes de l'appareil sans userId. */
+export const forgetAccount = (userId?: string) =>
+  api<null>('/v1/auth/forget', userId ? { json: { userId } } : { method: 'POST' });
 
+/** US-AUTH-004 · Numéro connu ? Dernière connexion connue. */
+export const lookupAccount = (phone: string) =>
+  api<AccountLookup>('/v1/auth/account-lookup', { json: { phone } });
+
+/** US-AUTH-002 */
 export const setPin = (onboardingToken: string, pin: string) =>
   api<SessionResponse>('/v1/auth/pin/set', { json: { pin }, headers: bearer(onboardingToken) });
-export const loginWithPin = (pin: string, phone?: string) =>
-  api<SessionResponse>('/v1/auth/pin/login', { json: phone ? { pin, phone } : { pin } });
+export const loginWithPin = (pin: string, target?: { phone?: string; userId?: string }) =>
+  api<SessionResponse>('/v1/auth/pin/login', {
+    json: {
+      pin,
+      ...(target?.phone ? { phone: target.phone } : {}),
+      ...(target?.userId ? { userId: target.userId } : {}),
+    },
+  });
 
 /** US-AUTH-003 · Enrôlement d'une passkey (l'invite Face ID / empreinte est celle du système). */
 export async function registerPasskey(): Promise<void> {
@@ -79,3 +107,19 @@ export const passkeyEnrolledHere = () => {
     return false;
   }
 };
+
+/** US-AUTH-006 */
+export const addRole = (role: 'producteur' | 'acheteur') =>
+  api<UserDto>('/v1/me/roles', { json: { role }, headers: bearer(getAccessToken()) });
+export const getFranchiseRequest = () =>
+  api<FranchiseRequest | null>('/v1/me/franchise-request', { headers: bearer(getAccessToken()) });
+export const requestFranchise = (message?: string) =>
+  api<FranchiseRequest>('/v1/me/franchise-request', {
+    json: message ? { message } : {},
+    headers: bearer(getAccessToken()),
+  });
+
+export const getPublicSettings = () =>
+  api<{ supportPhone: string; negotiationMinKg: number; deliveryFeeFcfa: number }>(
+    '/v1/settings/public',
+  );

@@ -6,7 +6,8 @@ import { ScreenHeader } from '../components/ScreenHeader.js';
 import { getAccessToken, setAccessToken } from '../lib/session.js';
 import { avatarSrc, getMe } from '../lib/users-api.js';
 import { resetOnboarding } from '../onboarding/store.js';
-import { forgetDevice } from '../lib/session-api.js';
+import { forgetAccount } from '../lib/session-api.js';
+import { getActiveRole } from '../lib/active-role.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** Accueil provisoire : affiche le profil créé en attendant les accueils par rôle. */
@@ -21,6 +22,7 @@ export function HomePlaceholder() {
     retry: 0,
   });
   const src = avatarSrc(me.data?.avatarUrl ?? null);
+  const active = me.data ? getActiveRole(me.data.roles) : null;
 
   return (
     <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
@@ -38,7 +40,7 @@ export function HomePlaceholder() {
         </h2>
         {me.data ? (
           <p className="mt-1 text-body text-ink-secondary">
-            {me.data.roles.join(' · ')} · {me.data.phone}
+            {t('home.activeRole')} <strong className="text-ink">{active}</strong> · {me.data.phone}
           </p>
         ) : me.isError ? (
           <p className="mt-1 text-body text-destructive">{t('home.sessionLost')}</p>
@@ -48,17 +50,22 @@ export function HomePlaceholder() {
         </p>
       </section>
       <div className="mt-auto flex flex-col gap-2 pt-5">
+        <Button variant="secondary" icon="⇄" onClick={() => void navigate({ to: '/role' })}>
+          {t('home.switchRole')}
+        </Button>
+        <Button variant="secondary" icon="👥" onClick={() => void navigate({ to: '/accounts' })}>
+          {t('home.accounts')}
+        </Button>
         <Button
-          variant="secondary"
-          icon="↺"
+          variant="ghost"
           onClick={async () => {
-            await forgetDevice().catch(() => {});
+            if (me.data) await forgetAccount(me.data.id).catch(() => {});
             resetOnboarding();
             setAccessToken(null);
-            void navigate({ to: '/onboarding/role' });
+            void navigate({ to: '/', replace: true });
           }}
         >
-          {t('home.restart')}
+          {t('home.logout')}
         </Button>
       </div>
     </main>

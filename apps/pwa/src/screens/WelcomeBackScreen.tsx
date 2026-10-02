@@ -1,3 +1,6 @@
+import { setActiveRole } from '../lib/active-role.js';
+import { setLockedUntil } from '../lib/lock.js';
+import type { Role } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -7,14 +10,14 @@ import { PinPad } from '../components/PinPad.js';
 import { ApiError } from '../lib/api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import {
-  forgetDevice,
+  forgetAccount,
   loginWithPasskey,
   loginWithPin,
   type RememberedAccount,
 } from '../lib/session-api.js';
 import { setAccessToken } from '../lib/session.js';
 import { avatarSrc } from '../lib/users-api.js';
-import { resetOnboarding } from '../onboarding/store.js';
+import { resetOnboarding, setOnboarding, useOnboarding } from '../onboarding/store.js';
 
 const ROLE_LABEL: Record<string, string> = {
   producteur: '🌾 Producteur',
@@ -25,22 +28,34 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 /** US-AUTH-001 · Bon retour : compte mémorisé, empreinte ou PIN, « Ce n'est pas moi ». */
-export function WelcomeBackScreen({ account }: { account: RememberedAccount }) {
+export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] }) {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
+  const { targetUserId } = useOnboarding();
+  const [selectedId, setSelectedId] = useState<string>(() =>
+    accounts.some((a) => a.userId === targetUserId) ? targetUserId! : accounts[0]!.userId,
+  );
+  const account = accounts.find((a) => a.userId === selectedId) ?? accounts[0]!;
+  const others = accounts.filter((a) => a.userId !== account.userId);
   const [mode, setMode] = useState<'choice' | 'pin'>(account.hasPasskey ? 'choice' : 'pin');
+  const [showOthers, setShowOthers] = useState(false);
   const [message, setMessage] = useState<{ key: string; params?: Record<string, unknown> } | null>(
     null,
   );
   const [resetKey, setResetKey] = useState(0);
   const src = avatarSrc(account.avatarUrl);
-  const home = () => void navigate({ to: '/home', replace: true });
+  const home = () => {
+    setActiveRole((account.roles[0] ?? 'acheteur') as Role);
+    void navigate({ to: '/home', replace: true });
+  };
 
   const onAuthError = (e: unknown) => {
     if (e instanceof ApiError && e.status === 423) {
       const b = e.body as { retryInSec: number };
-      setMessage({ key: 'pin.errors.locked', params: { min: Math.ceil(b.retryInSec / 60) } });
+      setLockedUntil(Date.now() + b.retryInSec * 1000);
+      void navigate({ to: '/locked', replace: true });
+      return;
     } else if (e instanceof ApiError && e.status === 401) {
       const b = e.body as { error: string; attemptsLeft?: number };
       setMessage(
@@ -53,7 +68,7 @@ export function WelcomeBackScreen({ account }: { account: RememberedAccount }) {
   };
 
   const pin = useMutation({
-    mutationFn: (p: string) => loginWithPin(p),
+    mutationFn: (p: string) => loginWithPin(p, { userId: account.userId }),
     onSuccess: (r) => {
       setAccessToken(r.accessToken);
       home();
@@ -69,13 +84,23 @@ export function WelcomeBackScreen({ account }: { account: RememberedAccount }) {
     onError: onAuthError,
   });
   const forget = useMutation({
-    mutationFn: forgetDevice,
+    mutationFn: () => forgetAccount(account.userId),
     onSettled: () => {
       resetOnboarding();
       setAccessToken(null);
-      void navigate({ to: '/onboarding/role', replace: true });
+      void navigate({ to: others.length ? '/' : '/onboarding/role', replace: true });
     },
   });
+  const addAccount = () => {
+    setOnboarding({
+      intent: 'add-account',
+      phone: null,
+      onboardingToken: null,
+      isNewUser: null,
+      targetUserId: null,
+    });
+    void navigate({ to: '/onboarding/phone' });
+  };
 
   const onPin = useCallback((p: string) => pin.mutate(p), [pin]);
 
@@ -128,7 +153,59 @@ export function WelcomeBackScreen({ account }: { account: RememberedAccount }) {
         </p>
       ) : null}
 
-      <div className="mt-auto pt-5">
+      <div className="mt-auto flex flex-col gap-2 pt-5">
+        {
+          <section className="rounded-card bg-bg px-4 py-3">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between text-caption font-bold uppercase tracking-wide text-ink-secondary"
+              onClick={() => setShowOthers((s) => !s)}
+              aria-expanded={showOthers}
+            >
+              {t('welcome.otherAccounts')} <span aria-hidden>{showOthers ? '▴' : '▾'}</span>
+            </button>
+            {showOthers ? (
+              <ul className="mt-2 flex flex-col gap-2">
+                {others.map((o) => (
+                  <li key={o.userId}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-3 rounded-button bg-surface px-3 py-2 text-left"
+                      onClick={() => {
+                        setSelectedId(o.userId);
+                        setOnboarding({ targetUserId: o.userId });
+                        setMode(o.hasPasskey ? 'choice' : 'pin');
+                        setMessage(null);
+                        setShowOthers(false);
+                      }}
+                    >
+                      <span className="text-xl" aria-hidden>
+                        👤
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-body font-semibold">
+                          {o.firstName} {o.lastName}
+                        </span>
+                        <span className="block truncate text-caption text-ink-secondary">
+                          {o.roles.map((r) => ROLE_LABEL[r] ?? r).join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button
+                    type="button"
+                    className="w-full rounded-button px-3 py-2 text-body font-semibold text-primary"
+                    onClick={addAccount}
+                  >
+                    ＋ {t('accounts.add')}
+                  </button>
+                </li>
+              </ul>
+            ) : null}
+          </section>
+        }
         <Button variant="ghost" onClick={() => forget.mutate()}>
           {t('welcome.notMe')}
         </Button>

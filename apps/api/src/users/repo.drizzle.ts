@@ -52,6 +52,9 @@ export class DrizzleUsersRepo implements UsersRepo {
       return (await this.hydrate(row))!;
     });
   }
+  async addRole(id: string, role: Role) {
+    await this.db.insert(userRoles).values({ userId: id, role }).onConflictDoNothing();
+  }
   async setPinHash(id: string, pinHash: string) {
     await this.db.update(users).set({ pinHash, updatedAt: new Date() }).where(eq(users.id, id));
   }

@@ -7,6 +7,7 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
@@ -20,12 +21,7 @@ import {
   recordFailure,
   verifyPin,
 } from '../auth/pin.js';
-import {
-  clearRememberCookie,
-  deviceNameFrom,
-  issueRememberCookie,
-  readRemembered,
-} from '../auth/remember.js';
+import { deviceNameFrom, rememberAccount, rememberedAccounts } from '../auth/remember.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { signAccessToken } from '../auth/tokens.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
@@ -35,7 +31,7 @@ export interface SessionRoutesOptions {
   sessions: SessionStore;
   jwtSecret: string;
   rememberDays: number;
-  /** Origine et hôte de la PWA : relying party WebAuthn. */
+  /** Origine de la PWA : relying party WebAuthn. */
   pwaOrigin: string;
   secureCookies: boolean;
 }
@@ -70,21 +66,9 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
     hasPasskey: (await opts.sessions.listPasskeys(u.id)).length > 0,
   });
 
-  const openSession = async (
-    reply: Parameters<typeof issueRememberCookie>[0],
-    req: Parameters<typeof issueRememberCookie>[1],
-    u: UserRecord,
-    remember: boolean,
-  ) => {
-    if (remember)
-      await issueRememberCookie(
-        reply,
-        req,
-        opts.sessions,
-        u.id,
-        opts.rememberDays,
-        opts.secureCookies,
-      );
+  /** Ouvre une session : le compte devient (ou reste) mémorisé sur cet appareil, jeton d'accès renvoyé. */
+  const openSession = async (req: FastifyRequest, reply: FastifyReply, u: UserRecord) => {
+    await rememberAccount(req, reply, opts.sessions, u.id, opts.rememberDays, opts.secureCookies);
     return {
       accessToken: await signAccessToken({ userId: u.id, roles: u.roles }, opts.jwtSecret),
       userId: u.id,
@@ -106,28 +90,82 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
     };
   };
 
-  // ---- US-AUTH-001 · Compte mémorisé sur cet appareil
+  // ---- US-AUTH-001 / US-AUTH-007 · Comptes mémorisés sur cet appareil (le plus récent en premier)
   app.get(
     '/session',
-    { schema: { response: { 200: z.object({ account: Account.nullable() }) } } },
+    { schema: { response: { 200: z.object({ accounts: z.array(Account) }) } } },
     async (req) => {
-      const d = await readRemembered(req, opts.sessions);
-      if (!d) return { account: null };
-      const u = await opts.users.findById(d.userId);
-      if (!u) return { account: null };
-      await opts.sessions.touchRemembered(d.id, new Date());
-      return { account: await accountOf(u) };
+      const rows = await rememberedAccounts(req, opts.sessions);
+      const accounts = [];
+      for (const d of rows) {
+        const u = await opts.users.findById(d.userId);
+        if (u) accounts.push(await accountOf(u));
+      }
+      return { accounts };
     },
   );
 
+  /** Oublier un compte (`{ userId }`) ou tous les comptes de l'appareil (sans corps). */
   app.post('/forget', async (req, reply) => {
-    const d = await readRemembered(req, opts.sessions);
-    if (d) await opts.sessions.revokeRemembered(d.id, new Date());
-    clearRememberCookie(reply, opts.secureCookies);
+    const target = (req.body as { userId?: string } | null | undefined)?.userId;
+    const rows = await rememberedAccounts(req, opts.sessions);
+    const now = new Date();
+    for (const d of rows)
+      if (!target || d.userId === target) await opts.sessions.revokeRemembered(d.id, now);
     return reply.code(204).send();
   });
 
-  // ---- US-AUTH-002 · PIN : définition (après OTP : jeton d'onboarding, ou connecté : jeton d'accès)
+  // ---- US-AUTH-004 · Numéro connu ? Dernière connexion connue (affichée avant l'OTP sur un nouvel appareil)
+  app.post(
+    '/account-lookup',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
+      schema: {
+        body: z.object({ phone: SenegalMobile }),
+        response: {
+          200: z.object({
+            exists: z.boolean(),
+            hasPin: z.boolean(),
+            hasEmail: z.boolean(),
+            maskedEmail: z.string().nullable(),
+            knownDevice: z.boolean(),
+            lastDevice: z
+              .object({ name: z.string().nullable(), lastUsedAt: z.string() })
+              .nullable(),
+          }),
+        },
+      },
+    },
+    async (req) => {
+      const u = await opts.users.findByPhone(req.body.phone);
+      if (!u)
+        return {
+          exists: false,
+          hasPin: false,
+          hasEmail: false,
+          maskedEmail: null,
+          knownDevice: false,
+          lastDevice: null,
+        };
+      const here = await rememberedAccounts(req, opts.sessions);
+      const all = (await opts.sessions.listRemembered(u.id)).sort(
+        (a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime(),
+      );
+      const last = all[0];
+      return {
+        exists: true,
+        hasPin: Boolean(u.pinHash),
+        hasEmail: Boolean(u.email),
+        maskedEmail: u.email ? u.email.replace(/^(.).*(@.*)$/, '$1***$2') : null,
+        knownDevice: here.some((h) => h.userId === u.id),
+        lastDevice: last
+          ? { name: last.deviceName, lastUsedAt: last.lastUsedAt.toISOString() }
+          : null,
+      };
+    },
+  );
+
+  // ---- US-AUTH-002 · PIN : définition (après OTP : jeton d'onboarding) ou changement (connecté)
   const setPinBody = z.object({ pin: Pin });
   const applyPin = async (u: UserRecord, pin: string) => {
     if (isWeakPin(pin)) return 'weak' as const;
@@ -154,7 +192,7 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
       if (!u) return reply.code(404).send({ error: 'no_account' });
       if ((await applyPin(u, req.body.pin)) === 'weak')
         return reply.code(400).send({ error: 'weak_pin' });
-      return openSession(reply, req, u, true);
+      return openSession(req, reply, u);
     },
   );
 
@@ -180,13 +218,17 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
     },
   );
 
-  // ---- US-AUTH-002 · Connexion par PIN (compte mémorisé, ou numéro explicite)
+  // ---- US-AUTH-002 · Connexion par PIN : compte mémorisé (userId ou le plus récent) ou numéro explicite
   app.post(
     '/pin/login',
     {
       config: { rateLimit: { max: 20, timeWindow: '15 minutes' } },
       schema: {
-        body: z.object({ pin: Pin, phone: SenegalMobile.optional() }),
+        body: z.object({
+          pin: Pin,
+          phone: SenegalMobile.optional(),
+          userId: z.string().optional(),
+        }),
         response: {
           200: SessionResponse,
           401: z.object({
@@ -201,7 +243,8 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
       let u: UserRecord | null = null;
       if (req.body.phone) u = await opts.users.findByPhone(req.body.phone);
       else {
-        const d = await readRemembered(req, opts.sessions);
+        const rows = await rememberedAccounts(req, opts.sessions);
+        const d = req.body.userId ? rows.find((r) => r.userId === req.body.userId) : rows[0];
         if (d) u = await opts.users.findById(d.userId);
       }
       if (!u) return reply.code(401).send({ error: 'no_account' });
@@ -216,7 +259,7 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
         return reply.code(401).send({ error: 'invalid_pin', attemptsLeft: after.attemptsLeft });
       }
       await clearFailures(opts.sessions, u.phone);
-      return openSession(reply, req, u, !req.body.phone ? false : true);
+      return openSession(req, reply, u);
     },
   );
 
@@ -226,7 +269,7 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
     { preHandler: accessGuard(opts.jwtSecret) },
     async (req, reply) => {
       const u = await opts.users.findById(getAuth(req).userId);
-      if (!u) return reply.code(401).send();
+      if (!u) return reply.code(401).send({ error: 'unauthorized' });
       const existing = await opts.sessions.listPasskeys(u.id);
       const options = await generateRegistrationOptions({
         rpName: 'BAZILA',
@@ -282,20 +325,21 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
   );
 
   app.post('/passkey/login/options', async (req) => {
-    // Compte mémorisé → on restreint aux passkeys de ce compte ; sinon découverte (resident key)
-    const d = await readRemembered(req, opts.sessions);
-    const allow = d
-      ? (await opts.sessions.listPasskeys(d.userId)).map((k) => ({
-          id: k.id,
-          transports: k.transports as never,
-        }))
-      : [];
+    // Passkeys de tous les comptes mémorisés sur l'appareil ; sinon découverte (resident key)
+    const rows = await rememberedAccounts(req, opts.sessions);
+    const allow = [];
+    for (const d of rows)
+      for (const k of await opts.sessions.listPasskeys(d.userId))
+        allow.push({ id: k.id, transports: k.transports as never });
     const options = await generateAuthenticationOptions({
       rpID,
       userVerification: 'required',
       allowCredentials: allow,
     });
-    return { options, challengeToken: await signChallenge(options.challenge, d?.userId ?? null) };
+    return {
+      options,
+      challengeToken: await signChallenge(options.challenge, rows[0]?.userId ?? null),
+    };
   });
 
   app.post(
@@ -330,7 +374,7 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
       await opts.sessions.updatePasskeyCounter(key.id, v.authenticationInfo.newCounter, new Date());
       const u = await opts.users.findById(key.userId);
       if (!u) return reply.code(401).send({ error: 'no_account' });
-      return openSession(reply, req, u, true);
+      return openSession(req, reply, u);
     },
   );
 
@@ -353,15 +397,15 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
     },
   );
 
-  // ---- Appareils mémorisés (US-PROF-006 « Appareils connectés »)
+  // ---- Appareils mémorisés de l'utilisateur (US-PROF-006 « Appareils connectés »)
   app.get('/devices', { preHandler: accessGuard(opts.jwtSecret) }, async (req) => {
-    const current = await readRemembered(req, opts.sessions);
+    const here = await rememberedAccounts(req, opts.sessions);
     const list = await opts.sessions.listRemembered(getAuth(req).userId);
     return list.map((d) => ({
       id: d.id,
       deviceName: d.deviceName,
       lastUsedAt: d.lastUsedAt,
-      current: d.id === current?.id,
+      current: here.some((h) => h.id === d.id),
     }));
   });
   app.delete(

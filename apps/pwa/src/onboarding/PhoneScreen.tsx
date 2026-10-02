@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { Keypad } from '../components/Keypad.js';
 import { ApiError } from '../lib/api.js';
 import { requestOtp } from '../lib/auth-api.js';
-import { setOnboarding } from './store.js';
+import { lookupAccount } from '../lib/session-api.js';
+import { setOnboarding, useOnboarding } from './store.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** « 7X XXX XX XX » : affichage masqué des 9 chiffres nationaux. */
@@ -29,14 +30,25 @@ export function PhoneScreen() {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
+  const { intent } = useOnboarding();
   const [digits, setDigits] = useState('');
   const valid = isValidNational(digits);
 
   const send = useMutation({
-    mutationFn: (phone: string) => requestOtp(phone),
-    onSuccess: (data, phone) => {
-      setOnboarding({ phone });
-      void navigate({ to: '/onboarding/otp', state: { otp: data } as never });
+    mutationFn: async (phone: string) => {
+      // US-AUTH-004 : compte existant avec PIN sur un appareil inconnu → écran « Nouveau téléphone ? »
+      if (intent === 'login' || intent === 'add-account' || intent === 'signup') {
+        const info = await lookupAccount(phone).catch(() => null);
+        if (info?.exists && info.hasPin && !info.knownDevice)
+          return { kind: 'new-device' as const, info };
+      }
+      return { kind: 'otp' as const, data: await requestOtp(phone) };
+    },
+    onSuccess: (r, phone) => {
+      setOnboarding({ phone, ...(intent === 'signup' ? { intent: 'login' as const } : {}) });
+      if (r.kind === 'new-device')
+        void navigate({ to: '/onboarding/new-device', state: { lookup: r.info } as never });
+      else void navigate({ to: '/onboarding/otp', state: { otp: r.data } as never });
     },
   });
 

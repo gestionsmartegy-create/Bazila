@@ -62,13 +62,19 @@ export const platformSettings = pgTable('platform_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Appareil mémorisé (US-AUTH-001) : cookie HttpOnly 30 jours, haché côté base. */
+/**
+ * Compte mémorisé sur un appareil (US-AUTH-001 / US-AUTH-007). Le cookie HttpOnly `bz_device`
+ * identifie l'appareil (haché en `device_id`) ; plusieurs comptes peuvent y être rattachés.
+ */
 export const rememberedDevices = pgTable('remembered_devices', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
-  tokenHash: text('token_hash').notNull().unique(),
+  /** Hash du cookie d'appareil. Défaut '' uniquement pour la migration des lignes antérieures (invalides). */
+  deviceId: text('device_id').notNull().default(''),
+  /** Ancien jeton par appareil (avant US-AUTH-007). Plus utilisé. */
+  tokenHash: text('token_hash'),
   deviceName: text('device_name'),
   userAgent: text('user_agent'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -98,4 +104,21 @@ export const authLocks = pgTable('auth_locks', {
   failedCount: integer('failed_count').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Demande « Devenir Franchisé » (US-AUTH-006), traitée par l'Admin. */
+export const franchiseRequestStatus = pgEnum('franchise_request_status', [
+  'pending',
+  'approved',
+  'rejected',
+]);
+export const franchiseRequests = pgTable('franchise_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  status: franchiseRequestStatus('status').notNull().default('pending'),
+  message: text('message'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
 });

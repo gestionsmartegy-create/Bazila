@@ -8,6 +8,8 @@ import { ApiError } from '../lib/api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { setPin } from '../lib/session-api.js';
 import { setAccessToken } from '../lib/session.js';
+import { clearLock } from '../lib/lock.js';
+import { passkeyEnrolledHere } from '../lib/session-api.js';
 import { useOnboarding } from './store.js';
 
 const WEAK = /^(\d)\1{5}$/;
@@ -18,7 +20,7 @@ export function PinSetupScreen() {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
-  const { onboardingToken } = useOnboarding();
+  const { onboardingToken, intent } = useOnboarding();
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
@@ -27,7 +29,12 @@ export function PinSetupScreen() {
     mutationFn: (pin: string) => setPin(onboardingToken!, pin),
     onSuccess: (r) => {
       setAccessToken(r.accessToken);
-      void navigate({ to: '/onboarding/passkey', replace: true });
+      clearLock();
+      const reset = intent === 'forgot' || intent === 'unlock';
+      void navigate({
+        to: reset && passkeyEnrolledHere() ? '/home' : '/onboarding/passkey',
+        replace: true,
+      });
     },
     onError: (e) => {
       setError(
