@@ -7,8 +7,11 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { OtpScreen } from './onboarding/OtpScreen.js';
+import { VerifiedScreen } from './onboarding/VerifiedScreen.js';
+import { ScreenHeader } from './components/ScreenHeader.js';
+import { Button } from '@bazila/ui';
 import { PhoneScreen } from './onboarding/PhoneScreen.js';
-import { setOnboarding, useOnboarding } from './onboarding/store.js';
+import { resetOnboarding, setOnboarding, useOnboarding } from './onboarding/store.js';
 import { ChooseRole } from './screens/ChooseRole.js';
 import { Splash } from './screens/Splash.js';
 
@@ -51,7 +54,14 @@ const otpRoute = createRoute({
   component: OtpScreen,
 });
 
-/** Placeholders jusqu'à US-ONB-005 et US-AUTH-001. */
+/** Numéro vérifié + proposition d'installation (US-ONB-006). */
+const verifiedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/onboarding/verified',
+  component: VerifiedScreen,
+});
+
+/** Placeholders navigables jusqu'à US-ONB-005 et US-AUTH-001. */
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/onboarding/profile',
@@ -59,14 +69,24 @@ const profileRoute = createRoute({
     if (!sessionStorage.getItem('bazila.onboarding')) throw redirect({ to: '/onboarding/phone' });
   },
   component: function Profile() {
-    const { phone, isNewUser } = useOnboarding();
+    const { phone } = useOnboarding();
     return (
-      <main className="flex h-full flex-col items-center justify-center px-page text-center">
-        <p className="text-title2">Numéro vérifié ✅</p>
-        <p className="mt-2 text-body text-ink-secondary">
-          {phone} · {isNewUser ? 'nouveau compte' : 'compte existant'}. Création du profil :
-          US-ONB-005.
-        </p>
+      <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
+        <ScreenHeader
+          title="Créer mon profil"
+          onBack={() => void router.navigate({ to: '/onboarding/verified' })}
+        />
+        <section className="mt-10 text-center">
+          <p className="text-title2">Bientôt disponible</p>
+          <p className="mt-2 text-body text-ink-secondary">
+            Photo, prénom, nom et langue (US-ONB-005). Numéro vérifié : {phone}.
+          </p>
+        </section>
+        <div className="mt-auto flex flex-col gap-2 pt-5">
+          <Button icon="›" onClick={() => void router.navigate({ to: '/home' })}>
+            Passer pour l'instant
+          </Button>
+        </div>
       </main>
     );
   },
@@ -74,13 +94,33 @@ const profileRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/home',
-  component: () => (
-    <main className="flex h-full items-center justify-center px-page text-center">
-      <p className="text-title2">
-        Accueil par rôle : à venir (US-AUTH-001, US-PROD-001, US-ACH-001).
-      </p>
-    </main>
-  ),
+  component: function Home() {
+    const { role } = useOnboarding();
+    return (
+      <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
+        <ScreenHeader title="Accueil" />
+        <section className="mt-10 text-center">
+          <p className="text-title2">Accueil {role ?? ''} : à venir</p>
+          <p className="mt-2 text-body text-ink-secondary">
+            Catalogue (US-ACH-001), tableau de bord producteur (US-PROD-001) et kiosque (US-FRA-001)
+            arrivent dans les prochaines livraisons.
+          </p>
+        </section>
+        <div className="mt-auto flex flex-col gap-2 pt-5">
+          <Button
+            variant="secondary"
+            icon="↺"
+            onClick={() => {
+              resetOnboarding();
+              void router.navigate({ to: '/onboarding/role' });
+            }}
+          >
+            Recommencer l'onboarding
+          </Button>
+        </div>
+      </main>
+    );
+  },
 });
 
 const routeTree = rootRoute.addChildren([
@@ -88,6 +128,7 @@ const routeTree = rootRoute.addChildren([
   roleRoute,
   phoneRoute,
   otpRoute,
+  verifiedRoute,
   profileRoute,
   homeRoute,
 ]);

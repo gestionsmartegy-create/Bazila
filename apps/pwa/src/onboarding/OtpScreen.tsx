@@ -46,7 +46,7 @@ export function OtpScreen() {
     mutationFn: (c: string) => verifyOtp(phone!, c),
     onSuccess: (data) => {
       setOnboarding({ onboardingToken: data.onboardingToken, isNewUser: data.isNewUser });
-      void navigate({ to: data.isNewUser ? '/onboarding/profile' : '/home', replace: true });
+      void navigate({ to: '/onboarding/verified', replace: true });
     },
     onError: (err) => {
       setCode('');
