@@ -140,7 +140,7 @@ export function OtpScreen() {
         </div>
         <h2 className="mt-4 text-title2">{t('otp.heading')}</h2>
         <p className="mt-1 text-body text-ink-secondary">
-          {t('otp.subtitle')} <strong className="text-ink">{phone ? maskPhone(phone) : ''}</strong>
+          {t('otp.subtitle')} <strong className="whitespace-nowrap text-ink">{phone ? maskPhone(phone) : ''}</strong>
         </p>
       </section>
 
