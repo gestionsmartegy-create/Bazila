@@ -128,7 +128,8 @@ export function applyFilters(all: ProductRecord[], f: CatalogFilters): CatalogPa
   items.sort(
     (a, b) =>
       Number(b.producer.isCertified) - Number(a.producer.isCertified) ||
-      b.createdAt.getTime() - a.createdAt.getTime(),
+      b.createdAt.getTime() - a.createdAt.getTime() ||
+      a.id.localeCompare(b.id),
   );
   return { items: items.slice(f.offset, f.offset + f.limit), total: items.length };
 }

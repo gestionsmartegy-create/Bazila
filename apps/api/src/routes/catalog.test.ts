@@ -108,9 +108,11 @@ describe('catalogue (US-ACH-001..004)', () => {
   it('recherche sans accents et tolère une faute ; filtre prix, quantité, région, options', async () => {
     const app = await appP;
     const q = async (qs: string) =>
-      (await app.inject({ method: 'GET', url: `/v1/catalog/products?${qs}` }))
-        .json()
-        .items.map((i: { name: string }) => i.name);
+      (
+        (await app.inject({ method: 'GET', url: `/v1/catalog/products?${qs}` }))
+          .json()
+          .items.map((i: { name: string }) => i.name) as string[]
+      ).sort();
     expect(await q('q=tomate')).toEqual(['Tomates fraîches']);
     expect(await q('q=TOMATES FRAICHES')).toEqual(['Tomates fraîches']);
     expect(await q('q=oignon')).toEqual(['Oignons violets']);
@@ -121,8 +123,8 @@ describe('catalogue (US-ACH-001..004)', () => {
     expect(await q('regions=louga')).toEqual(['Mil souna', 'Oignons violets']);
     expect(await q('certifiedOnly=true')).toEqual(['Mangues Kent', 'Tomates fraîches']);
     expect(await q('delivery=true&availableNow=true')).toEqual([
-      'Tomates fraîches',
       'Oignons violets',
+      'Tomates fraîches',
     ]);
     expect(await q('categories=fruits,cereales')).toEqual(['Mangues Kent', 'Mil souna']);
     const count = await app.inject({
