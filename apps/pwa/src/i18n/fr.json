@@ -1,0 +1,13 @@
+{
+  "app": { "name": "BAZILA", "tagline": "MARKET" },
+  "common": { "continue": "Continuer", "back": "Retour", "listen": "Écouter" },
+  "onboarding": {
+    "welcome": "Bienvenue",
+    "whoAreYou": "Qui êtes-vous ?",
+    "roles": {
+      "producteur": { "title": "Producteur", "subtitle": "Je vends ma récolte" },
+      "acheteur": { "title": "Acheteur", "subtitle": "Je cherche des produits" },
+      "franchise": { "title": "Franchisé", "subtitle": "Je gère un kiosque BAZILA" }
+    }
+  }
+}

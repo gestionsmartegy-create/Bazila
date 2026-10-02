@@ -1,0 +1,25 @@
+# Sites BAZILA staging. Importé par /etc/caddy/Caddyfile via `import /etc/caddy/sites/*.caddy`.
+# Ne modifie pas les sites existants (chuckoumar.tech).
+
+bazila.2-24-110-184.sslip.io {
+    root * /opt/bazila/www
+    encode zstd gzip
+    try_files {path} /index.html
+    header {
+        # Assets Vite hachés : cache long. index.html et manifeste : pas de cache.
+        @hashed path_regexp \.[a-f0-9]{8,}\.(js|css|woff2|png|svg)$
+        Cache-Control "public, max-age=31536000, immutable" @hashed
+        Cache-Control "no-cache" /index.html
+        Cache-Control "no-cache" /manifest.webmanifest
+        Cache-Control "no-cache" /sw.js
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+    file_server
+}
+
+api-bazila.2-24-110-184.sslip.io {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3001
+}

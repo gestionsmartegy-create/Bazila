@@ -5,3 +5,9 @@ node_modules/
 *.pem
 __pycache__/
 .venv/
+dist/
+.turbo/
+coverage/
+*.tsbuildinfo
+infra/.env.staging
+apps/pwa/dev-dist/
