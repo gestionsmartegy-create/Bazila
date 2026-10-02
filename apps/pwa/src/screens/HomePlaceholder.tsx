@@ -6,6 +6,7 @@ import { ScreenHeader } from '../components/ScreenHeader.js';
 import { getAccessToken, setAccessToken } from '../lib/session.js';
 import { avatarSrc, getMe } from '../lib/users-api.js';
 import { resetOnboarding } from '../onboarding/store.js';
+import { forgetDevice } from '../lib/session-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** Accueil provisoire : affiche le profil créé en attendant les accueils par rôle. */
@@ -50,7 +51,8 @@ export function HomePlaceholder() {
         <Button
           variant="secondary"
           icon="↺"
-          onClick={() => {
+          onClick={async () => {
+            await forgetDevice().catch(() => {});
             resetOnboarding();
             setAccessToken(null);
             void navigate({ to: '/onboarding/role' });

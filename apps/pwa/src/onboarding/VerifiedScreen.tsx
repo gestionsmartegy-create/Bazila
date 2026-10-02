@@ -52,7 +52,9 @@ export function VerifiedScreen() {
       <div className="mt-auto flex flex-col gap-2 pt-5">
         <Button
           icon="›"
-          onClick={() => void navigate({ to: isNewUser ? '/onboarding/profile' : '/home' })}
+          onClick={() =>
+            void navigate({ to: isNewUser ? '/onboarding/profile' : '/onboarding/pin' })
+          }
         >
           {t('common.continue')}
         </Button>

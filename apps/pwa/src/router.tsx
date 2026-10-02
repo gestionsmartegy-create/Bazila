@@ -13,20 +13,14 @@ import { HomePlaceholder } from './screens/HomePlaceholder.js';
 import { PhoneScreen } from './onboarding/PhoneScreen.js';
 import { setOnboarding } from './onboarding/store.js';
 import { ChooseRole } from './screens/ChooseRole.js';
-import { Splash } from './screens/Splash.js';
+import { Boot } from './screens/Boot.js';
+import { PinSetupScreen } from './onboarding/PinSetupScreen.js';
+import { PasskeySetupScreen } from './onboarding/PasskeySetupScreen.js';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
-/** Splash puis redirection (US-ONB-001). La reprise de session arrivera avec US-AUTH-001. */
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/',
-  component: function Index() {
-    return (
-      <Splash onDone={() => void router.navigate({ to: '/onboarding/role', replace: true })} />
-    );
-  },
-});
+/** Démarrage : splash, puis Bon retour (US-AUTH-001) ou onboarding. */
+const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Boot });
 
 const roleRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -70,6 +64,18 @@ const profileRoute = createRoute({
   },
   component: ProfileScreen,
 });
+/** US-AUTH-002/003 · PIN puis empreinte après le profil. */
+const pinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/onboarding/pin',
+  component: PinSetupScreen,
+});
+const passkeyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/onboarding/passkey',
+  component: PasskeySetupScreen,
+});
+
 /** Accueil provisoire jusqu'aux accueils par rôle. */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -84,6 +90,8 @@ const routeTree = rootRoute.addChildren([
   otpRoute,
   verifiedRoute,
   profileRoute,
+  pinRoute,
+  passkeyRoute,
   homeRoute,
 ]);
 

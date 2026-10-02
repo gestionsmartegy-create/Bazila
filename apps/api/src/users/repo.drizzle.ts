@@ -23,6 +23,7 @@ export class DrizzleUsersRepo implements UsersRepo {
       language: row.language,
       region: row.region,
       kycStatus: row.kycStatus,
+      pinHash: row.pinHash,
       roles: roles.map((r) => r.role as Role),
       createdAt: row.createdAt,
     };
@@ -50,6 +51,9 @@ export class DrizzleUsersRepo implements UsersRepo {
       await tx.insert(userRoles).values(i.roles.map((role) => ({ userId: row!.id, role })));
       return (await this.hydrate(row))!;
     });
+  }
+  async setPinHash(id: string, pinHash: string) {
+    await this.db.update(users).set({ pinHash, updatedAt: new Date() }).where(eq(users.id, id));
   }
   async setAvatarKey(id: string, key: string) {
     await this.db

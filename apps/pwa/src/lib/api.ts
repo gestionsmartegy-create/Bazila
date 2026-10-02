@@ -15,7 +15,10 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   const req: RequestInit = {
     ...rest,
     method: rest.method ?? (json !== undefined ? 'POST' : 'GET'),
-    headers: { 'Content-Type': 'application/json', ...(rest.headers ?? {}) },
+    headers: {
+      ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(rest.headers ?? {}),
+    },
     credentials: 'include',
   };
   if (json !== undefined) req.body = JSON.stringify(json);

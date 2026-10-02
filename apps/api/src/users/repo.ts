@@ -10,6 +10,7 @@ export interface UserRecord {
   language: Language;
   region: string | null;
   kycStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  pinHash: string | null;
   roles: Role[];
   createdAt: Date;
 }
@@ -27,6 +28,7 @@ export interface UsersRepo {
   findById(id: string): Promise<UserRecord | null>;
   create(input: CreateUserInput): Promise<UserRecord>;
   setAvatarKey(id: string, key: string): Promise<void>;
+  setPinHash(id: string, pinHash: string): Promise<void>;
 }
 
 export class MemoryUsersRepo implements UsersRepo {
@@ -48,6 +50,7 @@ export class MemoryUsersRepo implements UsersRepo {
       language: i.language,
       region: null,
       kycStatus: 'none',
+      pinHash: null,
       roles: i.roles,
       createdAt: new Date(),
     };
@@ -57,5 +60,9 @@ export class MemoryUsersRepo implements UsersRepo {
   async setAvatarKey(id: string, key: string) {
     const u = this.rows.find((x) => x.id === id);
     if (u) u.avatarKey = key;
+  }
+  async setPinHash(id: string, pinHash: string) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u) u.pinHash = pinHash;
   }
 }
