@@ -67,7 +67,7 @@ def main():
     ap.add_argument("files", nargs="*")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    files = [pathlib.Path(f) for f in a.files] or sorted((ROOT / "docs/user-stories").glob("*.md"))
+    files = [pathlib.Path(f).resolve() for f in a.files] or sorted((ROOT / "docs/user-stories").glob("*.md"))
     stories = [s for f in files if f.name != "README.md" for s in parse(f)]
     print(f"{len(stories)} user stories dans {len(files)} fichier(s)")
     ensure_labels({l for s in stories for l in s["labels"]}, a.dry_run)
