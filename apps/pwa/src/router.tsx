@@ -21,6 +21,13 @@ import { PinLoginScreen } from './onboarding/PinLoginScreen.js';
 import { LockedScreen } from './screens/LockedScreen.js';
 import { SwitchRoleScreen } from './screens/SwitchRoleScreen.js';
 import { AccountsScreen } from './screens/AccountsScreen.js';
+import { ProfileHomeScreen } from './profile/ProfileHomeScreen.js';
+import { EditProfileScreen } from './profile/EditProfileScreen.js';
+import { KycScreen } from './profile/KycScreen.js';
+import { FarmScreen } from './profile/FarmScreen.js';
+import { NotificationSettingsScreen } from './profile/NotificationSettingsScreen.js';
+import { PrivacyScreen } from './profile/PrivacyScreen.js';
+import { ChangePinScreen } from './profile/ChangePinScreen.js';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -108,6 +115,43 @@ const accountsRoute = createRoute({
   component: AccountsScreen,
 });
 
+/** US-PROF-001..006 */
+const profileHomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile',
+  component: ProfileHomeScreen,
+});
+const editProfileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/edit',
+  component: EditProfileScreen,
+});
+const kycRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/kyc',
+  component: KycScreen,
+});
+const farmRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/farm',
+  component: FarmScreen,
+});
+const notifRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/notifications',
+  component: NotificationSettingsScreen,
+});
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/privacy',
+  component: PrivacyScreen,
+});
+const changePinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/pin',
+  component: ChangePinScreen,
+});
+
 /** Accueil provisoire jusqu'aux accueils par rôle. */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -129,6 +173,13 @@ const routeTree = rootRoute.addChildren([
   lockedRoute,
   roleSwitchRoute,
   accountsRoute,
+  profileHomeRoute,
+  editProfileRoute,
+  kycRoute,
+  farmRoute,
+  notifRoute,
+  privacyRoute,
+  changePinRoute,
   homeRoute,
 ]);
 

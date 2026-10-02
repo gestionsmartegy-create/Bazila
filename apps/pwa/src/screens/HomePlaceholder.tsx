@@ -50,6 +50,9 @@ export function HomePlaceholder() {
         </p>
       </section>
       <div className="mt-auto flex flex-col gap-2 pt-5">
+        <Button icon="👤" onClick={() => void navigate({ to: '/profile' })}>
+          {t('home.profile')}
+        </Button>
         <Button variant="secondary" icon="⇄" onClick={() => void navigate({ to: '/role' })}>
           {t('home.switchRole')}
         </Button>

@@ -1,8 +1,8 @@
 import type { Role } from '@bazila/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { userRoles, users } from '../db/schema.js';
-import type { CreateUserInput, UserRecord, UsersRepo } from './repo.js';
+import { kycDocuments, userRoles, users } from '../db/schema.js';
+import type { CreateUserInput, KycDocument, ProfilePatch, UserRecord, UsersRepo } from './repo.js';
 
 export class DrizzleUsersRepo implements UsersRepo {
   constructor(private readonly db: Db) {}
@@ -22,7 +22,17 @@ export class DrizzleUsersRepo implements UsersRepo {
       avatarKey: row.avatarKey,
       language: row.language,
       region: row.region,
+      department: row.department,
+      commune: row.commune,
+      surfaceDha: row.surfaceHa,
+      bio: row.bio,
       kycStatus: row.kycStatus,
+      kycRejectionReason: row.kycRejectionReason,
+      kycSubmittedAt: row.kycSubmittedAt,
+      profileVisibility: row.profileVisibility,
+      locationSharing: row.locationSharing,
+      notificationPrefs: row.notificationPrefs,
+      deletionRequestedAt: row.deletionRequestedAt,
       pinHash: row.pinHash,
       roles: roles.map((r) => r.role as Role),
       createdAt: row.createdAt,
@@ -52,16 +62,43 @@ export class DrizzleUsersRepo implements UsersRepo {
       return (await this.hydrate(row))!;
     });
   }
-  async addRole(id: string, role: Role) {
-    await this.db.insert(userRoles).values({ userId: id, role }).onConflictDoNothing();
+  async update(id: string, patch: ProfilePatch) {
+    const { surfaceDha, ...rest } = patch;
+    const [row] = await this.db
+      .update(users)
+      .set({
+        ...rest,
+        ...(surfaceDha !== undefined ? { surfaceHa: surfaceDha } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, id))
+      .returning();
+    return this.hydrate(row);
+  }
+  async setAvatarKey(id: string, key: string) {
+    await this.update(id, { avatarKey: key });
   }
   async setPinHash(id: string, pinHash: string) {
     await this.db.update(users).set({ pinHash, updatedAt: new Date() }).where(eq(users.id, id));
   }
-  async setAvatarKey(id: string, key: string) {
+  async addRole(id: string, role: Role) {
+    await this.db.insert(userRoles).values({ userId: id, role }).onConflictDoNothing();
+  }
+  async listKycDocuments(userId: string) {
+    return this.db.select().from(kycDocuments).where(eq(kycDocuments.userId, userId));
+  }
+  async addKycDocument(d: Omit<KycDocument, 'id' | 'createdAt'>) {
     await this.db
-      .update(users)
-      .set({ avatarKey: key, updatedAt: new Date() })
-      .where(eq(users.id, id));
+      .delete(kycDocuments)
+      .where(and(eq(kycDocuments.userId, d.userId), eq(kycDocuments.type, d.type)));
+    const [row] = await this.db.insert(kycDocuments).values(d).returning();
+    return row!;
+  }
+  async deleteKycDocument(id: string, userId: string) {
+    const [row] = await this.db
+      .delete(kycDocuments)
+      .where(and(eq(kycDocuments.id, id), eq(kycDocuments.userId, userId)))
+      .returning();
+    return row ?? null;
   }
 }

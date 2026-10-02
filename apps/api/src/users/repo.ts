@@ -1,5 +1,7 @@
 import type { Language, Role } from '@bazila/shared';
 
+export type KycStatus = 'none' | 'pending' | 'approved' | 'rejected';
+
 export interface UserRecord {
   id: string;
   phone: string;
@@ -9,7 +11,18 @@ export interface UserRecord {
   avatarKey: string | null;
   language: Language;
   region: string | null;
-  kycStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  department: string | null;
+  commune: string | null;
+  /** Surface en dixièmes d'hectare. */
+  surfaceDha: number | null;
+  bio: string | null;
+  kycStatus: KycStatus;
+  kycRejectionReason: string | null;
+  kycSubmittedAt: Date | null;
+  profileVisibility: 'all' | 'verified';
+  locationSharing: 'region' | 'none';
+  notificationPrefs: string | null;
+  deletionRequestedAt: Date | null;
   pinHash: string | null;
   roles: Role[];
   createdAt: Date;
@@ -23,17 +36,54 @@ export interface CreateUserInput {
   roles: Role[];
 }
 
+export type ProfilePatch = Partial<
+  Pick<
+    UserRecord,
+    | 'firstName'
+    | 'lastName'
+    | 'email'
+    | 'bio'
+    | 'language'
+    | 'region'
+    | 'department'
+    | 'commune'
+    | 'surfaceDha'
+    | 'profileVisibility'
+    | 'locationSharing'
+    | 'notificationPrefs'
+    | 'deletionRequestedAt'
+    | 'kycStatus'
+    | 'kycRejectionReason'
+    | 'kycSubmittedAt'
+    | 'avatarKey'
+  >
+>;
+
+export interface KycDocument {
+  id: string;
+  userId: string;
+  type: 'cni_front' | 'cni_back' | 'selfie' | 'farm';
+  objectKey: string;
+  contentType: string;
+  createdAt: Date;
+}
+
 export interface UsersRepo {
   findByPhone(phone: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   create(input: CreateUserInput): Promise<UserRecord>;
+  update(id: string, patch: ProfilePatch): Promise<UserRecord | null>;
   setAvatarKey(id: string, key: string): Promise<void>;
   setPinHash(id: string, pinHash: string): Promise<void>;
   addRole(id: string, role: Role): Promise<void>;
+  listKycDocuments(userId: string): Promise<KycDocument[]>;
+  addKycDocument(d: Omit<KycDocument, 'id' | 'createdAt'>): Promise<KycDocument>;
+  deleteKycDocument(id: string, userId: string): Promise<KycDocument | null>;
 }
 
 export class MemoryUsersRepo implements UsersRepo {
   private rows: UserRecord[] = [];
+  private docs: KycDocument[] = [];
   async findByPhone(phone: string) {
     return this.rows.find((u) => u.phone === phone) ?? null;
   }
@@ -50,7 +100,17 @@ export class MemoryUsersRepo implements UsersRepo {
       avatarKey: null,
       language: i.language,
       region: null,
+      department: null,
+      commune: null,
+      surfaceDha: null,
+      bio: null,
       kycStatus: 'none',
+      kycRejectionReason: null,
+      kycSubmittedAt: null,
+      profileVisibility: 'all',
+      locationSharing: 'region',
+      notificationPrefs: null,
+      deletionRequestedAt: null,
       pinHash: null,
       roles: i.roles,
       createdAt: new Date(),
@@ -58,9 +118,14 @@ export class MemoryUsersRepo implements UsersRepo {
     this.rows.push(u);
     return u;
   }
-  async setAvatarKey(id: string, key: string) {
+  async update(id: string, patch: ProfilePatch) {
     const u = this.rows.find((x) => x.id === id);
-    if (u) u.avatarKey = key;
+    if (!u) return null;
+    Object.assign(u, patch);
+    return u;
+  }
+  async setAvatarKey(id: string, key: string) {
+    await this.update(id, { avatarKey: key });
   }
   async setPinHash(id: string, pinHash: string) {
     const u = this.rows.find((x) => x.id === id);
@@ -69,5 +134,18 @@ export class MemoryUsersRepo implements UsersRepo {
   async addRole(id: string, role: Role) {
     const u = this.rows.find((x) => x.id === id);
     if (u && !u.roles.includes(role)) u.roles.push(role);
+  }
+  async listKycDocuments(userId: string) {
+    return this.docs.filter((d) => d.userId === userId);
+  }
+  async addKycDocument(d: Omit<KycDocument, 'id' | 'createdAt'>) {
+    const row: KycDocument = { ...d, id: `k${this.docs.length + 1}`, createdAt: new Date() };
+    this.docs = [...this.docs.filter((x) => !(x.userId === d.userId && x.type === d.type)), row];
+    return row;
+  }
+  async deleteKycDocument(id: string, userId: string) {
+    const d = this.docs.find((x) => x.id === id && x.userId === userId) ?? null;
+    this.docs = this.docs.filter((x) => x !== d);
+    return d;
   }
 }

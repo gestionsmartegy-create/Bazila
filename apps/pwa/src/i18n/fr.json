@@ -10,7 +10,9 @@
     "retry": "Réessayer",
     "next": "Suivant",
     "or": "ou",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "comingSoon": "Bientôt disponible",
+    "delete": "Supprimer"
   },
   "onboarding": {
     "welcome": "Bienvenue",
@@ -102,7 +104,8 @@
     "activeRole": "Mode",
     "switchRole": "Changer de profil",
     "accounts": "Mes comptes",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "profile": "Mon profil"
   },
   "pin": {
     "setupTitle": "Code PIN",
@@ -119,7 +122,9 @@
       "locked": "Trop de tentatives. Compte bloqué pendant {{min}} minutes.",
       "noAccount": "Aucun compte mémorisé. Recommencez avec votre numéro."
     },
-    "forgotShort": "Code oublié ? En définir un nouveau"
+    "forgotShort": "Code oublié ? En définir un nouveau",
+    "chooseNew": "Choisissez votre nouveau code PIN",
+    "changed": "Code PIN modifié"
   },
   "passkey": {
     "title": "Connexion rapide",
@@ -175,5 +180,130 @@
     "add": "Ajouter un compte",
     "logoutAll": "Se déconnecter de tous les comptes",
     "confirmLogoutAll": "Tous les comptes mémorisés sur ce téléphone seront oubliés. Continuer ?"
+  },
+  "profileHome": {
+    "title": "Mon profil",
+    "sales": "Ventes",
+    "purchases": "Achats",
+    "rating": "Note",
+    "memberSince": "Membre depuis",
+    "account": "Mon compte",
+    "edit": "Modifier mon profil",
+    "editHint": "Nom, photo, email, langue",
+    "kyc": "Vérification d'identité",
+    "farm": "Mon exploitation",
+    "farmHint": "Localisation et surface",
+    "addresses": "Mes adresses",
+    "profiles": "Mes profils",
+    "preferences": "Préférences",
+    "notifications": "Notifications",
+    "notificationsHint": "Push et SMS par événement",
+    "privacy": "Confidentialité & Sécurité",
+    "privacyHint": "Empreinte, PIN, appareils, données",
+    "help": "Aide & Support",
+    "helpCenter": "Centre d'aide",
+    "confirmLogout": "Se déconnecter de ce compte sur cet appareil ? Les autres comptes mémorisés restent disponibles."
+  },
+  "editProfile": {
+    "title": "Modifier le profil",
+    "save": "Enregistrer",
+    "saved": "Profil enregistré",
+    "phone": "Téléphone",
+    "phoneHint": "Le changement de numéro arrivera plus tard.",
+    "email": "Email (optionnel)",
+    "bio": "Bio / Description"
+  },
+  "kyc": {
+    "title": "Vérification d'identité",
+    "intro": "La vérification protège les acheteurs et vous permet de recevoir des paiements sans limite.",
+    "take": "Prendre la photo",
+    "done": "✓ Fait",
+    "submit": "Envoyer pour validation",
+    "submitted": "Dossier envoyé. Réponse sous 24 h.",
+    "validation": "Validation BAZILA",
+    "validationHint": "Notre équipe vérifie sous 24 h",
+    "rejected": "Dossier refusé : {{reason}}. Reprenez les photos concernées.",
+    "status": {
+      "none": "À faire",
+      "pending": "En attente",
+      "approved": "Vérifié",
+      "rejected": "Refusé"
+    },
+    "steps": {
+      "cni_front": {
+        "title": "Photo de votre CNI (recto)",
+        "hint": "Carte Nationale d'Identité, bien lisible"
+      },
+      "cni_back": {
+        "title": "Photo de votre CNI (verso)",
+        "hint": "Le verso de la carte"
+      },
+      "selfie": {
+        "title": "Selfie avec votre CNI",
+        "hint": "Tenez votre carte à côté de votre visage"
+      },
+      "farm": {
+        "title": "Photo de votre exploitation",
+        "hint": "Votre champ ou votre entrepôt"
+      }
+    }
+  },
+  "farm": {
+    "title": "Mon exploitation",
+    "noLocation": "Localisation non renseignée",
+    "useGps": "Utiliser ma position GPS",
+    "gpsError": "Position indisponible. Choisissez la région dans la liste.",
+    "privacyHint": "Seule la région est visible des acheteurs, jamais votre position exacte.",
+    "region": "Région",
+    "department": "Département",
+    "commune": "Commune / Village",
+    "surface": "Surface cultivée (hectares)",
+    "save": "Enregistrer la localisation",
+    "saved": "Exploitation enregistrée"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "all": "Toutes les notifications",
+    "allOn": "Push et SMS activés",
+    "allOff": "Tout est désactivé",
+    "footnote": "Les SMS liés aux paiements restent toujours actifs pour votre sécurité."
+  },
+  "privacy": {
+    "title": "Confidentialité & Sécurité",
+    "security": "Sécurité",
+    "biometric": "Empreinte digitale / Face ID",
+    "enabled": "Activée · {{n}} appareil(s)",
+    "disabled": "Désactivée",
+    "noSensor": "Indisponible sur cet appareil",
+    "passkeyOn": "Connexion rapide activée",
+    "pin": "Code PIN",
+    "pinHint": "6 chiffres · Modifier",
+    "devices": "Appareils connectés",
+    "devicesCount": "{{n}} appareil(s) actif(s)",
+    "thisDevice": "Cet appareil",
+    "revoke": "Révoquer",
+    "privacy": "Confidentialité",
+    "visibility": "Visibilité du profil",
+    "visibilityAll": "Visible par tous les acheteurs",
+    "visibilityVerified": "Visible par les acheteurs vérifiés seulement",
+    "location": "Partage de localisation",
+    "locationRegion": "Région uniquement (pas de GPS précis)",
+    "locationNone": "Aucune localisation partagée",
+    "history": "Historique de navigation",
+    "historyHint": "Produits consultés et images en cache",
+    "clear": "Effacer",
+    "historyCleared": "Historique effacé",
+    "data": "Mes données",
+    "export": "Télécharger mes données",
+    "exportHint": "Fichier JSON de votre profil et de vos réglages",
+    "exportStarted": "Téléchargement lancé",
+    "delete": "Supprimer mon compte",
+    "deleteHint": "Délai de rétractation de 30 jours",
+    "deleteConfirm1": "Supprimer votre compte BAZILA ?",
+    "deleteConfirm2": "Dernière confirmation : votre compte sera supprimé dans 30 jours.",
+    "deleteGrace": "Vous pourrez annuler en vous reconnectant pendant 30 jours. Passé ce délai, vos données sont effacées.",
+    "deleteNow": "Supprimer mon compte",
+    "cancelDeletion": "Annuler la suppression",
+    "deletionPending": "Suppression programmée. Vous pouvez l'annuler depuis Confidentialité & Sécurité."
   }
 }

@@ -7,10 +7,21 @@ export interface UserDto {
   phone: string;
   firstName: string | null;
   lastName: string | null;
+  email: string | null;
+  bio: string | null;
   language: Language;
   roles: string[];
-  kycStatus: string;
+  kycStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  kycRejectionReason: string | null;
   avatarUrl: string | null;
+  region: string | null;
+  department: string | null;
+  commune: string | null;
+  surfaceHa: number | null;
+  profileVisibility: 'all' | 'verified';
+  locationSharing: 'region' | 'none';
+  deletionRequestedAt: string | null;
+  memberSince: string;
 }
 
 const bearer = (t: string | null) => (t ? { Authorization: `Bearer ${t}` } : {});
