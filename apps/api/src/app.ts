@@ -24,7 +24,7 @@ import cookie from '@fastify/cookie';
 import { sessionRoutes } from './routes/session.js';
 import { DrizzleSessionStore } from './auth/session-store.drizzle.js';
 import { MemorySessionStore, type SessionStore } from './auth/session-store.js';
-import { ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
+import { ConsoleEmailProvider, ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
 
 export interface AppOptions {
   env: Env;
@@ -72,6 +72,7 @@ export async function buildApp({
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
     sms: sms ?? new ConsoleSmsProvider(app.log),
+    email: new ConsoleEmailProvider(app.log),
     pepper: env.OTP_PEPPER,
     webOtpDomain: new URL(env.PWA_PUBLIC_URL).host,
     exposeCode: env.OTP_EXPOSE_CODE,
@@ -98,9 +99,16 @@ export async function buildApp({
     prefix: '/v1',
     users,
     storage: objectStorage,
+    sessions,
     jwtSecret: env.JWT_SECRET,
   });
-  await app.register(authRoutes, { prefix: '/v1/auth', otp, users, jwtSecret: env.JWT_SECRET });
+  await app.register(authRoutes, {
+    prefix: '/v1/auth',
+    otp,
+    users,
+    sessions,
+    jwtSecret: env.JWT_SECRET,
+  });
 
   return app;
 }

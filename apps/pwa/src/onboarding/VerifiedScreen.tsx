@@ -16,7 +16,12 @@ export function VerifiedScreen() {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
-  const { phone, isNewUser } = useOnboarding();
+  const { phone, isNewUser, intent } = useOnboarding();
+  const next = () => {
+    if (isNewUser) return '/onboarding/profile' as const;
+    if (intent === 'forgot' || intent === 'unlock') return '/onboarding/pin' as const;
+    return '/onboarding/pin-login' as const;
+  };
   const [showInstall, setShowInstall] = useState(false);
 
   useEffect(() => {
@@ -45,17 +50,16 @@ export function VerifiedScreen() {
           <strong className="whitespace-nowrap text-ink">{phone ? maskPhone(phone) : ''}</strong>
         </p>
         <p className="mt-6 rounded-card bg-bg px-4 py-3 text-caption text-ink-secondary">
-          {isNewUser ? t('verified.nextNew') : t('verified.nextExisting')}
+          {isNewUser
+            ? t('verified.nextNew')
+            : intent === 'forgot' || intent === 'unlock'
+              ? t('verified.nextReset')
+              : t('verified.nextExisting')}
         </p>
       </section>
 
       <div className="mt-auto flex flex-col gap-2 pt-5">
-        <Button
-          icon="›"
-          onClick={() =>
-            void navigate({ to: isNewUser ? '/onboarding/profile' : '/onboarding/pin' })
-          }
-        >
+        <Button icon="›" onClick={() => void navigate({ to: next() })}>
           {t('common.continue')}
         </Button>
         {installMode() !== 'unavailable' ? (

@@ -29,6 +29,7 @@ export interface UsersRepo {
   create(input: CreateUserInput): Promise<UserRecord>;
   setAvatarKey(id: string, key: string): Promise<void>;
   setPinHash(id: string, pinHash: string): Promise<void>;
+  addRole(id: string, role: Role): Promise<void>;
 }
 
 export class MemoryUsersRepo implements UsersRepo {
@@ -64,5 +65,9 @@ export class MemoryUsersRepo implements UsersRepo {
   async setPinHash(id: string, pinHash: string) {
     const u = this.rows.find((x) => x.id === id);
     if (u) u.pinHash = pinHash;
+  }
+  async addRole(id: string, role: Role) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u && !u.roles.includes(role)) u.roles.push(role);
   }
 }

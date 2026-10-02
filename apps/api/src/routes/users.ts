@@ -1,4 +1,5 @@
-import { Language, OnboardingRole } from '@bazila/shared';
+import { DEFAULT_SETTINGS, Language, OnboardingRole } from '@bazila/shared';
+import type { SessionStore } from '../auth/session-store.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth, getOnboarding, onboardingGuard } from '../auth/guards.js';
@@ -9,6 +10,7 @@ import type { UserRecord, UsersRepo } from '../users/repo.js';
 export interface UsersRoutesOptions {
   users: UsersRepo;
   storage: ObjectStorage | null;
+  sessions: SessionStore;
   jwtSecret: string;
 }
 
@@ -95,6 +97,53 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
     await opts.users.setAvatarKey(userId, key);
     return reply.code(201).send({ avatarUrl: `/v1/avatars/${userId}` });
   });
+
+  // US-AUTH-006 · Ajouter un rôle en libre-service (producteur ⇄ acheteur)
+  app.post(
+    '/me/roles',
+    {
+      preHandler: accessGuard(opts.jwtSecret),
+      schema: {
+        body: z.object({ role: z.enum(['producteur', 'acheteur']) }),
+        response: { 200: UserDto, 401: z.object({ error: z.string() }) },
+      },
+    },
+    async (req, reply) => {
+      const { userId } = getAuth(req);
+      const u = await opts.users.findById(userId);
+      if (!u) return reply.code(401).send({ error: 'unauthorized' });
+      if (!u.roles.includes(req.body.role)) await opts.users.addRole(userId, req.body.role);
+      return toDto((await opts.users.findById(userId))!);
+    },
+  );
+
+  // US-AUTH-006 · Devenir franchisé : une seule demande ouverte à la fois
+  app.get('/me/franchise-request', { preHandler: accessGuard(opts.jwtSecret) }, async (req) => {
+    return (await opts.sessions.findFranchiseRequest(getAuth(req).userId)) ?? null;
+  });
+  app.post(
+    '/me/franchise-request',
+    {
+      preHandler: accessGuard(opts.jwtSecret),
+      schema: { body: z.object({ message: z.string().max(300).optional() }).optional() },
+    },
+    async (req, reply) => {
+      const { userId } = getAuth(req);
+      const existing = await opts.sessions.findFranchiseRequest(userId);
+      if (existing?.status === 'pending')
+        return reply.code(409).send({ error: 'already_pending', request: existing });
+      return reply
+        .code(201)
+        .send(await opts.sessions.createFranchiseRequest(userId, req.body?.message ?? null));
+    },
+  );
+
+  // Paramètres publics (numéro de support, règles affichées côté client)
+  app.get('/settings/public', async () => ({
+    supportPhone: DEFAULT_SETTINGS.supportPhone,
+    negotiationMinKg: DEFAULT_SETTINGS.negotiationMinKg,
+    deliveryFeeFcfa: DEFAULT_SETTINGS.deliveryFeeFcfa,
+  }));
 
   app.get(
     '/avatars/:userId',

@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import type { SmsProvider } from '../sms/provider.js';
+import type { EmailProvider, SmsProvider } from '../sms/provider.js';
 import { otpMessage } from '../sms/provider.js';
 import type { OtpStore } from './otp-store.js';
 
@@ -26,6 +26,7 @@ export type VerifyResult =
 export interface OtpServiceOptions {
   store: OtpStore;
   sms: SmsProvider;
+  email?: EmailProvider;
   pepper: string;
   /** Hôte de la PWA pour la ligne WebOTP du SMS. */
   webOtpDomain: string;
@@ -43,7 +44,7 @@ export class OtpService {
     return createHmac('sha256', this.o.pepper).update(`${phone}:${code}`).digest('hex');
   }
 
-  async request(phone: string): Promise<RequestResult> {
+  async request(phone: string, via?: { email: string }): Promise<RequestResult> {
     const now = this.now();
     const issued = await this.o.store.countIssuedSince(
       phone,
@@ -68,7 +69,14 @@ export class OtpService {
       consumedAt: null,
       createdAt: now,
     });
-    await this.o.sms.send(phone, otpMessage(code, this.o.webOtpDomain, OTP_RULES.ttlMs / 60_000));
+    if (via?.email && this.o.email)
+      await this.o.email.send(
+        via.email,
+        'Votre code BAZILA',
+        otpMessage(code, this.o.webOtpDomain, OTP_RULES.ttlMs / 60_000),
+      );
+    else
+      await this.o.sms.send(phone, otpMessage(code, this.o.webOtpDomain, OTP_RULES.ttlMs / 60_000));
     return {
       ok: true,
       expiresInSec: OTP_RULES.ttlMs / 1000,

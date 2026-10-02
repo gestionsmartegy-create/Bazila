@@ -16,6 +16,11 @@ import { ChooseRole } from './screens/ChooseRole.js';
 import { Boot } from './screens/Boot.js';
 import { PinSetupScreen } from './onboarding/PinSetupScreen.js';
 import { PasskeySetupScreen } from './onboarding/PasskeySetupScreen.js';
+import { NewDeviceScreen } from './onboarding/NewDeviceScreen.js';
+import { PinLoginScreen } from './onboarding/PinLoginScreen.js';
+import { LockedScreen } from './screens/LockedScreen.js';
+import { SwitchRoleScreen } from './screens/SwitchRoleScreen.js';
+import { AccountsScreen } from './screens/AccountsScreen.js';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -76,6 +81,33 @@ const passkeyRoute = createRoute({
   component: PasskeySetupScreen,
 });
 
+/** US-AUTH-004/005/006/007 */
+const newDeviceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/onboarding/new-device',
+  component: NewDeviceScreen,
+});
+const pinLoginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/onboarding/pin-login',
+  component: PinLoginScreen,
+});
+const lockedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/locked',
+  component: LockedScreen,
+});
+const roleSwitchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/role',
+  component: SwitchRoleScreen,
+});
+const accountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/accounts',
+  component: AccountsScreen,
+});
+
 /** Accueil provisoire jusqu'aux accueils par rôle. */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -89,9 +121,14 @@ const routeTree = rootRoute.addChildren([
   phoneRoute,
   otpRoute,
   verifiedRoute,
+  newDeviceRoute,
+  pinLoginRoute,
   profileRoute,
   pinRoute,
   passkeyRoute,
+  lockedRoute,
+  roleSwitchRoute,
+  accountsRoute,
   homeRoute,
 ]);
 

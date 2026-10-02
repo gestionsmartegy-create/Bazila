@@ -1,15 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App.js';
 import { captureInstallPrompt } from './lib/install.js';
+import { queryClient } from './lib/query-client.js';
 import './i18n/index.js';
 import './styles.css';
-
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 60_000, gcTime: 24 * 60 * 60_000, retry: 1 } },
-});
 
 captureInstallPrompt();
 

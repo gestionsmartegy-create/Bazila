@@ -1,6 +1,6 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { authLocks, passkeys, rememberedDevices } from '../db/schema.js';
+import { authLocks, franchiseRequests, passkeys, rememberedDevices } from '../db/schema.js';
 import type { LockRecord, PasskeyRecord, RememberedDevice, SessionStore } from './session-store.js';
 
 const toPasskey = (r: typeof passkeys.$inferSelect): PasskeyRecord => ({
@@ -25,7 +25,7 @@ export class DrizzleSessionStore implements SessionStore {
       .insert(rememberedDevices)
       .values({
         userId: d.userId,
-        tokenHash: d.tokenHash,
+        deviceId: d.deviceId,
         deviceName: d.deviceName,
         userAgent: d.userAgent,
         expiresAt: d.expiresAt,
@@ -33,13 +33,31 @@ export class DrizzleSessionStore implements SessionStore {
       .returning();
     return row!;
   }
-  async findRemembered(tokenHash: string) {
-    const [row] = await this.db
+  async findByDevice(deviceId: string, now: Date) {
+    return this.db
       .select()
       .from(rememberedDevices)
-      .where(eq(rememberedDevices.tokenHash, tokenHash))
+      .where(
+        and(
+          eq(rememberedDevices.deviceId, deviceId),
+          isNull(rememberedDevices.revokedAt),
+          gt(rememberedDevices.expiresAt, now),
+        ),
+      )
+      .orderBy(desc(rememberedDevices.lastUsedAt));
+  }
+  async createFranchiseRequest(userId: string, message: string | null) {
+    const [row] = await this.db.insert(franchiseRequests).values({ userId, message }).returning();
+    return { id: row!.id, status: row!.status, createdAt: row!.createdAt };
+  }
+  async findFranchiseRequest(userId: string) {
+    const [row] = await this.db
+      .select()
+      .from(franchiseRequests)
+      .where(eq(franchiseRequests.userId, userId))
+      .orderBy(desc(franchiseRequests.createdAt))
       .limit(1);
-    return row ?? null;
+    return row ? { id: row.id, status: row.status, createdAt: row.createdAt } : null;
   }
   async touchRemembered(id: string, at: Date) {
     await this.db

@@ -1,7 +1,8 @@
 export interface RememberedDevice {
   id: string;
   userId: string;
-  tokenHash: string;
+  /** Hash du cookie d'appareil (plusieurs comptes peuvent partager le même appareil, US-AUTH-007). */
+  deviceId: string;
   deviceName: string | null;
   userAgent: string | null;
   createdAt: Date;
@@ -28,11 +29,18 @@ export interface LockRecord {
   lockedUntil: Date | null;
 }
 
+export interface FranchiseRequestRecord {
+  id: string;
+  status: string;
+  createdAt: Date;
+}
+
 export interface SessionStore {
   createRemembered(
     d: Omit<RememberedDevice, 'id' | 'createdAt' | 'lastUsedAt' | 'revokedAt'>,
   ): Promise<RememberedDevice>;
-  findRemembered(tokenHash: string): Promise<RememberedDevice | null>;
+  /** Comptes actifs (non révoqués, non expirés) rattachés à l'appareil, du plus récent au plus ancien. */
+  findByDevice(deviceId: string, now: Date): Promise<RememberedDevice[]>;
   touchRemembered(id: string, at: Date): Promise<void>;
   revokeRemembered(id: string, at: Date): Promise<void>;
   listRemembered(userId: string): Promise<RememberedDevice[]>;
@@ -45,12 +53,16 @@ export interface SessionStore {
 
   getLock(phone: string): Promise<LockRecord | null>;
   setLock(l: LockRecord): Promise<void>;
+
+  createFranchiseRequest(userId: string, message: string | null): Promise<FranchiseRequestRecord>;
+  findFranchiseRequest(userId: string): Promise<FranchiseRequestRecord | null>;
 }
 
 export class MemorySessionStore implements SessionStore {
   private devices: RememberedDevice[] = [];
   private keys: PasskeyRecord[] = [];
   private locks = new Map<string, LockRecord>();
+  private franchise: (FranchiseRequestRecord & { userId: string; message: string | null })[] = [];
 
   async createRemembered(
     d: Omit<RememberedDevice, 'id' | 'createdAt' | 'lastUsedAt' | 'revokedAt'>,
@@ -65,8 +77,10 @@ export class MemorySessionStore implements SessionStore {
     this.devices.push(row);
     return row;
   }
-  async findRemembered(tokenHash: string) {
-    return this.devices.find((d) => d.tokenHash === tokenHash) ?? null;
+  async findByDevice(deviceId: string, now: Date) {
+    return this.devices
+      .filter((d) => d.deviceId === deviceId && !d.revokedAt && d.expiresAt > now)
+      .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime());
   }
   async touchRemembered(id: string, at: Date) {
     const d = this.devices.find((x) => x.id === id);
@@ -79,6 +93,7 @@ export class MemorySessionStore implements SessionStore {
   async listRemembered(userId: string) {
     return this.devices.filter((d) => d.userId === userId && !d.revokedAt);
   }
+
   async createPasskey(p: Omit<PasskeyRecord, 'createdAt' | 'lastUsedAt'>) {
     const row: PasskeyRecord = { ...p, createdAt: new Date(), lastUsedAt: null };
     this.keys.push(row);
@@ -100,10 +115,26 @@ export class MemorySessionStore implements SessionStore {
   async deletePasskey(id: string, userId: string) {
     this.keys = this.keys.filter((k) => !(k.id === id && k.userId === userId));
   }
+
   async getLock(phone: string) {
     return this.locks.get(phone) ?? null;
   }
   async setLock(l: LockRecord) {
     this.locks.set(l.phone, l);
+  }
+
+  async createFranchiseRequest(userId: string, message: string | null) {
+    const r = {
+      id: `f${this.franchise.length + 1}`,
+      userId,
+      status: 'pending',
+      createdAt: new Date(),
+      message,
+    };
+    this.franchise.push(r);
+    return r;
+  }
+  async findFranchiseRequest(userId: string) {
+    return [...this.franchise].reverse().find((f) => f.userId === userId) ?? null;
   }
 }

@@ -4,14 +4,18 @@ import { z } from 'zod';
 import type { OtpService } from '../auth/otp-service.js';
 import { signOnboardingToken } from '../auth/tokens.js';
 import type { UsersRepo } from '../users/repo.js';
+import type { SessionStore } from '../auth/session-store.js';
+import { clearFailures } from '../auth/pin.js';
 
 export interface AuthRoutesOptions {
   otp: OtpService;
   users: UsersRepo;
+  sessions: SessionStore;
   jwtSecret: string;
 }
 
 const PhoneBody = z.object({ phone: SenegalMobile });
+const RequestBody = PhoneBody.extend({ channel: z.enum(['sms', 'email']).default('sms') });
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, opts) => {
   // US-ONB-003 · Demande de code
@@ -20,10 +24,11 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
     {
       config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
       schema: {
-        body: PhoneBody,
+        body: RequestBody,
         response: {
           200: z.object({
             maskedPhone: z.string(),
+            channel: z.enum(['sms', 'email']),
             expiresInSec: z.number(),
             resendInSec: z.number(),
             devCode: z.string().optional(),
@@ -33,10 +38,18 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
       },
     },
     async (req, reply) => {
-      const r = await opts.otp.request(req.body.phone);
+      let channel = req.body.channel;
+      let email: string | null = null;
+      if (channel === 'email') {
+        const u = await opts.users.findByPhone(req.body.phone);
+        if (u?.email) email = u.email;
+        else channel = 'sms';
+      }
+      const r = await opts.otp.request(req.body.phone, email ? { email } : undefined);
       if (!r.ok) return reply.code(429).send({ error: r.reason, retryInSec: r.retryInSec });
       return {
         maskedPhone: maskPhone(req.body.phone),
+        channel,
         expiresInSec: r.expiresInSec,
         resendInSec: r.resendInSec,
         ...(r.devCode ? { devCode: r.devCode } : {}),
@@ -71,6 +84,8 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
         return reply.code(400).send({ error: 'expired' });
       }
       const isNewUser = !(await opts.users.findByPhone(req.body.phone));
+      // US-AUTH-005 : un OTP réussi lève le verrouillage PIN du numéro
+      await clearFailures(opts.sessions, req.body.phone);
       const onboardingToken = await signOnboardingToken(
         { phone: req.body.phone, isNewUser },
         opts.jwtSecret,
