@@ -8,7 +8,8 @@
     "back": "Retour",
     "listen": "Écouter",
     "retry": "Réessayer",
-    "next": "Suivant"
+    "next": "Suivant",
+    "or": "ou"
   },
   "onboarding": {
     "welcome": "Bienvenue",
@@ -61,7 +62,7 @@
     "title": "Numéro vérifié",
     "subtitle": "Votre numéro est confirmé :",
     "nextNew": "Prochaine étape : créer votre profil (photo, nom, langue).",
-    "nextExisting": "Bon retour ! Nous vous reconnaissons.",
+    "nextExisting": "Bon retour ! Choisissez un nouveau code PIN pour cet appareil.",
     "changeNumber": "Changer de numéro"
   },
   "install": {
@@ -96,5 +97,37 @@
     "sessionLost": "Session expirée : recommencez l'onboarding.",
     "comingSoon": "Catalogue, tableau de bord producteur et kiosque arrivent dans les prochaines livraisons.",
     "restart": "Recommencer l'onboarding"
+  },
+  "pin": {
+    "setupTitle": "Code PIN",
+    "choose": "Choisissez votre code PIN",
+    "confirm": "Confirmez votre code PIN",
+    "enter": "Entrez votre PIN",
+    "hint": "6 chiffres, pour vous connecter sans SMS",
+    "rules": "Évitez les suites (123456) et les répétitions (111111).",
+    "forgot": "Code oublié ? Utiliser le SMS",
+    "errors": {
+      "weak": "Ce code est trop facile à deviner. Choisissez-en un autre.",
+      "mismatch": "Les deux codes ne correspondent pas. Recommencez.",
+      "invalid": "Code incorrect. Il vous reste {{n}} essai(s).",
+      "locked": "Trop de tentatives. Compte bloqué pendant {{min}} minutes.",
+      "noAccount": "Aucun compte mémorisé. Recommencez avec votre numéro."
+    }
+  },
+  "passkey": {
+    "title": "Connexion rapide",
+    "heading": "Face ID ou empreinte",
+    "subtitle": "Déverrouillez BAZILA comme votre téléphone. Vos données biométriques ne quittent jamais l'appareil.",
+    "cta": "Activer la connexion rapide",
+    "skip": "Ignorer pour l'instant",
+    "errors": {
+      "failed": "L'activation n'a pas abouti. Vous pourrez réessayer depuis Confidentialité & Sécurité."
+    }
+  },
+  "welcome": {
+    "back": "Bon retour,",
+    "usePasskey": "Face ID / Empreinte",
+    "usePin": "Entrer mon code PIN",
+    "notMe": "Ce n'est pas moi → Changer de compte"
   }
 }

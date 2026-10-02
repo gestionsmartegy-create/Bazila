@@ -1,4 +1,13 @@
-import { pgEnum, pgTable, text, timestamp, uuid, boolean, integer } from 'drizzle-orm/pg-core';
+import {
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  boolean,
+  integer,
+  bigint,
+} from 'drizzle-orm/pg-core';
 
 /**
  * Schéma initial (M0). Les tables métier (produits, offres, commandes, kiosques…)
@@ -50,5 +59,43 @@ export const platformSettings = pgTable('platform_settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(), // JSON
   updatedBy: uuid('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Appareil mémorisé (US-AUTH-001) : cookie HttpOnly 30 jours, haché côté base. */
+export const rememberedDevices = pgTable('remembered_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  deviceName: text('device_name'),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
+/** Passkeys WebAuthn (US-AUTH-003). */
+export const passkeys = pgTable('passkeys', {
+  id: text('id').primaryKey(), // credential ID (base64url)
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  publicKey: text('public_key').notNull(), // base64url
+  counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+  transports: text('transports'), // JSON
+  deviceName: text('device_name'),
+  backedUp: boolean('backed_up').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+});
+
+/** Verrouillage après échecs de PIN (US-AUTH-002 / US-AUTH-005). */
+export const authLocks = pgTable('auth_locks', {
+  phone: text('phone').primaryKey(),
+  failedCount: integer('failed_count').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

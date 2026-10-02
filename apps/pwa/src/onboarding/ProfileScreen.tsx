@@ -55,7 +55,7 @@ export function ProfileScreen() {
       }
       return r;
     },
-    onSuccess: () => void navigate({ to: '/home', replace: true }),
+    onSuccess: () => void navigate({ to: '/onboarding/pin', replace: true }),
   });
 
   const pickLanguage = (l: Language) => {

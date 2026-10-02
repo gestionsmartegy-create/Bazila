@@ -20,6 +20,10 @@ import { storageFromEnv, type ObjectStorage } from './storage/s3.js';
 import { DrizzleUsersRepo } from './users/repo.drizzle.js';
 import { MemoryUsersRepo, type UsersRepo } from './users/repo.js';
 import multipart from '@fastify/multipart';
+import cookie from '@fastify/cookie';
+import { sessionRoutes } from './routes/session.js';
+import { DrizzleSessionStore } from './auth/session-store.drizzle.js';
+import { MemorySessionStore, type SessionStore } from './auth/session-store.js';
 import { ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
 
 export interface AppOptions {
@@ -30,6 +34,7 @@ export interface AppOptions {
   sms?: SmsProvider;
   usersRepo?: UsersRepo;
   storage?: ObjectStorage | null;
+  sessionStore?: SessionStore;
 }
 
 export async function buildApp({
@@ -39,6 +44,7 @@ export async function buildApp({
   sms,
   usersRepo,
   storage,
+  sessionStore,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -58,6 +64,7 @@ export async function buildApp({
   await app.register(cors, { origin: [env.PWA_PUBLIC_URL], credentials: true });
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   await app.register(multipart);
+  await app.register(cookie);
 
   const db: Db | null = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
   if (!db) app.log.warn('DATABASE_URL absent : OTP en mémoire, aucun utilisateur persisté');
@@ -74,7 +81,19 @@ export async function buildApp({
   const objectStorage = storage === undefined ? storageFromEnv(env) : storage;
   if (!objectStorage) app.log.warn('Stockage S3 non configuré : upload d’avatar indisponible');
 
+  const sessions: SessionStore =
+    sessionStore ?? (db ? new DrizzleSessionStore(db) : new MemorySessionStore());
+
   await app.register(healthRoutes, { prefix: '/v1' });
+  await app.register(sessionRoutes, {
+    prefix: '/v1/auth',
+    users,
+    sessions,
+    jwtSecret: env.JWT_SECRET,
+    rememberDays: env.REMEMBER_DAYS,
+    pwaOrigin: env.PWA_PUBLIC_URL,
+    secureCookies: env.PWA_PUBLIC_URL.startsWith('https://'),
+  });
   await app.register(usersRoutes, {
     prefix: '/v1',
     users,

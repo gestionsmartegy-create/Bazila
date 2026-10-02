@@ -23,6 +23,8 @@ const Env = z.object({
   S3_BUCKET: z.string().default('bazila'),
   S3_ACCESS_KEY: z.string().optional(),
   S3_SECRET_KEY: z.string().optional(),
+  /** Jours de validité d'un appareil mémorisé. */
+  REMEMBER_DAYS: z.coerce.number().int().positive().default(30),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
