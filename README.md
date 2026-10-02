@@ -42,6 +42,7 @@ python3 scripts/sync_issues.py docs/user-stories/acheteur.md
 - [x] Design system extrait
 - [x] User stories Transverse (onboarding, auth, profil) et Acheteur, avec notes techniques PWA
 - [x] Plateforme : PWA + TWA Play Store ([ADR 001](docs/decisions/001-pwa.md))
-- [ ] User stories Producteur, Franchisé, Admin
+- [x] User stories Producteur, Franchisé, Admin
+- [ ] Revue des 58 user stories par le propriétaire du produit (voir « Points à trancher » dans `docs/user-stories/README.md`)
 - [ ] Choix du framework web, du backend et de l'agrégateur de paiement
 - [ ] Développement M0 → M4

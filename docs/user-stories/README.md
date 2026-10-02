@@ -31,9 +31,9 @@ figma: 11:4058 330:19237
 |---|---|---|
 | `transverse.md` | Onboarding, authentification, profil, paramètres, notifications | `US-ONB`, `US-AUTH`, `US-PROF`, `US-NOTIF` |
 | `acheteur.md` | Parcours acheteur, du catalogue à l'évaluation | `US-ACH` |
-| `producteur.md` | À écrire | `US-PROD` |
-| `franchise.md` | À écrire | `US-FRA` |
-| `admin.md` | À écrire | `US-ADM` |
+| `producteur.md` | Tableau de bord, produits, offres, revenus, retrait, label, prix du marché | `US-PROD` |
+| `franchise.md` | Kiosque : Click & Collect, stock, rapport, prix, label, vente au comptoir | `US-FRA` |
+| `admin.md` | Back-office : KPI, analytiques, KYC, litiges, utilisateurs, paramètres | `US-ADM` |
 
 ## Milestones
 
@@ -44,6 +44,10 @@ figma: 11:4058 330:19237
 | M2 · Acheteur : Catalogue & Panier | Catalogue, recherche, fiche produit, favoris, panier, adresses |
 | M3 · Acheteur : Paiement & Suivi | Mobile money, suivi commande, Click & Collect, historique |
 | M4 · Acheteur : Négociation & Avis | Négociation B2B, évaluation, centre de notifications |
+| M5 · Producteur : Publier & Vendre | Dashboard, création produit, offres, négociation |
+| M6 · Producteur : Revenus & Label | Historique, revenus, retrait, label, prix du marché |
+| M7 · Franchisé : Kiosque | Dashboard kiosque, Click & Collect, stock, rapport, vente comptoir |
+| M8 · Admin : Back-office | KPI, analytiques, validation KYC, litiges, utilisateurs, paramètres |
 
 ## Synchronisation
 
@@ -51,3 +55,21 @@ figma: 11:4058 330:19237
 python3 scripts/sync_issues.py --dry-run   # aperçu
 python3 scripts/sync_issues.py             # crée / met à jour
 ```
+
+## Points à trancher en revue
+
+Questions ouvertes signalées dans les stories (section « Notes ») :
+
+| Story | Question |
+|---|---|
+| US-ACH-007 | Prestataire de paiement : agrégateur (PayDunya, CinetPay, Bizao) ou API Wave directe ? |
+| US-PROF-003, US-PROD-011 | Plafond de retrait avant validation KYC (placeholder 100 000 FCFA / mois). |
+| US-ACH-007 | Plafond du paiement à la livraison (placeholder 50 000 FCFA). |
+| US-ACH-005 | Frais de livraison : forfait 1 500 FCFA ou grille par zone ? |
+| US-PROD-009 / US-PROD-010 | Fusionner « Historique des ventes » et « Mes revenus » en un seul écran à deux onglets ? |
+| US-FRA-007 | Vente au comptoir : story déduite des KPI du dashboard, pas d'écran. Garder ? |
+| US-ADM-005, US-ADM-006 | Gestion des utilisateurs et paramètres : pas d'écran dans les maquettes. Garder ? |
+| US-ADM-004 | Ouverture d'un litige par l'acheteur : à ajouter dans le parcours Acheteur. |
+| US-PROD-013 | Source des prix du marché : saisie admin, import, partenaire ? |
+| US-ADM-002 | Définition d'un utilisateur « actif ». |
+| Transverse | Numéro de support BAZILA (appel / WhatsApp) cité dans US-AUTH-005. |
