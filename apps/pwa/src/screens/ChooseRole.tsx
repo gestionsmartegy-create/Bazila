@@ -2,12 +2,14 @@ import { OnboardingRole } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 const ICONS: Record<OnboardingRole, string> = { producteur: '🌾', acheteur: '🛒', franchise: '🏪' };
 
 /** US-ONB-002 · Choix du profil : trois cartes radio, CTA désactivé tant que rien n'est choisi. */
 export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) => void }) {
   const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
   const [role, setRole] = useState<OnboardingRole | null>(null);
 
   return (

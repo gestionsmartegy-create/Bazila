@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { InstallSheet } from '../components/InstallSheet.js';
 import { installMode, isSnoozed } from '../lib/install.js';
 import { resetOnboarding, useOnboarding } from './store.js';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /**
  * Numéro vérifié : première action réussie, donc moment choisi pour proposer l'installation (US-ONB-006).
@@ -13,6 +14,7 @@ import { resetOnboarding, useOnboarding } from './store.js';
  */
 export function VerifiedScreen() {
   const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const { phone, isNewUser } = useOnboarding();
   const [showInstall, setShowInstall] = useState(false);

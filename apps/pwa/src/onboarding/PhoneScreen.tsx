@@ -8,6 +8,7 @@ import { Keypad } from '../components/Keypad.js';
 import { ApiError } from '../lib/api.js';
 import { requestOtp } from '../lib/auth-api.js';
 import { setOnboarding } from './store.js';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** « 7X XXX XX XX » : affichage masqué des 9 chiffres nationaux. */
 export function formatNational(digits: string) {
@@ -26,6 +27,7 @@ export const isValidNational = (digits: string) => /^7\d{8}$/.test(digits);
 /** US-ONB-003 · Saisie du numéro de téléphone avec clavier intégré. */
 export function PhoneScreen() {
   const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const [digits, setDigits] = useState('');
   const valid = isValidNational(digits);

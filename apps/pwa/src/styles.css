@@ -7,12 +7,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background-color: #ffffff; /* remplacé par chaque écran via useScreenBackground */
+}
+
 html,
 body,
 #root {
   height: 100%;
   min-height: 100dvh;
   overscroll-behavior-y: none;
+}
+
+body {
+  background-color: transparent;
 }
 
 /*
