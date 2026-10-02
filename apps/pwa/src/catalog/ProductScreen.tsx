@@ -1,0 +1,209 @@
+import { formatFcfa } from '@bazila/shared';
+import { Button } from '@bazila/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from '../components/Toast.js';
+import { emojiFor, getProduct, REGION_LABEL } from '../lib/catalog-api.js';
+import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { getPublicSettings } from '../lib/session-api.js';
+import { avatarSrc } from '../lib/users-api.js';
+import { addToCart } from './cart-store.js';
+import { useFavoriteToggle } from './useFavoriteToggle.js';
+
+const base = () =>
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
+
+/** US-ACH-003 · Fiche produit. */
+export function ProductScreen() {
+  const { t } = useTranslation();
+  useScreenBackground(SCREEN_BG.surface);
+  const navigate = useNavigate();
+  const { id } = useParams({ from: '/products/$id' });
+  const product = useQuery({ queryKey: ['product', id], queryFn: () => getProduct(id) });
+  const settings = useQuery({
+    queryKey: ['settings'],
+    queryFn: getPublicSettings,
+    staleTime: 3_600_000,
+  });
+  const fav = useFavoriteToggle();
+  const [qty, setQty] = useState(5);
+  const p = product.data;
+  if (product.isError)
+    return (
+      <main className="flex h-full items-center justify-center bg-surface px-page text-center text-body text-ink-secondary">
+        {t('product.notFound')}
+      </main>
+    );
+  if (!p) return <main className="h-full bg-surface" />;
+  const max = Math.max(1, p.quantityKg);
+  const q = Math.min(qty, max);
+  const canNegotiate = p.quantityKg >= (settings.data?.negotiationMinKg ?? 50);
+
+  return (
+    <main className="flex h-full flex-col overflow-y-auto bg-surface safe-bottom">
+      <div className="relative flex aspect-[4/3] items-center justify-center bg-primary-soft">
+        {p.photoUrls[0] ? (
+          <img src={`${base()}${p.photoUrls[0]}`} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span className="text-[120px]" aria-hidden>
+            {emojiFor(p)}
+          </span>
+        )}
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between px-page safe-top">
+          <button
+            type="button"
+            aria-label={t('common.back')}
+            onClick={() => (history.length > 1 ? history.back() : void navigate({ to: '/home' }))}
+            className="mt-2 flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 text-xl shadow-card"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            aria-pressed={p.isFavorite}
+            aria-label={p.isFavorite ? t('catalog.removeFavorite') : t('catalog.addFavorite')}
+            onClick={() => fav.mutate(p)}
+            className="mt-2 flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 text-xl shadow-card"
+          >
+            {p.isFavorite ? '❤️' : '🤍'}
+          </button>
+        </div>
+        {p.certified ? (
+          <span className="absolute bottom-3 left-page rounded-pill bg-primary px-3 py-1 text-badge text-white">
+            ✓ {t('product.certified')}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-4 px-page pt-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-title1">{p.name}</h1>
+            <p className="text-body text-ink-secondary">
+              📍 {[p.commune, p.region ? REGION_LABEL[p.region] : null].filter(Boolean).join(', ')}
+            </p>
+            <p className="mt-1 text-body">
+              {p.ratingAvg !== null ? (
+                <>
+                  <span className="text-gold">{'★'.repeat(Math.round(p.ratingAvg))}</span>{' '}
+                  <strong>{p.ratingAvg.toFixed(1)}</strong>{' '}
+                  <span className="text-ink-secondary">
+                    ({t('product.reviews', { n: p.ratingCount })})
+                  </span>
+                </>
+              ) : (
+                <span className="text-ink-secondary">{t('product.noReviews')}</span>
+              )}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-price leading-none">{formatFcfa(p.pricePerKg, false)}</p>
+            <p className="text-caption text-ink-secondary">FCFA / kg</p>
+          </div>
+        </div>
+
+        <section className="flex items-center gap-3 rounded-card bg-bg px-4 py-3">
+          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-pill bg-primary text-title2 text-white">
+            {p.producer.avatarUrl ? (
+              <img
+                src={avatarSrc(p.producer.avatarUrl) ?? ''}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              p.producer.initial
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-body font-bold">{p.producer.name}</p>
+            <p className="text-caption text-ink-secondary">
+              {t('product.producerSince', { n: p.producer.yearsOnBazila })}
+            </p>
+          </div>
+          {p.producer.verified ? (
+            <span className="rounded-pill bg-primary-soft px-2.5 py-1 text-badge text-primary-dark">
+              ✓ {t('product.verified')}
+            </span>
+          ) : null}
+        </section>
+
+        <div className="grid grid-cols-2 gap-cardgap">
+          <div className="rounded-card bg-primary-soft px-4 py-3">
+            <p className="text-badge uppercase text-ink-secondary">{t('product.available')}</p>
+            <p className="text-title2">
+              {p.available
+                ? `${p.quantityKg.toLocaleString('fr-FR')} kg`
+                : t('catalog.unavailable')}
+            </p>
+          </div>
+          <div className="rounded-card bg-bg px-4 py-3">
+            <p className="text-badge uppercase text-ink-secondary">{t('product.delivery')}</p>
+            <p className="text-title2">
+              {p.deliveryAvailable
+                ? p.deliveryDelay
+                : p.pickupAvailable
+                  ? t('product.pickupOnly')
+                  : '—'}
+            </p>
+          </div>
+        </div>
+
+        {p.description ? <p className="text-body text-ink-secondary">{p.description}</p> : null}
+
+        {canNegotiate && p.available ? (
+          <section className="flex items-center gap-3 rounded-card border border-gold/40 bg-gold-soft px-4 py-3">
+            <div className="flex-1">
+              <p className="text-body font-bold">{t('product.pro')}</p>
+              <p className="text-caption text-ink-secondary">
+                {t('product.proHint', { n: settings.data?.negotiationMinKg ?? 50 })}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="rounded-pill bg-gold px-4 py-2 text-caption font-bold text-ink"
+              onClick={() => toast(t('product.negotiateSoon'))}
+            >
+              {t('product.negotiate')}
+            </button>
+          </section>
+        ) : null}
+      </div>
+
+      <div className="sticky bottom-0 mt-auto flex items-center gap-3 border-t border-black/5 bg-surface px-page pt-3 safe-bottom">
+        <div className="flex items-center gap-2 rounded-card bg-bg px-2 py-1.5">
+          <button
+            type="button"
+            aria-label="−"
+            className="h-10 w-10 rounded-pill bg-surface text-title2"
+            onClick={() => setQty((v) => Math.max(1, Math.min(v, max) - 1))}
+            disabled={!p.available}
+          >
+            −
+          </button>
+          <span className="min-w-[44px] text-center text-title2 tabular-nums">{q}</span>
+          <button
+            type="button"
+            aria-label="+"
+            className="h-10 w-10 rounded-pill bg-surface text-title2"
+            onClick={() => setQty((v) => Math.min(max, v + 1))}
+            disabled={!p.available || q >= max}
+          >
+            +
+          </button>
+        </div>
+        <Button
+          icon="🛒"
+          disabled={!p.available}
+          onClick={() => {
+            addToCart(p, q);
+            toast(t('product.added', { q, name: p.name }));
+          }}
+        >
+          {t('catalog.addToCart')}
+        </Button>
+      </div>
+    </main>
+  );
+}

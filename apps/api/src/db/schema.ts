@@ -7,6 +7,8 @@ import {
   boolean,
   integer,
   bigint,
+  index,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -41,6 +43,8 @@ export const users = pgTable('users', {
   locationSharing: locationSharingEnum('location_sharing').notNull().default('region'),
   notificationPrefs: text('notification_prefs'), // JSON
   deletionRequestedAt: timestamp('deletion_requested_at', { withTimezone: true }),
+  /** Label « Certifié BAZILA » (US-PROD-012). */
+  isCertified: boolean('is_certified').notNull().default(false),
   isSuspended: boolean('is_suspended').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -147,3 +151,65 @@ export const kycDocuments = pgTable('kyc_documents', {
   contentType: text('content_type').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Produits mis en vente par les producteurs (US-PROD-004..006), lus par le catalogue (US-ACH-001..003). */
+export const productCategoryEnum = pgEnum('product_category', [
+  'legumes',
+  'fruits',
+  'cereales',
+  'legumineuses',
+  'tubercules',
+  'epices',
+]);
+export const productStatusEnum = pgEnum('product_status', [
+  'draft',
+  'active',
+  'paused',
+  'archived',
+]);
+export const products = pgTable(
+  'products',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Nom normalisé (minuscules, sans accents) pour la recherche. */
+    searchName: text('search_name').notNull(),
+    category: productCategoryEnum('category').notNull(),
+    description: text('description'),
+    pricePerKg: integer('price_per_kg').notNull(),
+    quantityKg: integer('quantity_kg').notNull().default(0),
+    minOrderKg: integer('min_order_kg').notNull().default(1),
+    deliveryAvailable: boolean('delivery_available').notNull().default(true),
+    pickupAvailable: boolean('pickup_available').notNull().default(true),
+    deliveryDelay: text('delivery_delay').notNull().default('24–48h'),
+    photoKeys: text('photo_keys'), // JSON string[]
+    status: productStatusEnum('status').notNull().default('active'),
+    ratingAvg: integer('rating_avg_x10'), // note moyenne ×10 (49 = 4,9)
+    ratingCount: integer('rating_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('products_status_category_idx').on(t.status, t.category),
+    index('products_producer_idx').on(t.producerId),
+  ],
+);
+
+/** Favoris acheteur (US-ACH-004), avec alerte de retour en stock. */
+export const favorites = pgTable(
+  'favorites',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    notifyRestock: boolean('notify_restock').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.productId] })],
+);

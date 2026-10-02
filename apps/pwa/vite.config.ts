@@ -36,10 +36,11 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallback: '/index.html',
         // La page de paiement et l'API ne sont jamais servies depuis le cache (US-ACH-007)
-        navigateFallbackDenylist: [/^\/api\//, /\/paiement/],
+        navigateFallbackDenylist: [/^\/api\//, /\/paiement/, /\/cart\/pay/],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/v1/catalog'),
+            urlPattern: ({ url }) =>
+              /\/v1\/catalog\//.test(url.pathname) || url.pathname.startsWith('/api/v1/catalog'),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'catalog',
