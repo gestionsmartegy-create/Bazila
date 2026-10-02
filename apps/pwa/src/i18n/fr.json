@@ -7,7 +7,8 @@
     "continue": "Continuer",
     "back": "Retour",
     "listen": "Écouter",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "next": "Suivant"
   },
   "onboarding": {
     "welcome": "Bienvenue",
@@ -74,5 +75,26 @@
       "step1": "Touchez le bouton Partager en bas de Safari",
       "step2": "Choisissez « Sur l'écran d'accueil » puis Ajouter"
     }
+  },
+  "profile": {
+    "title": "Créer mon profil",
+    "photoTitle": "Votre photo",
+    "photoHint": "Pour que les acheteurs vous reconnaissent (optionnel)",
+    "photoCta": "Ajouter une photo",
+    "firstName": "Prénom",
+    "lastName": "Nom de famille",
+    "language": "Langue préférée",
+    "languageHint": "Appliquée tout de suite. Traductions wolof, pulaar et sérère en cours : le français s'affiche en attendant.",
+    "errors": {
+      "exists": "Un compte existe déjà avec ce numéro. Connectez-vous.",
+      "expired": "La vérification a expiré. Recommencez avec votre numéro."
+    }
+  },
+  "home": {
+    "title": "Accueil",
+    "hello": "Bonjour",
+    "sessionLost": "Session expirée : recommencez l'onboarding.",
+    "comingSoon": "Catalogue, tableau de bord producteur et kiosque arrivent dans les prochaines livraisons.",
+    "restart": "Recommencer l'onboarding"
   }
 }

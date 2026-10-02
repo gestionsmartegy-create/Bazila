@@ -1,15 +1,13 @@
 import { maskPhone, SenegalMobile } from '@bazila/shared';
-import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { OtpService } from '../auth/otp-service.js';
 import { signOnboardingToken } from '../auth/tokens.js';
-import type { Db } from '../db/client.js';
-import { users } from '../db/schema.js';
+import type { UsersRepo } from '../users/repo.js';
 
 export interface AuthRoutesOptions {
   otp: OtpService;
-  db: Db | null;
+  users: UsersRepo;
   jwtSecret: string;
 }
 
@@ -72,15 +70,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
           return reply.code(400).send({ error: 'invalid', attemptsLeft: r.attemptsLeft });
         return reply.code(400).send({ error: 'expired' });
       }
-      let isNewUser = true;
-      if (opts.db) {
-        const [existing] = await opts.db
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.phone, req.body.phone))
-          .limit(1);
-        isNewUser = !existing;
-      }
+      const isNewUser = !(await opts.users.findByPhone(req.body.phone));
       const onboardingToken = await signOnboardingToken(
         { phone: req.body.phone, isNewUser },
         opts.jwtSecret,

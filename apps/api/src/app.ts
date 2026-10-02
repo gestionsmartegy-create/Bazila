@@ -15,6 +15,11 @@ import { createDb, type Db } from './db/client.js';
 import type { Env } from './env.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
+import { usersRoutes } from './routes/users.js';
+import { storageFromEnv, type ObjectStorage } from './storage/s3.js';
+import { DrizzleUsersRepo } from './users/repo.drizzle.js';
+import { MemoryUsersRepo, type UsersRepo } from './users/repo.js';
+import multipart from '@fastify/multipart';
 import { ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
 
 export interface AppOptions {
@@ -23,9 +28,18 @@ export interface AppOptions {
   /** Surcharges pour les tests. */
   otpStore?: OtpStore;
   sms?: SmsProvider;
+  usersRepo?: UsersRepo;
+  storage?: ObjectStorage | null;
 }
 
-export async function buildApp({ env, logger = true, otpStore, sms }: AppOptions) {
+export async function buildApp({
+  env,
+  logger = true,
+  otpStore,
+  sms,
+  usersRepo,
+  storage,
+}: AppOptions) {
   const app = Fastify({
     logger:
       logger === true
@@ -43,6 +57,7 @@ export async function buildApp({ env, logger = true, otpStore, sms }: AppOptions
   await app.register(helmet);
   await app.register(cors, { origin: [env.PWA_PUBLIC_URL], credentials: true });
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(multipart);
 
   const db: Db | null = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
   if (!db) app.log.warn('DATABASE_URL absent : OTP en mémoire, aucun utilisateur persisté');
@@ -55,8 +70,18 @@ export async function buildApp({ env, logger = true, otpStore, sms }: AppOptions
     exposeCode: env.OTP_EXPOSE_CODE,
   });
 
+  const users: UsersRepo = usersRepo ?? (db ? new DrizzleUsersRepo(db) : new MemoryUsersRepo());
+  const objectStorage = storage === undefined ? storageFromEnv(env) : storage;
+  if (!objectStorage) app.log.warn('Stockage S3 non configuré : upload d’avatar indisponible');
+
   await app.register(healthRoutes, { prefix: '/v1' });
-  await app.register(authRoutes, { prefix: '/v1/auth', otp, db, jwtSecret: env.JWT_SECRET });
+  await app.register(usersRoutes, {
+    prefix: '/v1',
+    users,
+    storage: objectStorage,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(authRoutes, { prefix: '/v1/auth', otp, users, jwtSecret: env.JWT_SECRET });
 
   return app;
 }
