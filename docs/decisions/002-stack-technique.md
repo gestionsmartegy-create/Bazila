@@ -1,0 +1,84 @@
+# ADR 002 · Stack technique
+
+**Statut** : acceptée · **Date** : 2026-10-02 · **Décideur** : product owner BAZILA · **Dépend de** : [ADR 001 · PWA](001-pwa.md)
+
+## Contexte
+
+L'application est une PWA (ADR 001). Il faut une stack qui tienne le budget de performance (300 Ko de JS, interactif en < 5 s sur Android Go en 3G), qui serve un seul code pour l'app mobile, le kiosque et l'admin, qui couvre OTP SMS, PIN, WebAuthn, Web Push, webhooks de paiement et règles métier paramétrables, et qui reste entretenable par une équipe réduite. Les maquettes Figma sont exploitées via le MCP Figma, qui génère du React et du Tailwind.
+
+## Décisions
+
+### Langage et organisation
+
+- **TypeScript** de bout en bout. Les schémas **Zod** décrivent les entités une fois et servent à la validation API, aux formulaires et aux types partagés.
+- **Monorepo pnpm workspaces + Turborepo** :
+  - `apps/pwa` : l'application (acheteur, producteur, franchisé, admin par routes et code splitting par rôle)
+  - `apps/api` : l'API
+  - `packages/shared` : schémas Zod, types, constantes métier
+  - `packages/ui` : composants du design system
+  - `infra/` : Docker Compose, Caddy, scripts de déploiement
+
+### Front PWA
+
+| Besoin | Choix |
+|---|---|
+| Framework | **React 19 + Vite** en SPA. Pas de SSR : l'app est derrière une authentification et doit vivre hors ligne. |
+| PWA | **vite-plugin-pwa** (Workbox) : manifeste, précache du shell, stratégies de cache par route, mise à jour avec invite « Nouvelle version disponible ». |
+| Style | **Tailwind CSS** avec les tokens du [design system](../design/design-system.md) en configuration ; composants maison sur **Radix UI** (approche shadcn/ui) pour l'accessibilité. |
+| Données | **TanStack Query** avec persistance IndexedDB (cache hors ligne, rejeu des mutations), **TanStack Router** (routes typées, garde par rôle). |
+| Formulaires | React Hook Form + Zod. |
+| i18n | **i18next** : wolof, français, pulaar, sérère. Bouton vocal 🔊 sur fichiers audio préenregistrés mis en cache. |
+| Cartes | **Leaflet + OpenStreetMap**. |
+| Graphiques | Recharts, chargé à la demande sur les écrans Revenus et Admin. |
+| QR | `qrcode` pour la génération ; `BarcodeDetector` avec repli jsQR pour le scan. |
+| Play Store | **Bubblewrap** pour la Trusted Web Activity. |
+
+### API
+
+| Besoin | Choix |
+|---|---|
+| Serveur | **Fastify** sur **Node 22 LTS**, validation Zod via `fastify-type-provider-zod`, OpenAPI généré. |
+| Base de données | **PostgreSQL 16** + **Drizzle ORM** (schéma en TypeScript, migrations SQL versionnées). |
+| Jobs et planification | **pg-boss** (file d'attente dans Postgres) : expiration des offres, relances Click & Collect, envoi SMS et push, rapports journaliers, exports. Pas de Redis. |
+| Authentification | Maison : OTP SMS, PIN haché **argon2id**, passkeys via **SimpleWebAuthn**, JWT d'accès 15 min + refresh token rotatif en cookie `HttpOnly; Secure; SameSite=Lax`, multi-compte par appareil. |
+| Push | **web-push** (VAPID). |
+| Fichiers | Stockage S3-compatible : **MinIO** auto-hébergé au MVP, avec sauvegarde externe quotidienne ; migration vers un stockage objet managé si le volume de photos KYC/produits l'exige. |
+| Paiements | **Wave Business API** en direct (voir ci-dessous). |
+| SMS | Fournisseur à valider par un test de délivrabilité au Sénégal (API Orange SMS ou agrégateur local). Abstraction `SmsProvider` pour en changer sans toucher au métier. |
+| Observabilité | **Sentry** front et back, logs structurés **pino**, métriques de base exposées pour Uptime Kuma. |
+
+### Paiements : Wave Business en direct
+
+- **Encaissement** : Checkout API (`POST /v1/checkout/sessions` avec `amount` en XOF entier, `success_url`, `error_url`, `client_reference` = référence de commande) ; l'utilisateur est renvoyé vers `wave_launch_url` puis vers la PWA. Le statut final est confirmé par **webhook** côté serveur, jamais par l'URL de retour seule.
+- **Retraits producteurs** : Payout API (`POST /v1/payout`, `GET /v1/payout/:id`, lots via `POST /v1/payout-batch`, annulation `POST /v1/payout/:id/reverse`), destinataire identifié par numéro mobile.
+- **Sécurité** : clés API par périmètre gérées dans le portail Wave Business, signature HMAC des requêtes activée, liste blanche d'IP du VPS, idempotence par `client_reference`.
+- **Contraintes** : pas de bac à sable documenté, les tests se font avec de petits montants réels sur un compte dédié. L'ouverture du compte exige une validation KYB (pièce d'identité du gérant, NINEA, extrait RCCM), 3 à 7 jours ouvrés : **à lancer dès maintenant**.
+- **Conséquence produit** : au MVP, les moyens de paiement sont **Wave** et **paiement à la livraison**. Orange Money et Free Money passent en P2 et seront ajoutés via l'API Orange Money ou un agrégateur derrière la même abstraction `PaymentProvider`.
+
+### Hébergement : Hostinger
+
+- **VPS Hostinger KVM 2** (2 vCPU, 8 Go RAM, 100 Go NVMe) sous **Ubuntu LTS**, Docker et Docker Compose. KVM 1 suffit pour le développement ; KVM 4 si la charge monte.
+- Conteneurs : **Caddy** (reverse proxy, HTTPS automatique, sert la PWA statique), `api`, `postgres`, `minio`, `uptime-kuma`.
+- La PWA est servie par Caddy avec compression Brotli et en-têtes de cache longs sur les assets hachés. Un CDN devant Caddy (Cloudflare en mode proxy, offre gratuite) est recommandé pour les points de présence en Afrique de l'Ouest et la protection DDoS ; il ne change rien au code.
+- **Sauvegardes** : `pg_dump` quotidien et copie des objets MinIO vers un stockage externe au VPS, en plus des sauvegardes hebdomadaires Hostinger. Test de restauration mensuel.
+- **Environnements** : `dev` en local via Docker Compose, `staging` et `prod` sur le VPS (deux stacks Compose, deux sous-domaines). Déploiement par **GitHub Actions** : build des images, push vers GHCR, `docker compose pull && up -d` via SSH.
+- **Secrets** : fichiers `.env` sur le VPS, hors Git ; clés Wave et SMS uniquement sur `prod`.
+
+### Qualité
+
+- **Vitest** (unitaire), **Playwright** en émulation mobile (parcours critiques : OTP, publication produit, commande, retrait), **Lighthouse CI** avec budgets de performance bloquants en PR.
+- Lint et format : ESLint + Prettier. Commits conventionnels. Une PR = une ou plusieurs issues fermées.
+
+## Alternatives écartées
+
+- **Next.js** : SSR inutile derrière authentification, bundle plus lourd, complexité de déploiement.
+- **Supabase** : excellent pour démarrer, mais l'auth OTP + PIN + WebAuthn + multi-compte et les webhooks de paiement auraient exigé un second service ; deux systèmes à entretenir.
+- **NestJS + Prisma** : même architecture, plus structurant mais plus verbeux ; réévaluer si l'équipe grandit.
+- **Agrégateurs de paiement** (PayDunya, CinetPay, Bizao) : couverture multi-opérateurs immédiate, mais commission supplémentaire et dépendance ; le propriétaire préfère Wave en direct, dominant au Sénégal, avec abstraction pour ajouter les autres.
+- **Cloudflare Pages + Fly.io + Neon** : coût quasi nul et CDN natif, mais le propriétaire préfère centraliser sur Hostinger.
+
+## Conséquences
+
+- Les stories US-ACH-007 et US-PROD-011 sont ajustées : Wave et espèces au MVP, Orange Money et Free Money en P2.
+- Démarrer immédiatement : ouverture du compte Wave Business (KYB), choix du fournisseur SMS par test réel, réservation du domaine et du VPS.
+- Le milestone M0 commence par le squelette du monorepo, Docker Compose, la CI et le pipeline de déploiement.

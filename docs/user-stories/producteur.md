@@ -178,13 +178,13 @@ figma: 330:17071
 #### Critères d'acceptation
 - Trois montants : « Solde disponible 232 500 FCFA », « En attente 45 000 FCFA » (ventes non encore livrées/confirmées), « Ce mois +110 000 FCFA ».
 - « Montant à retirer » : sélecteur +/− (pas de 5 000) et raccourcis 50 000, 100 000, « Tout » ; borné par le solde disponible.
-- « Vers » : liste radio des destinations enregistrées (📱 Orange Money, 📱 Wave, 🏦 Compte bancaire masqué) et « Ajouter une destination ».
+- « Vers » : liste radio des destinations enregistrées. Au MVP : 📱 Wave (numéro masqué) ; 📱 Orange Money et 🏦 Compte bancaire sont affichés grisés « Bientôt disponible ». « Ajouter une destination » permet d'enregistrer un autre numéro Wave, vérifié par OTP.
 - « Frais de retrait · Gratuit ✓ » au MVP ; le libellé vient du serveur.
 - CTA « Retirer 100 000 FCFA » → confirmation par PIN ou biométrie, puis SMS de confirmation ; statut « En cours » puis « Effectué » dans l'historique.
 - Si le KYC n'est pas validé, retrait plafonné (placeholder 100 000 FCFA / mois) avec message et lien vers US-PROF-003.
 
 #### Notes techniques (PWA)
-- La confirmation utilise la passkey WebAuthn si présente (US-AUTH-003), sinon le PIN. Le payout est exécuté côté serveur via l'agrégateur ; l'écran interroge le statut.
+- La confirmation utilise la passkey WebAuthn si présente (US-AUTH-003), sinon le PIN. Le payout est exécuté côté serveur via la Wave Payout API (`POST /v1/payout`, destinataire = numéro mobile), suivi par `GET /v1/payout/:id` et webhook ; l'écran interroge le statut. Décision : [ADR 002](../decisions/002-stack-technique.md).
 
 ---
 

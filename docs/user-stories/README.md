@@ -62,7 +62,7 @@ Questions ouvertes signalées dans les stories (section « Notes ») :
 
 | Story | Question |
 |---|---|
-| US-ACH-007 | Prestataire de paiement : agrégateur (PayDunya, CinetPay, Bizao) ou API Wave directe ? |
+| US-ACH-007 | ~~Prestataire de paiement~~ Tranché : Wave Business en direct, Orange Money / Free Money en P2 ([ADR 002](../decisions/002-stack-technique.md)). |
 | US-PROF-003, US-PROD-011 | Plafond de retrait avant validation KYC (placeholder 100 000 FCFA / mois). |
 | US-ACH-007 | Plafond du paiement à la livraison (placeholder 50 000 FCFA). |
 | US-ACH-005 | Frais de livraison : forfait 1 500 FCFA ou grille par zone ? |

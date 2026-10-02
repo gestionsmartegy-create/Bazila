@@ -109,28 +109,40 @@ figma: 330:18229
 
 ## Paiement & suivi
 
-### US-ACH-007 · Payer par mobile money ou à la livraison
+### US-ACH-007 · Payer avec Wave ou à la livraison
 labels: role:acheteur, epic:paiement, P0
 milestone: M3 · Acheteur : Paiement & Suivi
 figma: 330:18161
 
-**En tant qu'** acheteuse, **je veux** payer avec Wave, Orange Money, Free Money ou en espèces à la livraison **afin d'** utiliser le moyen que j'ai déjà.
+**En tant qu'** acheteuse, **je veux** payer avec Wave ou en espèces à la livraison **afin d'** utiliser le moyen que j'ai déjà.
 
 #### Critères d'acceptation
-- Montant « 7 500 FCFA » en grand ; liste radio des moyens avec icône, nom, sous-titre (« Paiement instantané », « Paiement mobile », « Cash à la réception »).
+- Montant « 7 500 FCFA » en grand ; liste radio des moyens avec icône, nom, sous-titre : 🌊 Wave « Paiement instantané », 💵 Paiement à la livraison « Cash à la réception ». Orange Money et Free Money sont affichés grisés « Bientôt disponible » (voir US-ACH-013).
 - Le CTA reprend le moyen choisi : « 🌊 Payer avec Wave ».
-- Wave : redirection vers l'app ou le lien de paiement Wave, retour automatique avec statut. Orange Money / Free Money : push USSD ou API agrégateur ; l'écran attend la confirmation avec un état « En attente de votre validation sur votre téléphone ».
+- Wave : le serveur crée une session Checkout (montant XOF entier, `client_reference` = référence de commande, URLs de succès et d'erreur) ; l'app ouvre `wave_launch_url` ; au retour, l'écran affiche « Vérification du paiement… » et interroge le serveur jusqu'à la confirmation reçue par webhook (délai max 3 min, puis message « Nous vous confirmerons par SMS »).
 - Paiement à la livraison : disponible uniquement pour la livraison à domicile et sous un plafond (placeholder 50 000 FCFA).
-- Une confirmation SMS est envoyée après tout paiement réussi. En cas d'échec, message clair et possibilité de changer de moyen sans perdre le panier.
-- Le prestataire de paiement (agrégateur vs intégrations directes) est une décision technique ouverte, voir Notes.
-
-#### Notes
-Options : PayDunya, CinetPay, Bizao (agrégateurs couvrant Wave/OM/Free), ou API Wave Business directe. À trancher en M3.
+- Une confirmation SMS est envoyée après tout paiement réussi. En cas d'échec ou d'abandon, message clair et retour au choix du moyen sans perdre le panier.
+- Idempotence : une commande ne peut pas être payée deux fois même si l'utilisateur revient plusieurs fois sur l'URL de succès.
 
 #### Notes techniques (PWA)
-- Wave : ouverture du lien de paiement (deep link `wave://` avec repli web). Retour dans la PWA via l'URL de callback ; le statut final est fourni par le webhook serveur, l'écran interroge le serveur jusqu'à confirmation (timeout 3 min).
-- Orange Money / Free Money : via l'agrégateur retenu ; l'écran affiche « Validez le paiement sur votre téléphone » pendant l'attente.
+- Deep link `wave://` avec repli sur l'URL web fournie par Wave. Retour dans la PWA via l'URL de callback ; le statut final vient du webhook serveur, jamais de l'URL de retour.
 - La page de paiement n'est jamais servie depuis le cache.
+- Décision : [ADR 002](../decisions/002-stack-technique.md), Wave Business API en direct.
+
+### US-ACH-013 · Payer avec Orange Money ou Free Money
+labels: role:acheteur, epic:paiement, P2
+milestone: M3 · Acheteur : Paiement & Suivi
+figma: 330:18161
+
+**En tant qu'** acheteuse sans compte Wave, **je veux** payer avec Orange Money ou Free Money **afin de** ne pas être exclue de BAZILA.
+
+#### Critères d'acceptation
+- Les deux moyens deviennent sélectionnables sur l'écran de paiement, avec sous-titre « Paiement mobile ».
+- L'écran affiche « Validez le paiement sur votre téléphone » pendant l'attente de confirmation (push USSD ou redirection selon l'intégration).
+- Même contrat que Wave côté serveur (abstraction `PaymentProvider`, confirmation par webhook, idempotence).
+
+#### Notes
+Hors MVP par décision ADR 002. Intégration via l'API Orange Money ou un agrégateur, à choisir au moment de la mise en œuvre.
 
 ### US-ACH-008 · Suivre ma commande livrée à domicile
 labels: role:acheteur, epic:commande, P0
