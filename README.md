@@ -8,6 +8,11 @@ Ce dépôt porte **le produit** : cadrage, maquettes, user stories, puis le code
 
 | Dossier | Contenu |
 |---|---|
+| `apps/pwa` | Application PWA (React + Vite + Tailwind). Un seul code pour acheteur, producteur, franchisé et admin |
+| `apps/api` | API Fastify + PostgreSQL (Drizzle). Migrations dans `apps/api/drizzle` |
+| `packages/shared` | Schémas Zod et règles métier partagés (rôles, FCFA, téléphone, statuts, paramètres) |
+| `packages/ui` | Tokens Tailwind du design system et composants de base |
+| `infra/` | Docker Compose dev et staging, config Caddy, scripts de provisioning et de déploiement |
 | `docs/design/` | Design system, inventaire des 54 écrans avec leurs identifiants Figma, exports PNG des maquettes |
 | `docs/user-stories/` | User stories par périmètre. **Source de vérité** des issues GitHub |
 | `docs/decisions/` | Architecture Decision Records. [ADR 001](docs/decisions/001-pwa.md) : l'app est une PWA. [ADR 002](docs/decisions/002-stack-technique.md) : stack TypeScript, React + Vite, Fastify + Postgres, Wave, Hostinger |
@@ -19,6 +24,26 @@ Ce dépôt porte **le produit** : cadrage, maquettes, user stories, puis le code
 Fichier Figma : [BAZILA APP (Copy)](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-) — 54 écrans, 7 sections, 5 profils (Producteur, Acheteur, Franchisé, Admin, Agent de livraison implicite).
 
 Pour les rôles Acheteur, Producteur et Franchisé, la référence est la frame native [Group 45](https://www.figma.com/design/R1lxA9BI1m6IHVpzjzS5UN/BAZILA-APP--Copy-?node-id=330-14922). Voir [`docs/design/screens.md`](docs/design/screens.md) pour la liste complète et [`docs/design/design-system.md`](docs/design/design-system.md) pour les tokens.
+
+## Démarrer en local
+
+Prérequis : Node 22+, Docker. pnpm est fourni par Corepack.
+
+```bash
+corepack enable
+pnpm install
+pnpm db:up                 # Postgres + MinIO en conteneurs
+cp .env.example apps/api/.env
+pnpm --filter @bazila/api db:migrate
+pnpm dev                   # API sur :3001, PWA sur :5173 (proxy /api → API)
+```
+
+Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. La CI rejoue les mêmes commandes et vérifie le budget JS (< 300 Ko gzip au premier chargement).
+
+## Déploiement
+
+- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io et https://api-bazila.2-24-110-184.sslip.io.
+- **Production** : VPS dédié, même stack, domaine définitif. À venir.
 
 ## Workflow produit
 
@@ -46,4 +71,5 @@ python3 scripts/sync_issues.py docs/user-stories/acheteur.md
 - [ ] Revue des 58 user stories par le propriétaire du produit (voir « Points à trancher » dans `docs/user-stories/README.md`)
 - [x] Stack technique : React + Vite PWA, Fastify + PostgreSQL + Drizzle, Wave Business API, VPS Hostinger ([ADR 002](docs/decisions/002-stack-technique.md))
 - [ ] Compte Wave Business (KYB), fournisseur SMS, domaine et VPS
-- [ ] Développement M0 → M4
+- [x] M0 démarré : monorepo, design system Tailwind, API et PWA squelettes, Compose, CI et déploiement staging
+- [ ] Développement M0 → M8

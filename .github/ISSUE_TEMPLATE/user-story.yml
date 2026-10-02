@@ -1,14 +1,14 @@
 name: User story
 description: Une fonctionnalité vue par un utilisateur BAZILA
-title: "US-XXX-000 · "
-labels: ["type:user-story"]
+title: 'US-XXX-000 · '
+labels: ['type:user-story']
 body:
   - type: textarea
     id: story
     attributes:
       label: Story
       description: En tant que… je veux… afin de…
-      placeholder: "**En tant que** acheteur, **je veux** … **afin de** …"
+      placeholder: '**En tant que** acheteur, **je veux** … **afin de** …'
     validations:
       required: true
   - type: input
@@ -28,7 +28,7 @@ body:
     id: priority
     attributes:
       label: Priorité
-      options: ["P0 · indispensable au MVP", "P1 · important", "P2 · plus tard"]
+      options: ['P0 · indispensable au MVP', 'P1 · important', 'P2 · plus tard']
   - type: textarea
     id: notes
     attributes:
