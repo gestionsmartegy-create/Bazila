@@ -1,0 +1,60 @@
+import type { Role } from '@bazila/shared';
+import { eq } from 'drizzle-orm';
+import type { Db } from '../db/client.js';
+import { userRoles, users } from '../db/schema.js';
+import type { CreateUserInput, UserRecord, UsersRepo } from './repo.js';
+
+export class DrizzleUsersRepo implements UsersRepo {
+  constructor(private readonly db: Db) {}
+
+  private async hydrate(row: typeof users.$inferSelect | undefined): Promise<UserRecord | null> {
+    if (!row) return null;
+    const roles = await this.db
+      .select({ role: userRoles.role })
+      .from(userRoles)
+      .where(eq(userRoles.userId, row.id));
+    return {
+      id: row.id,
+      phone: row.phone,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      email: row.email,
+      avatarKey: row.avatarKey,
+      language: row.language,
+      region: row.region,
+      kycStatus: row.kycStatus,
+      roles: roles.map((r) => r.role as Role),
+      createdAt: row.createdAt,
+    };
+  }
+
+  async findByPhone(phone: string) {
+    const [row] = await this.db.select().from(users).where(eq(users.phone, phone)).limit(1);
+    return this.hydrate(row);
+  }
+  async findById(id: string) {
+    const [row] = await this.db.select().from(users).where(eq(users.id, id)).limit(1);
+    return this.hydrate(row);
+  }
+  async create(i: CreateUserInput) {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(users)
+        .values({
+          phone: i.phone,
+          firstName: i.firstName,
+          lastName: i.lastName,
+          language: i.language,
+        })
+        .returning();
+      await tx.insert(userRoles).values(i.roles.map((role) => ({ userId: row!.id, role })));
+      return (await this.hydrate(row))!;
+    });
+  }
+  async setAvatarKey(id: string, key: string) {
+    await this.db
+      .update(users)
+      .set({ avatarKey: key, updatedAt: new Date() })
+      .where(eq(users.id, id));
+  }
+}

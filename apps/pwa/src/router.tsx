@@ -8,10 +8,10 @@ import {
 } from '@tanstack/react-router';
 import { OtpScreen } from './onboarding/OtpScreen.js';
 import { VerifiedScreen } from './onboarding/VerifiedScreen.js';
-import { ScreenHeader } from './components/ScreenHeader.js';
-import { Button } from '@bazila/ui';
+import { ProfileScreen } from './onboarding/ProfileScreen.js';
+import { HomePlaceholder } from './screens/HomePlaceholder.js';
 import { PhoneScreen } from './onboarding/PhoneScreen.js';
-import { resetOnboarding, setOnboarding, useOnboarding } from './onboarding/store.js';
+import { setOnboarding } from './onboarding/store.js';
 import { ChooseRole } from './screens/ChooseRole.js';
 import { Splash } from './screens/Splash.js';
 
@@ -61,66 +61,20 @@ const verifiedRoute = createRoute({
   component: VerifiedScreen,
 });
 
-/** Placeholders navigables jusqu'à US-ONB-005 et US-AUTH-001. */
+/** US-ONB-005 · Création du profil. */
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/onboarding/profile',
   beforeLoad: () => {
     if (!sessionStorage.getItem('bazila.onboarding')) throw redirect({ to: '/onboarding/phone' });
   },
-  component: function Profile() {
-    const { phone } = useOnboarding();
-    return (
-      <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
-        <ScreenHeader
-          title="Créer mon profil"
-          onBack={() => void router.navigate({ to: '/onboarding/verified' })}
-        />
-        <section className="mt-10 text-center">
-          <p className="text-title2">Bientôt disponible</p>
-          <p className="mt-2 text-body text-ink-secondary">
-            Photo, prénom, nom et langue (US-ONB-005). Numéro vérifié : {phone}.
-          </p>
-        </section>
-        <div className="mt-auto flex flex-col gap-2 pt-5">
-          <Button icon="›" onClick={() => void router.navigate({ to: '/home' })}>
-            Passer pour l'instant
-          </Button>
-        </div>
-      </main>
-    );
-  },
+  component: ProfileScreen,
 });
+/** Accueil provisoire jusqu'aux accueils par rôle. */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/home',
-  component: function Home() {
-    const { role } = useOnboarding();
-    return (
-      <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
-        <ScreenHeader title="Accueil" />
-        <section className="mt-10 text-center">
-          <p className="text-title2">Accueil {role ?? ''} : à venir</p>
-          <p className="mt-2 text-body text-ink-secondary">
-            Catalogue (US-ACH-001), tableau de bord producteur (US-PROD-001) et kiosque (US-FRA-001)
-            arrivent dans les prochaines livraisons.
-          </p>
-        </section>
-        <div className="mt-auto flex flex-col gap-2 pt-5">
-          <Button
-            variant="secondary"
-            icon="↺"
-            onClick={() => {
-              resetOnboarding();
-              void router.navigate({ to: '/onboarding/role' });
-            }}
-          >
-            Recommencer l'onboarding
-          </Button>
-        </div>
-      </main>
-    );
-  },
+  component: HomePlaceholder,
 });
 
 const routeTree = rootRoute.addChildren([

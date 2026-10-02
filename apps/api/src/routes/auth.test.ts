@@ -40,7 +40,7 @@ describe('POST /v1/auth/otp/*', () => {
     const req = await app.inject({
       method: 'POST',
       url: '/v1/auth/otp/request',
-      payload: { phone: '77 123 45 67'.replace(/\s/g, '') && '+221771234567' },
+      payload: { phone: '+221771234567' },
     });
     expect(req.statusCode).toBe(200);
     const { devCode, maskedPhone } = req.json();

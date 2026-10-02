@@ -17,6 +17,12 @@ const Env = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Stockage S3-compatible (Garage). Optionnel en dev : sans lui, l'upload d'avatar renvoie 503. */
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().default('garage'),
+  S3_BUCKET: z.string().default('bazila'),
+  S3_ACCESS_KEY: z.string().optional(),
+  S3_SECRET_KEY: z.string().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
