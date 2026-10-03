@@ -273,3 +273,15 @@ export const cartItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.productId] })],
 );
+
+/** Prix du marché de référence (US-PROD-005, 013 ; US-FRA-005). Saisis par l'Admin ou importés. */
+export const marketPrices = pgTable('market_prices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productName: text('product_name').notNull(),
+  searchName: text('search_name').notNull().unique(),
+  category: productCategoryEnum('category').notNull(),
+  pricePerKg: integer('price_per_kg').notNull(),
+  trendPct: integer('trend_pct').notNull().default(0),
+  source: text('source').notNull().default('Marché Sandaga, Dakar'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

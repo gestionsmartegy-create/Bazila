@@ -36,6 +36,12 @@ import { CartScreen } from './catalog/CartScreen.js';
 import { OrdersPlaceholder } from './catalog/OrdersPlaceholder.js';
 import { AddressesScreen } from './cart/AddressesScreen.js';
 import { AddressFormScreen } from './cart/AddressFormScreen.js';
+import { ProducerDashboard } from './producer/ProducerDashboard.js';
+import { MyProductsScreen } from './producer/MyProductsScreen.js';
+import { ProductPhotoStep } from './producer/ProductPhotoStep.js';
+import { ProductQuantityStep } from './producer/ProductQuantityStep.js';
+import { ProductConfirmStep } from './producer/ProductConfirmStep.js';
+import { ProducerPlaceholder } from './producer/ProducerPlaceholder.js';
 import { getActiveRole } from './lib/active-role.js';
 import { useQuery } from '@tanstack/react-query';
 import { getMe } from './lib/users-api.js';
@@ -169,7 +175,10 @@ function HomeByRole() {
   const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: Boolean(getAccessToken()) });
   if (!getAccessToken()) return <CatalogScreen />;
   if (!me.data) return <main className="h-full bg-bg" />;
-  return getActiveRole(me.data.roles) === 'acheteur' ? <CatalogScreen /> : <HomePlaceholder />;
+  const role = getActiveRole(me.data.roles);
+  if (role === 'acheteur') return <CatalogScreen />;
+  if (role === 'producteur') return <ProducerDashboard />;
+  return <HomePlaceholder />;
 }
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -221,6 +230,43 @@ const addressEditRoute = createRoute({
   component: () => <AddressFormScreen mode="edit" />,
 });
 
+/** US-PROD-001..006 */
+const producerProductsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/products',
+  component: MyProductsScreen,
+});
+const producerNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/products/new',
+  component: ProductPhotoStep,
+});
+const producerPhotoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/products/$id/photo',
+  component: ProductPhotoStep,
+});
+const producerQuantityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/products/$id/quantity',
+  component: ProductQuantityStep,
+});
+const producerConfirmRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/products/$id/confirm',
+  component: ProductConfirmStep,
+});
+const producerOffersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/offers',
+  component: () => <ProducerPlaceholder kind="offers" />,
+});
+const producerRevenueRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/revenue',
+  component: () => <ProducerPlaceholder kind="revenue" />,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   roleRoute,
@@ -251,6 +297,13 @@ const routeTree = rootRoute.addChildren([
   addressesRoute,
   addressNewRoute,
   addressEditRoute,
+  producerProductsRoute,
+  producerNewRoute,
+  producerPhotoRoute,
+  producerQuantityRoute,
+  producerConfirmRoute,
+  producerOffersRoute,
+  producerRevenueRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

@@ -7,6 +7,7 @@ import type { CatalogFilters, CatalogRepo, ProductRecord } from '../catalog/repo
 export interface CatalogRoutesOptions {
   catalog: CatalogRepo;
   jwtSecret: string;
+  storage?: import('../storage/s3.js').ObjectStorage | null;
 }
 
 const csv = <T extends z.ZodTypeAny>(item: T) =>
@@ -127,6 +128,28 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       const userId = await optionalUser(req, opts.jwtSecret);
       const favs = userId ? await opts.catalog.favoriteIds(userId) : undefined;
       return toDetail(p, favs);
+    },
+  );
+
+  // Photos produit (publiques, cache long)
+  app.get(
+    '/products/:id/photos/:index',
+    {
+      schema: {
+        params: z.object({ id: z.string(), index: z.coerce.number().int().nonnegative() }),
+      },
+    },
+    async (req, reply) => {
+      if (!opts.storage) return reply.code(404).send();
+      const p = await opts.catalog.findById(req.params.id);
+      const key = p?.photoKeys[req.params.index];
+      if (!key) return reply.code(404).send();
+      const obj = await opts.storage.get(key);
+      if (!obj) return reply.code(404).send();
+      reply
+        .header('Content-Type', obj.contentType)
+        .header('Cache-Control', 'public, max-age=86400');
+      return reply.send(obj.body);
     },
   );
 

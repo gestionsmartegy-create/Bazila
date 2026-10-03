@@ -268,3 +268,22 @@ export const DEMO_KIOSKS: {
     phone: '+221770000204',
   },
 ];
+
+/** Prix du marché de référence (maquette « Prix du marché & alertes »). */
+export const DEMO_MARKET_PRICES: {
+  name: string;
+  category: ProductCategory;
+  price: number;
+  trend: number;
+}[] = [
+  { name: 'Tomates', category: 'legumes', price: 380, trend: 8 },
+  { name: 'Oignons', category: 'legumes', price: 210, trend: -3 },
+  { name: 'Piments', category: 'epices', price: 520, trend: 2 },
+  { name: 'Mil', category: 'cereales', price: 95, trend: 0 },
+  { name: 'Mangues', category: 'fruits', price: 150, trend: 15 },
+  { name: 'Pommes de terre', category: 'tubercules', price: 300, trend: 5 },
+  { name: 'Carottes', category: 'legumes', price: 350, trend: -2 },
+  { name: 'Arachides', category: 'legumineuses', price: 450, trend: 4 },
+  { name: 'Maïs', category: 'cereales', price: 250, trend: 1 },
+  { name: 'Poivrons', category: 'legumes', price: 650, trend: 15 },
+];

@@ -5,9 +5,9 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { createDb } from '../db/client.js';
-import { kiosks, products, userRoles, users } from '../db/schema.js';
+import { kiosks, marketPrices, products, userRoles, users } from '../db/schema.js';
 import { normalize } from '../catalog/repo.js';
-import { DEMO_KIOSKS, DEMO_PRODUCERS, DEMO_PRODUCTS } from './demo-data.js';
+import { DEMO_KIOSKS, DEMO_MARKET_PRICES, DEMO_PRODUCERS, DEMO_PRODUCTS } from './demo-data.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -103,6 +103,21 @@ for (const k of DEMO_KIOSKS) {
   }
 }
 console.log(`seed démo : ${DEMO_KIOSKS.length} kiosques (${kiosksCreated} créés)`);
+for (const mp of DEMO_MARKET_PRICES) {
+  const values = {
+    productName: mp.name,
+    searchName: normalize(mp.name),
+    category: mp.category,
+    pricePerKg: mp.price,
+    trendPct: mp.trend,
+    updatedAt: new Date(),
+  };
+  await db
+    .insert(marketPrices)
+    .values(values)
+    .onConflictDoUpdate({ target: marketPrices.searchName, set: values });
+}
+console.log(`seed démo : ${DEMO_MARKET_PRICES.length} prix du marché`);
 console.log(
   `seed démo : ${DEMO_PRODUCERS.length} producteurs, ${DEMO_PRODUCTS.length} produits (${created} créés)`,
 );
