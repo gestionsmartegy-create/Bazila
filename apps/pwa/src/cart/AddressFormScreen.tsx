@@ -146,7 +146,14 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
                   className="sr-only"
                   checked={f.type === ty}
                   onChange={() =>
-                    setF({ ...f, type: ty, label: f.label || t(`addresses.types.${ty}`) })
+                    setF({
+                      ...f,
+                      type: ty,
+                      label:
+                        !f.label || TYPES.some((x) => f.label === t(`addresses.types.${x}`))
+                          ? t(`addresses.types.${ty}`)
+                          : f.label,
+                    })
                   }
                 />
                 {ADDRESS_TYPE_EMOJI[ty]} {t(`addresses.types.${ty}`)}
