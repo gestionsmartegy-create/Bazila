@@ -17,6 +17,9 @@ import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { usersRoutes } from './routes/users.js';
 import { catalogRoutes } from './routes/catalog.js';
+import { cartRoutes } from './routes/cart.js';
+import { DrizzleCartRepo } from './cart/repo.drizzle.js';
+import { MemoryCartRepo, type CartRepo } from './cart/repo.js';
 import { DrizzleCatalogRepo } from './catalog/repo.drizzle.js';
 import { MemoryCatalogRepo, type CatalogRepo } from './catalog/repo.js';
 import { storageFromEnv, type ObjectStorage } from './storage/s3.js';
@@ -39,6 +42,7 @@ export interface AppOptions {
   storage?: ObjectStorage | null;
   sessionStore?: SessionStore;
   catalogRepo?: CatalogRepo;
+  cartRepo?: CartRepo;
 }
 
 export async function buildApp({
@@ -50,6 +54,7 @@ export async function buildApp({
   storage,
   sessionStore,
   catalogRepo,
+  cartRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -94,6 +99,8 @@ export async function buildApp({
   const catalog: CatalogRepo =
     catalogRepo ?? (db ? new DrizzleCatalogRepo(db) : new MemoryCatalogRepo());
   await app.register(catalogRoutes, { prefix: '/v1/catalog', catalog, jwtSecret: env.JWT_SECRET });
+  const cart: CartRepo = cartRepo ?? (db ? new DrizzleCartRepo(db) : new MemoryCartRepo());
+  await app.register(cartRoutes, { prefix: '/v1', cart, catalog, jwtSecret: env.JWT_SECRET });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',
     users,

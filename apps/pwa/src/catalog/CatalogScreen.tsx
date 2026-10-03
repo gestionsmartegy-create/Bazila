@@ -172,7 +172,7 @@ export function CatalogScreen() {
                 onOpen={() => void navigate({ to: '/products/$id', params: { id: p.id } })}
                 onToggleFavorite={() => fav.mutate(p)}
                 onAdd={() => {
-                  addToCart(p, 1);
+                  void addToCart(p, 1);
                   toast(t('catalog.addedToCart', { name: p.name }));
                 }}
               />

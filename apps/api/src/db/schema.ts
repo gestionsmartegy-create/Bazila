@@ -213,3 +213,63 @@ export const favorites = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.productId] })],
 );
+
+/** Kiosques BAZILA (points de retrait Click & Collect, gérés par les franchisés). */
+export const kiosks = pgTable('kiosks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  address: text('address').notNull(),
+  commune: text('commune'),
+  region: text('region'),
+  lat: integer('lat_e6').notNull(), // latitude × 1e6
+  lng: integer('lng_e6').notNull(),
+  openingHours: text('opening_hours').notNull().default('7h–20h'),
+  phone: text('phone'),
+  franchiseeId: uuid('franchisee_id').references(() => users.id, { onDelete: 'set null' }),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Adresses de livraison de l'acheteur (US-ACH-006). */
+export const addressTypeEnum = pgEnum('address_type', ['home', 'office', 'warehouse', 'other']);
+export const addresses = pgTable('addresses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  label: text('label').notNull(),
+  type: addressTypeEnum('type').notNull().default('home'),
+  line: text('line').notNull(),
+  landmark: text('landmark'),
+  lat: integer('lat_e6'),
+  lng: integer('lng_e6'),
+  contactPhone: text('contact_phone'),
+  isDefault: boolean('is_default').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Panier persistant (US-ACH-005) : un panier par utilisateur, lignes par produit. */
+export const fulfilmentEnum = pgEnum('fulfilment_mode', ['delivery', 'pickup']);
+export const carts = pgTable('carts', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mode: fulfilmentEnum('mode').notNull().default('delivery'),
+  addressId: uuid('address_id').references(() => addresses.id, { onDelete: 'set null' }),
+  kioskId: uuid('kiosk_id').references(() => kiosks.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export const cartItems = pgTable(
+  'cart_items',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    qtyKg: integer('qty_kg').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.productId] })],
+);

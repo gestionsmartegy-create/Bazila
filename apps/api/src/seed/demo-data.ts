@@ -221,3 +221,50 @@ export const DEMO_PRODUCTS: {
     delivery: false,
   },
 ];
+
+export const DEMO_KIOSKS: {
+  name: string;
+  address: string;
+  commune: string;
+  region: Region;
+  lat: number;
+  lng: number;
+  phone: string;
+}[] = [
+  {
+    name: 'Kiosque BAZILA Parcelles Assainies',
+    address: 'Rue 10 × Rue 22, Parcelles Assainies',
+    commune: 'Parcelles Assainies',
+    region: 'dakar',
+    lat: 14.7646,
+    lng: -17.4254,
+    phone: '+221770000201',
+  },
+  {
+    name: 'Kiosque BAZILA Pikine',
+    address: 'Marché Zinc, Pikine',
+    commune: 'Pikine',
+    region: 'dakar',
+    lat: 14.7549,
+    lng: -17.3906,
+    phone: '+221770000202',
+  },
+  {
+    name: 'Kiosque BAZILA Plateau',
+    address: 'Avenue Lamine Guèye, Plateau',
+    commune: 'Dakar-Plateau',
+    region: 'dakar',
+    lat: 14.6708,
+    lng: -17.4371,
+    phone: '+221770000203',
+  },
+  {
+    name: 'Kiosque BAZILA Thiès',
+    address: 'Marché central, Thiès',
+    commune: 'Thiès',
+    region: 'thies',
+    lat: 14.7886,
+    lng: -16.9246,
+    phone: '+221770000204',
+  },
+];

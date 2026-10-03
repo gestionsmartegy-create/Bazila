@@ -5,9 +5,9 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { createDb } from '../db/client.js';
-import { products, userRoles, users } from '../db/schema.js';
+import { kiosks, products, userRoles, users } from '../db/schema.js';
 import { normalize } from '../catalog/repo.js';
-import { DEMO_PRODUCERS, DEMO_PRODUCTS } from './demo-data.js';
+import { DEMO_KIOSKS, DEMO_PRODUCERS, DEMO_PRODUCTS } from './demo-data.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -79,6 +79,30 @@ for (const pr of DEMO_PRODUCTS) {
     created++;
   }
 }
+let kiosksCreated = 0;
+for (const k of DEMO_KIOSKS) {
+  const [existing] = await db
+    .select({ id: kiosks.id })
+    .from(kiosks)
+    .where(eq(kiosks.name, k.name))
+    .limit(1);
+  const values = {
+    name: k.name,
+    address: k.address,
+    commune: k.commune,
+    region: k.region,
+    lat: Math.round(k.lat * 1e6),
+    lng: Math.round(k.lng * 1e6),
+    phone: k.phone,
+    isActive: true,
+  };
+  if (existing) await db.update(kiosks).set(values).where(eq(kiosks.id, existing.id));
+  else {
+    await db.insert(kiosks).values(values);
+    kiosksCreated++;
+  }
+}
+console.log(`seed démo : ${DEMO_KIOSKS.length} kiosques (${kiosksCreated} créés)`);
 console.log(
   `seed démo : ${DEMO_PRODUCERS.length} producteurs, ${DEMO_PRODUCTS.length} produits (${created} créés)`,
 );

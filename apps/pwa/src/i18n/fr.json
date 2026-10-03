@@ -13,7 +13,8 @@
     "cancel": "Annuler",
     "comingSoon": "Bientôt disponible",
     "delete": "Supprimer",
-    "clear": "Effacer"
+    "clear": "Effacer",
+    "change": "Changer"
   },
   "onboarding": {
     "welcome": "Bienvenue",
@@ -377,12 +378,57 @@
     "empty": "Votre panier est vide.",
     "browse": "Voir le catalogue",
     "subtotal": "Sous-total",
-    "next": "Mode de réception et paiement à l'étape suivante (bientôt).",
+    "next": "",
     "pay": "Payer {{total}}",
-    "checkoutSoon": "Le paiement arrive avec la prochaine livraison (US-ACH-005)."
+    "checkoutSoon": "Le paiement arrive en dernière étape du projet. Votre panier est enregistré.",
+    "loginRequired": "Connectez-vous pour utiliser le panier.",
+    "unavailableNotice": "Certains produits de votre panier ne sont plus disponibles : ils ne sont pas comptés.",
+    "capped": "Seulement {{n}} kg disponibles : le total est calculé sur cette quantité.",
+    "mode": "Mode de réception",
+    "delivery": "Livraison à domicile",
+    "pickup": "Retrait en kiosque BAZILA",
+    "free": "Gratuit",
+    "noAddress": "Ajoutez une adresse de livraison.",
+    "addAddress": "Ajouter",
+    "noKiosk": "Choisissez un kiosque",
+    "chooseKiosk": "Choisir un kiosque de retrait",
+    "chooseKioskShort": "Choisir",
+    "kioskSortedByDistance": "Du plus proche au plus éloigné",
+    "kioskNoPosition": "Autorisez la position pour trier par distance",
+    "deliveryFee": "Livraison",
+    "total": "Total"
   },
   "orders": {
     "title": "Mes commandes",
     "soon": "Vos commandes apparaîtront ici (US-ACH-008 à 010)."
+  },
+  "addresses": {
+    "title": "Mes adresses",
+    "pickHint": "Touchez une adresse pour l'utiliser pour cette livraison.",
+    "empty": "Aucune adresse enregistrée.",
+    "default": "Par défaut",
+    "makeDefault": "Définir par défaut",
+    "deleted": "Adresse supprimée",
+    "add": "Ajouter une adresse",
+    "edit": "Modifier l'adresse",
+    "type": "Type",
+    "types": {
+      "home": "Maison",
+      "office": "Bureau",
+      "warehouse": "Entrepôt",
+      "other": "Autre"
+    },
+    "label": "Libellé",
+    "line": "Adresse",
+    "landmark": "Repère (optionnel)",
+    "landmarkHint": "En face de la pharmacie, portail vert…",
+    "gps": "Point GPS (optionnel)",
+    "gpsHint": "Aide le livreur à vous trouver",
+    "gpsSet": "Position enregistrée ({{lat}}, {{lng}})",
+    "gpsCta": "Me localiser",
+    "phone": "Téléphone de contact (optionnel)",
+    "setDefault": "Utiliser comme adresse par défaut",
+    "save": "Enregistrer l'adresse",
+    "saved": "Adresse enregistrée"
   }
 }

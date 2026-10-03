@@ -34,6 +34,8 @@ import { ProductScreen } from './catalog/ProductScreen.js';
 import { FavoritesScreen } from './catalog/FavoritesScreen.js';
 import { CartScreen } from './catalog/CartScreen.js';
 import { OrdersPlaceholder } from './catalog/OrdersPlaceholder.js';
+import { AddressesScreen } from './cart/AddressesScreen.js';
+import { AddressFormScreen } from './cart/AddressFormScreen.js';
 import { getActiveRole } from './lib/active-role.js';
 import { useQuery } from '@tanstack/react-query';
 import { getMe } from './lib/users-api.js';
@@ -200,6 +202,25 @@ const ordersRoute = createRoute({
   component: OrdersPlaceholder,
 });
 
+/** US-ACH-006 */
+const addressesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/addresses',
+  component: AddressesScreen,
+  validateSearch: (s: Record<string, unknown>) => (s['pick'] ? { pick: '1' } : {}),
+});
+const addressNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/addresses/new',
+  component: () => <AddressFormScreen mode="new" />,
+  validateSearch: (s: Record<string, unknown>) => (s['pick'] ? { pick: '1' } : {}),
+});
+const addressEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/addresses/$id',
+  component: () => <AddressFormScreen mode="edit" />,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   roleRoute,
@@ -227,6 +248,9 @@ const routeTree = rootRoute.addChildren([
   favoritesRoute,
   cartRoute,
   ordersRoute,
+  addressesRoute,
+  addressNewRoute,
+  addressEditRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });
