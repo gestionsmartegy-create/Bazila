@@ -1,24 +1,56 @@
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { KioskPicker } from '../cart/KioskPicker.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { TabBar } from '../components/TabBar.js';
 import { toast } from '../components/Toast.js';
-import { CATEGORY_EMOJI } from '../lib/catalog-api.js';
+import { ADDRESS_TYPE_EMOJI, patchCart, type CartDto } from '../lib/cart-api.js';
+import { emojiFor } from '../lib/catalog-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
-import { cartTotal, setCartQty, useCart } from './cart-store.js';
+import { getAccessToken } from '../lib/session.js';
+import { useServerCart, useSetCartItem } from './cart-store.js';
 
-/** Panier local minimal : lignes, quantités, total. Mode de réception et paiement arrivent avec US-ACH-005/007. */
+/** US-ACH-005 · Mon panier : lignes, mode de réception (livraison / retrait kiosque), récapitulatif. */
 export function CartScreen() {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.app);
   const navigate = useNavigate();
-  const lines = useCart();
+  const qc = useQueryClient();
+  const cart = useServerCart();
+  const setItem = useSetCartItem();
+  const [pickKiosk, setPickKiosk] = useState(false);
+  const patch = useMutation({
+    mutationFn: patchCart,
+    onSuccess: (d) => qc.setQueryData<CartDto>(['cart'], d),
+  });
+  const c = cart.data;
+
+  if (!getAccessToken()) {
+    return (
+      <main className="flex h-full flex-col bg-bg px-page safe-top">
+        <ScreenHeader title={t('cart.title')} />
+        <div className="mt-16 text-center text-ink-secondary">
+          <p className="text-4xl" aria-hidden>
+            🛒
+          </p>
+          <p className="mt-2 text-body">{t('cart.loginRequired')}</p>
+          <Button className="mt-4" onClick={() => void navigate({ to: '/onboarding/role' })}>
+            {t('common.continue')}
+          </Button>
+        </div>
+        <TabBar />
+      </main>
+    );
+  }
+
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-bg px-page safe-top">
       <ScreenHeader title={t('cart.title')} />
-      {lines.length === 0 ? (
+      {!c ? null : c.lines.length === 0 ? (
         <div className="mt-16 text-center text-ink-secondary">
           <p className="text-4xl" aria-hidden>
             🛒
@@ -34,27 +66,45 @@ export function CartScreen() {
         </div>
       ) : (
         <>
+          {c.unavailable.length ? (
+            <p className="mt-3 rounded-card bg-gold-soft px-4 py-3 text-caption text-ink">
+              {t('cart.unavailableNotice')}
+            </p>
+          ) : null}
           <ul className="mt-4 flex flex-col gap-cardgap">
-            {lines.map((l) => (
+            {c.lines.map((l) => (
               <li
-                key={l.productId}
+                key={l.product.id}
                 className="flex items-center gap-3 rounded-card bg-surface px-3 py-3 shadow-card"
               >
-                <span
-                  className="flex h-12 w-12 items-center justify-center rounded-button bg-primary-soft text-2xl"
-                  aria-hidden
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigate({ to: '/products/$id', params: { id: l.product.id } })
+                  }
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-primary-soft text-2xl"
+                  aria-label={l.product.name}
                 >
-                  {CATEGORY_EMOJI[l.category]}
-                </span>
+                  {emojiFor(l.product)}
+                </button>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-body font-bold">{l.name}</p>
-                  <p className="text-caption text-ink-secondary">{formatFcfa(l.pricePerKg)}/kg</p>
+                  <p className="truncate text-body font-bold">{l.product.name}</p>
+                  <p className="text-caption text-ink-secondary">
+                    {formatFcfa(l.product.pricePerKg)}/kg · {l.product.producerName}
+                  </p>
+                  {l.capped ? (
+                    <p className="text-caption text-destructive">
+                      {t('cart.capped', { n: l.qtyAvailableKg })}
+                    </p>
+                  ) : null}
                   <div className="mt-1 flex items-center gap-2">
                     <button
                       type="button"
                       aria-label="−"
                       className="h-8 w-8 rounded-pill bg-bg text-body"
-                      onClick={() => setCartQty(l.productId, l.qtyKg - 1)}
+                      onClick={() =>
+                        setItem.mutate({ productId: l.product.id, qtyKg: l.qtyKg - 1 })
+                      }
                     >
                       −
                     </button>
@@ -65,21 +115,23 @@ export function CartScreen() {
                       type="button"
                       aria-label="+"
                       className="h-8 w-8 rounded-pill bg-bg text-body"
-                      onClick={() => setCartQty(l.productId, l.qtyKg + 1)}
-                      disabled={l.qtyKg >= l.maxKg}
+                      disabled={l.qtyKg >= l.qtyAvailableKg}
+                      onClick={() =>
+                        setItem.mutate({ productId: l.product.id, qtyKg: l.qtyKg + 1 })
+                      }
                     >
                       +
                     </button>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-body font-bold">{formatFcfa(l.qtyKg * l.pricePerKg, false)}</p>
+                  <p className="text-body font-bold">{formatFcfa(l.lineTotal, false)}</p>
                   <p className="text-caption text-ink-secondary">FCFA</p>
                   <button
                     type="button"
                     aria-label={t('common.delete')}
                     className="mt-1 text-destructive"
-                    onClick={() => setCartQty(l.productId, 0)}
+                    onClick={() => setItem.mutate({ productId: l.product.id, qtyKg: 0 })}
                   >
                     ✕
                   </button>
@@ -87,20 +139,138 @@ export function CartScreen() {
               </li>
             ))}
           </ul>
-          <div className="mt-4 rounded-card bg-surface px-4 py-3 shadow-card">
+
+          <section className="mt-5">
+            <h2 className="text-body font-bold">{t('cart.mode')}</h2>
+            <div className="mt-2 flex flex-col gap-2">
+              <button
+                type="button"
+                aria-pressed={c.mode === 'delivery'}
+                onClick={() => patch.mutate({ mode: 'delivery' })}
+                className={`flex items-center gap-3 rounded-card border-2 bg-surface px-4 py-3 text-left ${c.mode === 'delivery' ? 'border-primary' : 'border-transparent'}`}
+              >
+                <span className="text-2xl" aria-hidden>
+                  🚚
+                </span>
+                <span className="flex-1">
+                  <span className="block text-body font-bold">{t('cart.delivery')}</span>
+                  <span className="block text-caption text-ink-secondary">
+                    {c.deliveryDelay} · {formatFcfa(1500)}
+                  </span>
+                </span>
+                {c.mode === 'delivery' ? <span className="text-primary">✓</span> : null}
+              </button>
+              {c.mode === 'delivery' ? (
+                <div className="ml-4 flex items-center gap-3 rounded-card bg-surface px-4 py-3">
+                  {c.address ? (
+                    <>
+                      <span aria-hidden>{ADDRESS_TYPE_EMOJI[c.address.type]}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-semibold">{c.address.label}</span>
+                        <span className="block truncate text-caption text-ink-secondary">
+                          {c.address.line}
+                        </span>
+                      </span>
+                    </>
+                  ) : (
+                    <span className="flex-1 text-caption text-destructive">
+                      {t('cart.noAddress')}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="text-caption font-bold text-primary"
+                    onClick={() =>
+                      void navigate({ to: '/addresses', search: { pick: '1' } as never })
+                    }
+                  >
+                    {c.address ? t('common.change') : t('cart.addAddress')}
+                  </button>
+                </div>
+              ) : null}
+              <button
+                type="button"
+                aria-pressed={c.mode === 'pickup'}
+                onClick={() => patch.mutate({ mode: 'pickup' })}
+                className={`flex items-center gap-3 rounded-card border-2 bg-surface px-4 py-3 text-left ${c.mode === 'pickup' ? 'border-primary' : 'border-transparent'}`}
+              >
+                <span className="text-2xl" aria-hidden>
+                  🏪
+                </span>
+                <span className="flex-1">
+                  <span className="block text-body font-bold">{t('cart.pickup')}</span>
+                  <span className="block text-caption text-ink-secondary">
+                    {t('cart.free')} · {c.pickupDelay}
+                  </span>
+                </span>
+                {c.mode === 'pickup' ? <span className="text-primary">✓</span> : null}
+              </button>
+              {c.mode === 'pickup' ? (
+                <div className="ml-4 flex items-center gap-3 rounded-card bg-surface px-4 py-3">
+                  <span aria-hidden>🏪</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body font-semibold">
+                      {c.kiosk?.name ?? t('cart.noKiosk')}
+                    </span>
+                    {c.kiosk ? (
+                      <span className="block truncate text-caption text-ink-secondary">
+                        {c.kiosk.address}
+                      </span>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-caption font-bold text-primary"
+                    onClick={() => setPickKiosk(true)}
+                  >
+                    {c.kiosk ? t('common.change') : t('cart.chooseKioskShort')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="mt-5 rounded-card bg-surface px-4 py-3 shadow-card">
             <div className="flex justify-between text-body">
               <span>{t('cart.subtotal')}</span>
-              <span className="font-bold">{formatFcfa(cartTotal(lines))}</span>
+              <span>{formatFcfa(c.summary.subtotal)}</span>
             </div>
-            <p className="mt-1 text-caption text-ink-secondary">{t('cart.next')}</p>
-          </div>
+            <div className="mt-1 flex justify-between text-body">
+              <span>{t('cart.deliveryFee')}</span>
+              <span>
+                {c.summary.deliveryFee ? formatFcfa(c.summary.deliveryFee) : t('cart.free')}
+              </span>
+            </div>
+            <div className="mt-2 flex justify-between border-t border-black/5 pt-2 text-title2">
+              <span>{t('cart.total')}</span>
+              <span>{formatFcfa(c.summary.total)}</span>
+            </div>
+          </section>
+
           <div className="mt-4 pb-4">
-            <Button icon="›" onClick={() => toast(t('cart.checkoutSoon'))}>
-              {t('cart.pay', { total: formatFcfa(cartTotal(lines)) })}
+            <Button
+              icon="›"
+              disabled={
+                (c.mode === 'delivery' && !c.address) ||
+                (c.mode === 'pickup' && !c.kiosk) ||
+                c.summary.total === 0
+              }
+              onClick={() => toast(t('cart.checkoutSoon'))}
+            >
+              {t('cart.pay', { total: formatFcfa(c.summary.total) })}
             </Button>
           </div>
         </>
       )}
+      <KioskPicker
+        open={pickKiosk}
+        selectedId={c?.kiosk?.id ?? null}
+        onSelect={(k) => {
+          patch.mutate({ mode: 'pickup', kioskId: k.id });
+          setPickKiosk(false);
+        }}
+        onClose={() => setPickKiosk(false)}
+      />
       <TabBar />
     </main>
   );

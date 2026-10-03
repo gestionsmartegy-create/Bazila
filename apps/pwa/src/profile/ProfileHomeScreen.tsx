@@ -146,7 +146,11 @@ export function ProfileHomeScreen() {
           />
         ) : null}
         {isBuyer ? (
-          <ListRow icon="🏠" title={t('profileHome.addresses')} subtitle={t('common.comingSoon')} />
+          <ListRow
+            icon="🏠"
+            title={t('profileHome.addresses')}
+            onClick={() => void navigate({ to: '/addresses' })}
+          />
         ) : null}
         <ListRow
           icon="⇄"

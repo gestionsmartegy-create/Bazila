@@ -197,7 +197,7 @@ export function ProductScreen() {
           icon="🛒"
           disabled={!p.available}
           onClick={() => {
-            addToCart(p, q);
+            void addToCart(p, q);
             toast(t('product.added', { q, name: p.name }));
           }}
         >

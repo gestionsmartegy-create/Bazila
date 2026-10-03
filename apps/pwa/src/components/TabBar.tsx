@@ -1,12 +1,12 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { cartCount, useCart } from '../catalog/cart-store.js';
+import { useCartCount } from '../catalog/cart-store.js';
 
 /** Barre d'onglets Acheteur : Accueil · Chercher · Panier · Commandes · Profil (design system). */
 export function TabBar() {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const n = cartCount(useCart());
+  const n = useCartCount();
   const tabs = [
     { to: '/home', icon: '🏠', label: t('tabs.home') },
     { to: '/search', icon: '🔍', label: t('tabs.search') },
