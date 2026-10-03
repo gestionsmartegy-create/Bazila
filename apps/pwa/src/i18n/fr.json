@@ -430,5 +430,108 @@
     "setDefault": "Utiliser comme adresse par défaut",
     "save": "Enregistrer l'adresse",
     "saved": "Adresse enregistrée"
+  },
+  "ptabs": {
+    "products": "Produits",
+    "offers": "Offres",
+    "revenue": "Revenus"
+  },
+  "pdash": {
+    "balance": "Solde disponible",
+    "thisMonth": "Ce mois",
+    "noSalesYet": "Aucune vente encore",
+    "sell": "Vendre un produit",
+    "sellHint": "Prendre une photo et publier",
+    "active": "En vente",
+    "offers": "Offres reçues",
+    "sold": "Vendus",
+    "myProducts": "Mes produits",
+    "seeAll": "Voir tout",
+    "empty": "Publiez votre premier produit pour commencer à recevoir des offres."
+  },
+  "pempty": {
+    "title": "Votre première récolte",
+    "subtitle": "Publiez votre premier produit et commencez à recevoir des offres d'acheteurs dans toute la région.",
+    "how": "Comment ça marche ?",
+    "step1": "Prenez une photo de votre produit",
+    "step2": "Indiquez la quantité disponible",
+    "step3": "Recevez des offres d'acheteurs",
+    "step4": "Acceptez et soyez payé en 24h",
+    "cta": "Publier mon premier produit"
+  },
+  "pproducts": {
+    "title": "Mes produits",
+    "tabs": {
+      "active": "En vente",
+      "drafts": "Brouillons",
+      "archived": "Archivés"
+    },
+    "empty": {
+      "active": "Aucun produit en vente.",
+      "drafts": "Aucun brouillon.",
+      "archived": "Aucun produit archivé."
+    },
+    "draftProgress": "Brouillon · {{n}}% complété",
+    "offers": "{{n}} offre(s)",
+    "waitingOffers": "En attente d'offres",
+    "paused": "En pause",
+    "republish": "Republier",
+    "archivedHint": "Toucher un produit archivé crée un nouveau brouillon prérempli.",
+    "edit": "Modifier",
+    "pause": "Mettre en pause",
+    "resume": "Remettre en vente",
+    "archive": "Archiver",
+    "toast": {
+      "pause": "Produit mis en pause",
+      "publish": "Produit remis en vente",
+      "archive": "Produit archivé",
+      "republish": ""
+    }
+  },
+  "pcreate": {
+    "title": "Nouveau produit",
+    "step": "Étape {{n}} sur 3",
+    "takePhoto": "Prenez une photo de votre produit",
+    "photoHint": "Appuyer pour prendre ou choisir dans la galerie",
+    "addPhoto": "Ajouter une photo",
+    "photoCount": "{{n}}/3 photos",
+    "category": "Catégorie",
+    "name": "Nom du produit",
+    "photoError": "Cette image n'a pas pu être lue. Essayez une autre photo."
+  },
+  "pqty": {
+    "title": "Quantité & Prix",
+    "quantity": "Quantité disponible",
+    "marketToday": "Prix du marché aujourd'hui",
+    "acceptPrice": "Accepter ce prix",
+    "modify": "Modifier",
+    "noMarket": "Pas de référence de marché pour ce produit : fixez votre prix.",
+    "yourPrice": "Votre prix",
+    "tooHigh": "Votre prix est {{n}} % au-dessus du marché : les acheteurs risquent de passer leur chemin.",
+    "tooLow": "Votre prix est {{n}} % en dessous du marché : vérifiez qu'il couvre vos coûts."
+  },
+  "pconfirm": {
+    "title": "Vérifier et publier",
+    "quantity": "Quantité",
+    "price": "Prix",
+    "summary": "Récapitulatif",
+    "gross": "Revenu potentiel",
+    "commission": "Commission BAZILA ({{n}} %)",
+    "net": "Vous recevrez",
+    "publish": "Publier maintenant",
+    "saveChanges": "Enregistrer les modifications",
+    "saveDraft": "Enregistrer comme brouillon",
+    "draftSaved": "Brouillon enregistré",
+    "published": "Produit publié ! Il est visible dans le catalogue."
+  },
+  "pplaceholder": {
+    "offers": {
+      "title": "Offres reçues",
+      "soon": "Les offres des acheteurs arriveront ici (US-PROD-007)."
+    },
+    "revenue": {
+      "title": "Mes revenus",
+      "soon": "Vos revenus et retraits arriveront ici (US-PROD-009 à 011)."
+    }
   }
 }

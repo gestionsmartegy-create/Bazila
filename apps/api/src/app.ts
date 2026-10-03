@@ -18,6 +18,10 @@ import { healthRoutes } from './routes/health.js';
 import { usersRoutes } from './routes/users.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { cartRoutes } from './routes/cart.js';
+import { producerRoutes } from './routes/producer.js';
+import { DrizzleProducerRepo } from './producer/repo.drizzle.js';
+import { MemoryProducerRepo } from './producer/repo.memory.js';
+import type { ProducerRepo } from './producer/repo.js';
 import { DrizzleCartRepo } from './cart/repo.drizzle.js';
 import { MemoryCartRepo, type CartRepo } from './cart/repo.js';
 import { DrizzleCatalogRepo } from './catalog/repo.drizzle.js';
@@ -43,6 +47,7 @@ export interface AppOptions {
   sessionStore?: SessionStore;
   catalogRepo?: CatalogRepo;
   cartRepo?: CartRepo;
+  producerRepo?: ProducerRepo;
 }
 
 export async function buildApp({
@@ -55,6 +60,7 @@ export async function buildApp({
   sessionStore,
   catalogRepo,
   cartRepo,
+  producerRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -98,9 +104,26 @@ export async function buildApp({
   await app.register(healthRoutes, { prefix: '/v1' });
   const catalog: CatalogRepo =
     catalogRepo ?? (db ? new DrizzleCatalogRepo(db) : new MemoryCatalogRepo());
-  await app.register(catalogRoutes, { prefix: '/v1/catalog', catalog, jwtSecret: env.JWT_SECRET });
+  await app.register(catalogRoutes, {
+    prefix: '/v1/catalog',
+    catalog,
+    jwtSecret: env.JWT_SECRET,
+    storage: objectStorage,
+  });
   const cart: CartRepo = cartRepo ?? (db ? new DrizzleCartRepo(db) : new MemoryCartRepo());
   await app.register(cartRoutes, { prefix: '/v1', cart, catalog, jwtSecret: env.JWT_SECRET });
+  const producer: ProducerRepo =
+    producerRepo ??
+    (db
+      ? new DrizzleProducerRepo(db, catalog)
+      : new MemoryProducerRepo(catalog as MemoryCatalogRepo, users));
+  await app.register(producerRoutes, {
+    prefix: '/v1/me/producer',
+    producer,
+    users,
+    storage: objectStorage,
+    jwtSecret: env.JWT_SECRET,
+  });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',
     users,

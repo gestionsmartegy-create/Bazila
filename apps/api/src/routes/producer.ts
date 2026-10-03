@@ -1,0 +1,264 @@
+import { DEFAULT_SETTINGS, ProductCategory, applyCommission } from '@bazila/shared';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { accessGuard, getAuth } from '../auth/guards.js';
+import { matchesQuery, normalize, type ProductRecord } from '../catalog/repo.js';
+import { completeness, missingForPublish, type ProducerRepo } from '../producer/repo.js';
+import type { ObjectStorage } from '../storage/s3.js';
+import type { UsersRepo } from '../users/repo.js';
+
+export interface ProducerRoutesOptions {
+  producer: ProducerRepo;
+  users: UsersRepo;
+  storage: ObjectStorage | null;
+  jwtSecret: string;
+}
+
+const Name = z.string().trim().min(2).max(80);
+
+export const toMine = (p: ProductRecord) => ({
+  id: p.id,
+  name: p.name,
+  category: p.category,
+  description: p.description,
+  pricePerKg: p.pricePerKg,
+  quantityKg: p.quantityKg,
+  minOrderKg: p.minOrderKg,
+  deliveryAvailable: p.deliveryAvailable,
+  pickupAvailable: p.pickupAvailable,
+  status: p.status,
+  photoUrls: p.photoKeys.map((_, i) => `/v1/catalog/products/${p.id}/photos/${i}`),
+  completeness: completeness(p),
+  missing: missingForPublish(p),
+  ratingAvg: p.ratingAvgX10 === null ? null : p.ratingAvgX10 / 10,
+  ratingCount: p.ratingCount,
+  offersCount: 0, // US-PROD-007
+  createdAt: p.createdAt.toISOString(),
+});
+
+export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = async (app, opts) => {
+  const guard = accessGuard(opts.jwtSecret);
+  const requireProducer = async (req: Parameters<typeof getAuth>[0]) => {
+    const u = await opts.users.findById(getAuth(req).userId);
+    return u?.roles.includes('producteur') ? u : null;
+  };
+
+  // ---- US-PROD-001 · Tableau de bord
+  app.get('/dashboard', { preHandler: guard }, async (req, reply) => {
+    const u = await requireProducer(req);
+    if (!u) return reply.code(403).send({ error: 'producer_only' });
+    const mine = await opts.producer.listByProducer(u.id);
+    const active = mine.filter((p) => p.status === 'active');
+    return {
+      // Le solde et les ventes arrivent avec les commandes et le portefeuille (US-PROD-009..011)
+      balanceFcfa: 0,
+      pendingFcfa: 0,
+      monthChangePct: null as number | null,
+      counts: {
+        active: active.length,
+        offers: 0,
+        sold: 0,
+        drafts: mine.filter((p) => p.status === 'draft').length,
+      },
+      recent: mine
+        .filter((p) => p.status !== 'archived')
+        .slice(0, 3)
+        .map(toMine),
+      isEmpty: mine.length === 0,
+    };
+  });
+
+  // ---- US-PROD-003 · Mes produits & brouillons
+  app.get('/products', { preHandler: guard }, async (req, reply) => {
+    const u = await requireProducer(req);
+    if (!u) return reply.code(403).send({ error: 'producer_only' });
+    const mine = (await opts.producer.listByProducer(u.id)).map(toMine);
+    return {
+      active: mine.filter((p) => p.status === 'active' || p.status === 'paused'),
+      drafts: mine.filter((p) => p.status === 'draft'),
+      archived: mine.filter((p) => p.status === 'archived'),
+    };
+  });
+
+  app.get(
+    '/products/:id',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      return toMine(p);
+    },
+  );
+
+  // ---- US-PROD-004 · Brouillon : nom + catégorie
+  app.post(
+    '/products',
+    { preHandler: guard, schema: { body: z.object({ name: Name, category: ProductCategory }) } },
+    async (req, reply) => {
+      const u = await requireProducer(req);
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      return reply.code(201).send(toMine(await opts.producer.createDraft(u.id, req.body)));
+    },
+  );
+
+  app.patch(
+    '/products/:id',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z
+          .object({
+            name: Name,
+            category: ProductCategory,
+            description: z.string().trim().max(300).nullable(),
+            pricePerKg: z.number().int().nonnegative().max(1_000_000),
+            quantityKg: z.number().int().nonnegative().max(1_000_000),
+            minOrderKg: z.number().int().positive().max(100_000),
+            deliveryAvailable: z.boolean(),
+            pickupAvailable: z.boolean(),
+          })
+          .partial(),
+      },
+    },
+    async (req, reply) => {
+      const patch = Object.fromEntries(Object.entries(req.body).filter(([, v]) => v !== undefined));
+      const p = await opts.producer.update(req.params.id, getAuth(req).userId, patch);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      return toMine(p);
+    },
+  );
+
+  // Photos : jusqu'à 3, la première est la vignette
+  app.post(
+    '/products/:id/photos',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      if (!opts.storage) return reply.code(503).send({ error: 'storage_unavailable' });
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      if (p.photoKeys.length >= 3) return reply.code(409).send({ error: 'max_photos' });
+      const file = await req.file({ limits: { fileSize: 3 * 1024 * 1024, files: 1 } });
+      if (!file) return reply.code(400).send({ error: 'file_required' });
+      if (!/^image\/(jpeg|png|webp)$/.test(file.mimetype))
+        return reply.code(415).send({ error: 'unsupported_type' });
+      const key = `products/${p.id}/${Date.now()}`;
+      await opts.storage.put(key, await file.toBuffer(), file.mimetype);
+      const updated = await opts.producer.update(p.id, p.producerId, {
+        photoKeys: [...p.photoKeys, key],
+      });
+      return reply.code(201).send(toMine(updated!));
+    },
+  );
+  app.delete(
+    '/products/:id/photos/:index',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string(), index: z.coerce.number().int().nonnegative() }),
+      },
+    },
+    async (req, reply) => {
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      const keys = p.photoKeys.filter((_, i) => i !== req.params.index);
+      return toMine((await opts.producer.update(p.id, p.producerId, { photoKeys: keys }))!);
+    },
+  );
+
+  // ---- US-PROD-005 · Suggestion de prix du marché pour un nom de produit
+  app.get(
+    '/market/suggest',
+    { preHandler: guard, schema: { querystring: z.object({ name: z.string().min(2) }) } },
+    async (req) => {
+      const prices = await opts.producer.listMarketPrices();
+      const nq = normalize(req.query.name);
+      const hit = prices.find(
+        (m) =>
+          nq.includes(m.searchName) ||
+          m.searchName.includes(nq.split(' ')[0] ?? '') ||
+          matchesQuery(m.searchName, nq.split(' ')[0] ?? nq),
+      );
+      return hit ? { ...hit, updatedAt: hit.updatedAt.toISOString() } : null;
+    },
+  );
+
+  // ---- US-PROD-006 · Récapitulatif et publication
+  app.get(
+    '/products/:id/summary',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      const gross = p.pricePerKg * p.quantityKg;
+      const { commission, net } = applyCommission(
+        gross,
+        DEFAULT_SETTINGS.producerCommissionPercent,
+      );
+      return {
+        product: toMine(p),
+        gross,
+        commissionPercent: DEFAULT_SETTINGS.producerCommissionPercent,
+        commission,
+        net,
+      };
+    },
+  );
+
+  const setStatus =
+    (status: ProductRecord['status'], allowedFrom: ProductRecord['status'][]) =>
+    async (
+      req: Parameters<typeof getAuth>[0],
+      reply: { code: (n: number) => { send: (b: unknown) => unknown } },
+    ) => {
+      const p = await opts.producer.findOwned(
+        (req.params as { id: string }).id,
+        getAuth(req).userId,
+      );
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      if (!allowedFrom.includes(p.status))
+        return reply.code(409).send({ error: 'invalid_transition', from: p.status });
+      if (status === 'active') {
+        const missing = missingForPublish(p);
+        if (missing.length) return reply.code(400).send({ error: 'incomplete', missing });
+      }
+      return toMine((await opts.producer.update(p.id, p.producerId, { status }))!);
+    };
+  const idParams = { params: z.object({ id: z.string() }) };
+  app.post(
+    '/products/:id/publish',
+    { preHandler: guard, schema: idParams },
+    setStatus('active', ['draft', 'paused']),
+  );
+  app.post(
+    '/products/:id/pause',
+    { preHandler: guard, schema: idParams },
+    setStatus('paused', ['active']),
+  );
+  app.post(
+    '/products/:id/archive',
+    { preHandler: guard, schema: idParams },
+    setStatus('archived', ['active', 'paused', 'draft']),
+  );
+  /** Republier un produit archivé : nouveau brouillon prérempli (US-PROD-003). */
+  app.post(
+    '/products/:id/republish',
+    { preHandler: guard, schema: idParams },
+    async (req, reply) => {
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p || p.status !== 'archived') return reply.code(404).send({ error: 'not_found' });
+      const d = await opts.producer.createDraft(p.producerId, {
+        name: p.name,
+        category: p.category,
+      });
+      const copy = await opts.producer.update(d.id, p.producerId, {
+        description: p.description,
+        pricePerKg: p.pricePerKg,
+        photoKeys: p.photoKeys,
+        deliveryAvailable: p.deliveryAvailable,
+        pickupAvailable: p.pickupAvailable,
+      });
+      return reply.code(201).send(toMine(copy!));
+    },
+  );
+};
