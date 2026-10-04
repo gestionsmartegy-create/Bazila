@@ -12,6 +12,7 @@ export interface MarketRoutesOptions {
   producer: ProducerRepo;
   users: UsersRepo;
   jwtSecret: string;
+  notify?: import('../notifications/repo.js').Notifier;
 }
 
 /** Les produits « suivis » sont ceux que l'utilisateur vend (producteur) ; les autres suivent. */
@@ -111,6 +112,16 @@ export const marketRoutes: FastifyPluginAsyncZod<MarketRoutesOptions> = async (a
             productName: p.productName,
             thresholdPricePerKg: req.body.thresholdPricePerKg,
           });
+      if (isTriggered(a, prices) && opts.notify) {
+        await opts.notify({
+          userId,
+          type: 'price_alert',
+          title: 'Alerte prix',
+          body: `Les ${p.productName.toLowerCase()} sont à ${p.pricePerKg} FCFA/kg (${p.trendPct >= 0 ? '+' : ''}${p.trendPct}%) au ${p.source}, au-dessus de votre seuil de ${a.thresholdPricePerKg} FCFA/kg.`,
+          link: '/market',
+        });
+        await opts.market.updateAlert(a.id, userId, { lastNotifiedAt: new Date() });
+      }
       return reply.code(existing ? 200 : 201).send(alertDto(a, prices));
     },
   );
@@ -166,6 +177,19 @@ export const marketRoutes: FastifyPluginAsyncZod<MarketRoutesOptions> = async (a
     const cur = await opts.market.getLabel(userId);
     if (cur.trainingModule >= 5) return reply.code(409).send({ error: 'training_complete' });
     await opts.market.setLabel(userId, { trainingModule: cur.trainingModule + 1 });
+    if (opts.notify) {
+      const done = cur.trainingModule + 1;
+      await opts.notify({
+        userId,
+        type: 'label',
+        title: 'Label BAZILA',
+        body:
+          done >= 5
+            ? 'Formation BAZILA terminée ! Prochaine étape : inspection terrain.'
+            : `Module ${done} de formation complété. Plus que ${5 - done} module${5 - done > 1 ? 's' : ''} !`,
+        link: '/producer/label',
+      });
+    }
     const s = await label(userId);
     return s ?? reply.code(403).send({ error: 'producer_only' });
   });

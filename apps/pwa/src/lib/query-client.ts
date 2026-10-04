@@ -9,4 +9,5 @@ export function resetUserQueries() {
   void queryClient.removeQueries({ queryKey: ['me'] });
   void queryClient.removeQueries({ queryKey: ['franchise-request'] });
   void queryClient.removeQueries({ queryKey: ['remembered'] });
+  void queryClient.removeQueries({ queryKey: ['inbox'] });
 }

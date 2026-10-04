@@ -370,3 +370,22 @@ export const labelProgress = pgTable('label_progress', {
   inspectionDone: boolean('inspection_done').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Centre de notifications (US-NOTIF-001) : source de vérité côté serveur, indépendante des push. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(), // payment | offer | order_ready | review | price_alert | label | kyc | system
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    /** Chemin dans la PWA (ex. /offers/123) ouvert au tap. */
+    link: text('link'),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
+);

@@ -14,6 +14,7 @@ export interface OffersRoutesOptions {
   users: UsersRepo;
   jwtSecret: string;
   now?: () => Date;
+  notify?: import('../notifications/repo.js').Notifier;
 }
 
 const ERR_STATUS: Record<OfferError, number> = {
@@ -31,7 +32,11 @@ const Price = z.number().int().positive().max(1_000_000);
 
 export const offersRoutes: FastifyPluginAsyncZod<OffersRoutesOptions> = async (app, opts) => {
   const guard = accessGuard(opts.jwtSecret);
-  const svc = new OfferService(opts.offers, opts.catalog, opts.now);
+  const nameOf = async (id: string) => {
+    const u = await opts.users.findById(id);
+    return [u?.firstName, u?.lastName].filter(Boolean).join(' ') || 'Un utilisateur';
+  };
+  const svc = new OfferService(opts.offers, opts.catalog, opts.now, opts.notify, nameOf);
 
   const dto = async (o: OfferRecord, viewer: Party, withMessages = false) => {
     const [p, buyer, producer] = await Promise.all([

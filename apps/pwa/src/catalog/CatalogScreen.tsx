@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OfflineBanner } from '../components/OfflineBanner.js';
+import { BellButton } from '../components/BellButton.js';
 import { TabBar } from '../components/TabBar.js';
 import { toast } from '../components/Toast.js';
 import { CATEGORY_EMOJI, getCategories, searchProducts, REGION_LABEL } from '../lib/catalog-api.js';
@@ -84,6 +85,7 @@ export function CatalogScreen() {
           >
             ❤️
           </button>
+          <BellButton />
         </div>
       </header>
 

@@ -44,6 +44,7 @@ import { ProductConfirmStep } from './producer/ProductConfirmStep.js';
 import { ProducerPlaceholder } from './producer/ProducerPlaceholder.js';
 import { BuyerOfferScreen } from './offers/BuyerOfferScreen.js';
 import { MarketScreen } from './market/MarketScreen.js';
+import { NotificationsScreen } from './notifications/NotificationsScreen.js';
 import { LabelScreen } from './producer/LabelScreen.js';
 import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
 import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
@@ -276,6 +277,11 @@ const buyerOfferRoute = createRoute({
   path: '/offers/$id',
   component: BuyerOfferScreen,
 });
+const notificationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/notifications',
+  component: NotificationsScreen,
+});
 const marketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/market',
@@ -331,6 +337,7 @@ const routeTree = rootRoute.addChildren([
   producerOfferDetailRoute,
   buyerOfferRoute,
   marketRoute,
+  notificationsRoute,
   producerLabelRoute,
   producerRevenueRoute,
 ]);
