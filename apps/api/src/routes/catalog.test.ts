@@ -63,7 +63,7 @@ const prod = (
   status: 'active',
   ratingAvgX10: 49,
   ratingCount: 32,
-  createdAt: new Date(),
+  createdAt: new Date('2026-01-01T00:00:00Z'),
   producer: p,
   ...extra,
 });
