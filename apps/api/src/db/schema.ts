@@ -389,3 +389,33 @@ export const notifications = pgTable(
   },
   (t) => [index('notifications_user_created_idx').on(t.userId, t.createdAt)],
 );
+
+/** Journal des décisions d'administration (US-ADM-003/005/006) : qui, quand, quoi. */
+export const adminAuditLog = pgTable(
+  'admin_audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    adminId: uuid('admin_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'cascade' }),
+    details: text('details'), // JSON
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('admin_audit_target_idx').on(t.targetUserId, t.createdAt)],
+);
+
+/** Historique des prix du marché saisis (US-ADM-006). */
+export const marketPriceHistory = pgTable(
+  'market_price_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    searchName: text('search_name').notNull(),
+    pricePerKg: integer('price_per_kg').notNull(),
+    source: text('source').notNull(),
+    recordedBy: uuid('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('market_price_history_name_idx').on(t.searchName, t.recordedAt)],
+);

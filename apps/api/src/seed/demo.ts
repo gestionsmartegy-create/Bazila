@@ -7,6 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import { createDb } from '../db/client.js';
 import { kiosks, marketPrices, products, userRoles, users } from '../db/schema.js';
 import { normalize } from '../catalog/repo.js';
+import { hashPin } from '../auth/pin.js';
 import { DEMO_KIOSKS, DEMO_MARKET_PRICES, DEMO_PRODUCERS, DEMO_PRODUCTS } from './demo-data.js';
 
 const url = process.env.DATABASE_URL;
@@ -48,6 +49,33 @@ for (const p of DEMO_PRODUCERS) {
       .where(eq(users.id, id));
   }
   ids.set(p.phone, id);
+}
+
+// Compte administrateur de démonstration (US-ADM-*) : +221770000100, PIN 482913
+{
+  const phone = '+221770000100';
+  const [existing] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.phone, phone))
+    .limit(1);
+  let adminId = existing?.id;
+  if (!adminId) {
+    const [row] = await db
+      .insert(users)
+      .values({
+        phone,
+        firstName: 'Admin',
+        lastName: 'BAZILA',
+        language: 'fr',
+        region: 'dakar',
+        pinHash: await hashPin('482913'),
+      })
+      .returning({ id: users.id });
+    adminId = row!.id;
+  }
+  await db.insert(userRoles).values({ userId: adminId, role: 'admin' }).onConflictDoNothing();
+  console.log('seed démo : admin +221770000100 (PIN 482913)');
 }
 
 let created = 0;

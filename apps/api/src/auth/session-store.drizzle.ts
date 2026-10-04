@@ -128,4 +128,42 @@ export class DrizzleSessionStore implements SessionStore {
         set: { failedCount: l.failedCount, lockedUntil: l.lockedUntil, updatedAt: new Date() },
       });
   }
+  async listFranchiseRequests(status: string | null) {
+    const rows = await this.db
+      .select()
+      .from(franchiseRequests)
+      .where(status ? eq(franchiseRequests.status, status as 'pending') : undefined)
+      .orderBy(desc(franchiseRequests.createdAt));
+    return rows.map((r) => ({
+      id: r.id,
+      userId: r.userId,
+      status: r.status,
+      message: r.message,
+      createdAt: r.createdAt,
+      decidedAt: r.decidedAt,
+    }));
+  }
+  async findFranchiseRequestById(id: string) {
+    const [r] = await this.db
+      .select()
+      .from(franchiseRequests)
+      .where(eq(franchiseRequests.id, id))
+      .limit(1);
+    return r
+      ? {
+          id: r.id,
+          userId: r.userId,
+          status: r.status,
+          message: r.message,
+          createdAt: r.createdAt,
+          decidedAt: r.decidedAt,
+        }
+      : null;
+  }
+  async decideFranchiseRequest(id: string, status: 'approved' | 'rejected', at: Date) {
+    await this.db
+      .update(franchiseRequests)
+      .set({ status, decidedAt: at })
+      .where(eq(franchiseRequests.id, id));
+  }
 }

@@ -20,6 +20,7 @@ export interface UsersRoutesOptions {
   storage: ObjectStorage | null;
   sessions: SessionStore;
   jwtSecret: string;
+  settings?: import('../admin/settings.js').SettingsService;
 }
 
 const Name = z.string().trim().min(2).max(60);
@@ -397,10 +398,13 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
   });
 
   // ---- Paramètres publics
-  app.get('/settings/public', async () => ({
-    supportPhone: DEFAULT_SETTINGS.supportPhone,
-    negotiationMinKg: DEFAULT_SETTINGS.negotiationMinKg,
-    deliveryFeeFcfa: DEFAULT_SETTINGS.deliveryFeeFcfa,
-    withdrawalCapWithoutKycFcfa: DEFAULT_SETTINGS.withdrawalCapWithoutKycFcfa,
-  }));
+  app.get('/settings/public', async () => {
+    const s = opts.settings ? await opts.settings.get() : DEFAULT_SETTINGS;
+    return {
+      supportPhone: s.supportPhone,
+      negotiationMinKg: s.negotiationMinKg,
+      deliveryFeeFcfa: s.deliveryFeeFcfa,
+      withdrawalCapWithoutKycFcfa: s.withdrawalCapWithoutKycFcfa,
+    };
+  });
 };

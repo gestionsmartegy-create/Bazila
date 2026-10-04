@@ -45,6 +45,13 @@ import { ProducerPlaceholder } from './producer/ProducerPlaceholder.js';
 import { BuyerOfferScreen } from './offers/BuyerOfferScreen.js';
 import { MarketScreen } from './market/MarketScreen.js';
 import { NotificationsScreen } from './notifications/NotificationsScreen.js';
+import { AdminDashboard } from './admin/AdminDashboard.js';
+import { AdminKycScreen } from './admin/AdminKycScreen.js';
+import { AdminKycDetailScreen } from './admin/AdminKycDetailScreen.js';
+import { AdminUsersScreen } from './admin/AdminUsersScreen.js';
+import { AdminUserDetailScreen } from './admin/AdminUserDetailScreen.js';
+import { AdminSettingsScreen } from './admin/AdminSettingsScreen.js';
+import { AdminReportsPlaceholder } from './admin/AdminReportsPlaceholder.js';
 import { LabelScreen } from './producer/LabelScreen.js';
 import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
 import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
@@ -184,6 +191,7 @@ function HomeByRole() {
   const role = getActiveRole(me.data.roles);
   if (role === 'acheteur') return <CatalogScreen />;
   if (role === 'producteur') return <ProducerDashboard />;
+  if (role === 'admin') return <AdminDashboard />;
   return <HomePlaceholder />;
 }
 const homeRoute = createRoute({
@@ -298,6 +306,36 @@ const producerRevenueRoute = createRoute({
   component: () => <ProducerPlaceholder kind="revenue" />,
 });
 
+const adminKycRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/kyc',
+  component: AdminKycScreen,
+});
+const adminKycDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/kyc/$userId',
+  component: AdminKycDetailScreen,
+});
+const adminUsersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/users',
+  component: AdminUsersScreen,
+});
+const adminUserDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/users/$id',
+  component: AdminUserDetailScreen,
+});
+const adminSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/settings',
+  component: AdminSettingsScreen,
+});
+const adminReportsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/reports',
+  component: AdminReportsPlaceholder,
+});
 const routeTree = rootRoute.addChildren([
   indexRoute,
   roleRoute,
@@ -338,6 +376,12 @@ const routeTree = rootRoute.addChildren([
   buyerOfferRoute,
   marketRoute,
   notificationsRoute,
+  adminKycRoute,
+  adminKycDetailRoute,
+  adminUsersRoute,
+  adminUserDetailRoute,
+  adminSettingsRoute,
+  adminReportsRoute,
   producerLabelRoute,
   producerRevenueRoute,
 ]);

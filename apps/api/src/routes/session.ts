@@ -68,6 +68,8 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
 
   /** Ouvre une session : le compte devient (ou reste) mémorisé sur cet appareil, jeton d'accès renvoyé. */
   const openSession = async (req: FastifyRequest, reply: FastifyReply, u: UserRecord) => {
+    if (u.isSuspended)
+      throw Object.assign(new Error('compte suspendu'), { statusCode: 403, code: 'suspended' });
     await rememberAccount(req, reply, opts.sessions, u.id, opts.rememberDays, opts.secureCookies);
     return {
       accessToken: await signAccessToken({ userId: u.id, roles: u.roles }, opts.jwtSecret),

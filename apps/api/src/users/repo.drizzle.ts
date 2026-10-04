@@ -34,6 +34,7 @@ export class DrizzleUsersRepo implements UsersRepo {
       notificationPrefs: row.notificationPrefs,
       deletionRequestedAt: row.deletionRequestedAt,
       pinHash: row.pinHash,
+      isSuspended: row.isSuspended,
       roles: roles.map((r) => r.role as Role),
       createdAt: row.createdAt,
     };
@@ -100,5 +101,20 @@ export class DrizzleUsersRepo implements UsersRepo {
       .where(and(eq(kycDocuments.id, id), eq(kycDocuments.userId, userId)))
       .returning();
     return row ?? null;
+  }
+  async listAll() {
+    const rows = await this.db.select().from(users).orderBy(users.createdAt);
+    const out: UserRecord[] = [];
+    for (const row of rows) out.push((await this.hydrate(row))!);
+    return out;
+  }
+  async setSuspended(id: string, suspended: boolean) {
+    await this.db
+      .update(users)
+      .set({ isSuspended: suspended, updatedAt: new Date() })
+      .where(eq(users.id, id));
+  }
+  async removeRole(id: string, role: Role) {
+    await this.db.delete(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.role, role)));
   }
 }
