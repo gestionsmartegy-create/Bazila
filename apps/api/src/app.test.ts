@@ -23,3 +23,13 @@ describe('GET /v1/health', () => {
     expect(res.json()).toMatchObject({ status: 'ok', service: 'bazila-api' });
   });
 });
+
+describe('en-têtes', () => {
+  it('autorise l’affichage cross-origin des ressources (images servies à la PWA)', async () => {
+    const app = await buildApp({ env: { ...env }, logger: false });
+    await app.ready();
+    const res = await app.inject({ method: 'GET', url: '/v1/health' });
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    await app.close();
+  });
+});
