@@ -182,7 +182,7 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
         body: setPinBody,
         response: {
           200: SessionResponse,
-          400: z.object({ error: z.literal('weak_pin') }),
+          400: z.object({ error: z.string(), issues: z.array(z.any()).optional() }),
           404: z.object({ error: z.string() }),
         },
       },
@@ -204,7 +204,7 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
         body: setPinBody,
         response: {
           204: z.null(),
-          400: z.object({ error: z.literal('weak_pin') }),
+          400: z.object({ error: z.string(), issues: z.array(z.any()).optional() }),
           401: z.object({ error: z.string() }),
         },
       },

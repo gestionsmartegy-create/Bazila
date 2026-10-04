@@ -2,7 +2,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import sensible from '@fastify/sensible';
-import Fastify from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -35,6 +35,8 @@ import { sessionRoutes } from './routes/session.js';
 import { DrizzleSessionStore } from './auth/session-store.drizzle.js';
 import { MemorySessionStore, type SessionStore } from './auth/session-store.js';
 import { ConsoleEmailProvider, ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
+import { installRouteInventory, type RouteInfo } from './auth/route-inventory.js';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
 export interface AppOptions {
   env: Env;
@@ -48,6 +50,12 @@ export interface AppOptions {
   catalogRepo?: CatalogRepo;
   cartRepo?: CartRepo;
   producerRepo?: ProducerRepo;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    routeInventory: RouteInfo[];
+  }
 }
 
 export async function buildApp({
@@ -71,6 +79,31 @@ export async function buildApp({
         : logger,
     trustProxy: true,
   }).withTypeProvider<ZodTypeProvider>();
+
+  // Inventaire des routes (test de sécurité : toute route non publique doit porter un garde)
+  const routeInventory = installRouteInventory(app);
+  app.decorate('routeInventory', routeInventory);
+
+  /**
+   * Gestionnaire d'erreurs : jamais de pile ni de détail interne vers le client.
+   * - erreurs de validation → 400 { error: 'validation', issues }
+   * - erreurs HTTP < 500 (sensible, rate-limit…) → statut d'origine, message court
+   * - le reste → 500 { error: 'internal' }, détail uniquement dans les logs serveur
+   */
+  app.setErrorHandler((error: unknown, req, reply) => {
+    const err = error as FastifyError;
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return reply.code(400).send({
+        error: 'validation',
+        issues: (error.validation ?? []).map((v) => ({ path: v.instancePath, message: v.message })),
+      });
+    }
+    const status = typeof err.statusCode === 'number' ? err.statusCode : 500;
+    if (status < 500)
+      return reply.code(status).send({ error: err.code ?? 'error', message: err.message });
+    req.log.error({ err, reqId: req.id }, 'erreur interne');
+    return reply.code(500).send({ error: 'internal' });
+  });
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
