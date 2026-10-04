@@ -3,6 +3,7 @@ import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { BellButton } from '../components/BellButton.js';
 import { OfflineBanner } from '../components/OfflineBanner.js';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
 import { emojiFor } from '../lib/catalog-api.js';
@@ -42,13 +43,7 @@ export function ProducerDashboard() {
           >
             🔊
           </button>
-          <button
-            type="button"
-            aria-label={t('catalog.notifications')}
-            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface shadow-card"
-          >
-            🔔
-          </button>
+          <BellButton />
         </div>
       </header>
 

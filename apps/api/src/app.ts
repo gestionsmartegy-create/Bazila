@@ -21,6 +21,9 @@ import { cartRoutes } from './routes/cart.js';
 import { producerRoutes } from './routes/producer.js';
 import { offersRoutes } from './routes/offers.js';
 import { marketRoutes } from './routes/market.js';
+import { notificationsRoutes } from './routes/notifications.js';
+import { DrizzleNotificationsRepo } from './notifications/repo.drizzle.js';
+import { MemoryNotificationsRepo, type NotificationsRepo } from './notifications/repo.js';
 import { DrizzleMarketRepo } from './market/repo.drizzle.js';
 import { MemoryMarketRepo, type MarketRepo } from './market/repo.js';
 import { DrizzleOffersRepo } from './offers/repo.drizzle.js';
@@ -58,6 +61,7 @@ export interface AppOptions {
   producerRepo?: ProducerRepo;
   offersRepo?: OffersRepo;
   marketRepo?: MarketRepo;
+  notificationsRepo?: NotificationsRepo;
 }
 
 declare module 'fastify' {
@@ -65,6 +69,7 @@ declare module 'fastify' {
     routeInventory: RouteInfo[];
     offersRepo: OffersRepo;
     marketRepo: MarketRepo;
+    notificationsRepo: NotificationsRepo;
   }
 }
 
@@ -81,6 +86,7 @@ export async function buildApp({
   producerRepo,
   offersRepo,
   marketRepo,
+  notificationsRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -159,6 +165,17 @@ export async function buildApp({
   });
   const cart: CartRepo = cartRepo ?? (db ? new DrizzleCartRepo(db) : new MemoryCartRepo());
   await app.register(cartRoutes, { prefix: '/v1', cart, catalog, jwtSecret: env.JWT_SECRET });
+  const inbox: NotificationsRepo =
+    notificationsRepo ?? (db ? new DrizzleNotificationsRepo(db) : new MemoryNotificationsRepo());
+  app.decorate('notificationsRepo', inbox);
+  const notify = async (n: Parameters<NotificationsRepo['create']>[0]) => {
+    await inbox.create(n);
+  };
+  await app.register(notificationsRoutes, {
+    prefix: '/v1',
+    notifications: inbox,
+    jwtSecret: env.JWT_SECRET,
+  });
   const offersStore: OffersRepo =
     offersRepo ?? (db ? new DrizzleOffersRepo(db) : new MemoryOffersRepo());
   app.decorate('offersRepo', offersStore);
@@ -181,6 +198,7 @@ export async function buildApp({
     catalog,
     users,
     jwtSecret: env.JWT_SECRET,
+    notify,
   });
   const market: MarketRepo =
     marketRepo ?? (db ? new DrizzleMarketRepo(db) : new MemoryMarketRepo());
@@ -191,6 +209,7 @@ export async function buildApp({
     producer,
     users,
     jwtSecret: env.JWT_SECRET,
+    notify,
   });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',

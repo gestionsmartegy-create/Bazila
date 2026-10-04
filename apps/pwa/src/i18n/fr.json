@@ -662,5 +662,12 @@
       "support": "Accompagnement agronomique personnalisé"
     },
     "trainingNote": "Les modules de formation sont de courtes vidéos sous-titrées, consultables hors ligne une fois téléchargées (contenu à venir)."
+  },
+  "inbox": {
+    "title": "Notifications",
+    "bellWithCount": "Notifications, {{n}} non lues",
+    "readAll": "Tout lire",
+    "empty": "Aucune notification pour le moment. Vous retrouverez ici vos offres, paiements, alertes de prix et étapes du label.",
+    "unread": "Non lue"
   }
 }

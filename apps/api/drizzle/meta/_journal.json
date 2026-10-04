@@ -64,6 +64,13 @@
       "when": 1791137494701,
       "tag": "0008_orange_human_torch",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791138400282,
+      "tag": "0009_shocking_pride",
+      "breakpoints": true
     }
   ]
 }

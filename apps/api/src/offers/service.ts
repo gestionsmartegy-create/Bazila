@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '@bazila/shared';
 import type { CatalogRepo } from '../catalog/repo.js';
+import type { Notifier } from '../notifications/repo.js';
 import type { OfferRecord, OffersRepo, Party } from './repo.js';
 
 export const OFFER_RULES = {
@@ -25,7 +26,22 @@ export class OfferService {
     private readonly repo: OffersRepo,
     private readonly catalog: CatalogRepo,
     private readonly now: () => Date = () => new Date(),
+    private readonly notify: Notifier = async () => {},
+    private readonly nameOf: (userId: string) => Promise<string> = async () => 'Un utilisateur',
   ) {}
+
+  /** US-NOTIF-001 · Prévient l'autre partie ; le lien ouvre le fil côté destinataire. */
+  private async tell(o: OfferRecord, to: Party, from: string, title: string, body: string) {
+    const [p, name] = await Promise.all([this.catalog.findById(o.productId), this.nameOf(from)]);
+    const product = p?.name ?? 'votre produit';
+    await this.notify({
+      userId: to === 'buyer' ? o.buyerId : o.producerId,
+      type: 'offer',
+      title,
+      body: body.replace('{name}', name).replace('{product}', product),
+      link: to === 'buyer' ? `/offers/${o.id}` : `/producer/offers/${o.id}`,
+    });
+  }
 
   /** Expiration paresseuse : une offre ouverte dont l'échéance est passée devient « expirée » à la lecture. */
   async refresh(o: OfferRecord): Promise<OfferRecord> {
@@ -67,6 +83,13 @@ export class OfferService {
       pricePerKg,
       qtyKg,
     });
+    await this.tell(
+      o,
+      'producer',
+      buyerId,
+      'Nouvelle offre',
+      `{name} propose ${pricePerKg} FCFA/kg pour ${qtyKg} kg de {product}.`,
+    );
     return o;
   }
 
@@ -102,6 +125,13 @@ export class OfferService {
       pricePerKg,
       qtyKg: o.qtyKg,
     });
+    await this.tell(
+      o,
+      party === 'buyer' ? 'producer' : 'buyer',
+      actor,
+      'Contre-offre',
+      `{name} propose ${pricePerKg} FCFA/kg pour ${o.qtyKg} kg de {product}.`,
+    );
     return updated!;
   }
 
@@ -130,6 +160,15 @@ export class OfferService {
       until,
       o.id,
     );
+    await this.tell(
+      o,
+      party === 'buyer' ? 'producer' : 'buyer',
+      actor,
+      'Offre acceptée',
+      party === 'buyer'
+        ? `{name} a accepté ${o.currentPricePerKg} FCFA/kg pour ${o.qtyKg} kg de {product}.`
+        : `{name} a accepté votre offre : ${o.currentPricePerKg} FCFA/kg pour ${o.qtyKg} kg de {product}. Prix verrouillé 24 h dans votre panier.`,
+    );
     return updated!;
   }
 
@@ -147,6 +186,15 @@ export class OfferService {
       pricePerKg: null,
       qtyKg: null,
     });
+    await this.tell(
+      o,
+      party === 'buyer' ? 'producer' : 'buyer',
+      actor,
+      party === 'buyer' ? 'Négociation annulée' : 'Offre refusée',
+      party === 'buyer'
+        ? `{name} a annulé sa négociation sur {product}.`
+        : `{name} a refusé votre offre sur {product}.`,
+    );
     return updated!;
   }
 }
