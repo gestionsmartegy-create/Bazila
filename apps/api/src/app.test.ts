@@ -25,11 +25,11 @@ describe('GET /v1/health', () => {
 });
 
 describe('en-têtes', () => {
-  it('autorise l’affichage cross-origin des ressources (images servies à la PWA)', async () => {
+  it('limite l’embarquement des ressources au même site (PWA et API partagent le domaine)', async () => {
     const app = await buildApp({ env: { ...env }, logger: false });
     await app.ready();
     const res = await app.inject({ method: 'GET', url: '/v1/health' });
-    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.headers['cross-origin-resource-policy']).toBe('same-site');
     await app.close();
   });
 });
