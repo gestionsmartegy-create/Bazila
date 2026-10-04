@@ -76,7 +76,8 @@ export async function buildApp({
   app.setSerializerCompiler(serializerCompiler);
 
   await app.register(sensible);
-  await app.register(helmet);
+  // L'API est consommée depuis l'origine de la PWA (autre hôte) : les images doivent pouvoir s'afficher en cross-origin.
+  await app.register(helmet, { crossOriginResourcePolicy: { policy: 'cross-origin' } });
   await app.register(cors, { origin: [env.PWA_PUBLIC_URL], credentials: true });
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   await app.register(multipart);
