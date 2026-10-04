@@ -1,3 +1,4 @@
+import { markGuard } from './route-inventory.js';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   verifyAccessToken,
@@ -12,7 +13,7 @@ function bearer(req: FastifyRequest): string | null {
 }
 
 export function onboardingGuard(secret: string) {
-  return async (req: FastifyRequest, reply: FastifyReply) => {
+  return markGuard(async (req: FastifyRequest, reply: FastifyReply) => {
     const t = bearer(req);
     if (!t) return reply.code(401).send({ error: 'unauthorized' });
     try {
@@ -21,11 +22,11 @@ export function onboardingGuard(secret: string) {
     } catch {
       return reply.code(401).send({ error: 'invalid_token' });
     }
-  };
+  }, 'onboarding');
 }
 
 export function accessGuard(secret: string) {
-  return async (req: FastifyRequest, reply: FastifyReply) => {
+  return markGuard(async (req: FastifyRequest, reply: FastifyReply) => {
     const t = bearer(req);
     if (!t) return reply.code(401).send({ error: 'unauthorized' });
     try {
@@ -33,7 +34,7 @@ export function accessGuard(secret: string) {
     } catch {
       return reply.code(401).send({ error: 'invalid_token' });
     }
-  };
+  }, 'access');
 }
 
 export const getOnboarding = (req: FastifyRequest) =>

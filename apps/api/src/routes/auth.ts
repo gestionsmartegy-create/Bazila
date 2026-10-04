@@ -67,8 +67,9 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
         response: {
           200: z.object({ onboardingToken: z.string(), isNewUser: z.boolean() }),
           400: z.object({
-            error: z.enum(['invalid', 'expired']),
+            error: z.string(),
             attemptsLeft: z.number().optional(),
+            issues: z.array(z.any()).optional(),
           }),
           423: z.object({ error: z.literal('locked'), retryInSec: z.number() }),
         },

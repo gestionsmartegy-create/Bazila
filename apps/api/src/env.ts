@@ -36,4 +36,8 @@ if (env.NODE_ENV === 'production') {
     throw new Error('OTP_PEPPER et JWT_SECRET doivent être définis en production');
   }
   if (env.OTP_EXPOSE_CODE) throw new Error('OTP_EXPOSE_CODE est interdit en production');
+  if (env.SMS_PROVIDER === 'console')
+    throw new Error(
+      'SMS_PROVIDER=console est interdit en production (les codes OTP seraient journalisés)',
+    );
 }
