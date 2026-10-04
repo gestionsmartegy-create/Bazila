@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
 import {
-  expiresIn,
   getProducerOffer,
   producerAccept,
   producerCounter,
@@ -58,7 +57,6 @@ export function ProducerOfferDetailScreen() {
   if (!o) return <main className="h-full bg-surface" />;
   const active = o.status === 'open' || o.status === 'countered';
   const myTurn = o.turn === 'producer';
-  const left = expiresIn(o.expiresAt);
 
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-surface px-page safe-top safe-bottom">
@@ -116,17 +114,11 @@ export function ProducerOfferDetailScreen() {
         ) : null}
       </section>
 
-      {active ? (
-        <p
-          className={`mt-3 rounded-card px-4 py-2 text-center text-caption ${left ? 'bg-gold-soft text-ink' : 'bg-destructive-soft text-destructive'}`}
-        >
-          {left ? t('offer.expiresIn', { t: left }) : t('offer.expired')}
-        </p>
-      ) : (
+      {!active ? (
         <p className="mt-3 rounded-card bg-bg px-4 py-2 text-center text-caption text-ink-secondary">
           {STATUS_LABEL[o.status]}
         </p>
-      )}
+      ) : null}
 
       <section className="mt-4">
         <h2 className="text-caption font-bold uppercase tracking-wide text-ink-secondary">

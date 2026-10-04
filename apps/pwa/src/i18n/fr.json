@@ -596,7 +596,8 @@
     "proposeCounter": "Proposer un autre prix",
     "counterTotal": "Soit {{total}} pour {{q}} kg",
     "acceptWith": "Accepter · {{total}}",
-    "counterWith": "Contre-offre à {{p}}/kg"
+    "counterWith": "Contre-offre à {{p}}/kg",
+    "offerFrom": "Offre de {{name}}"
   },
   "poffers": {
     "title": "Offres reçues",
