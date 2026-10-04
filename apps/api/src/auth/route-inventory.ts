@@ -17,6 +17,9 @@ export interface RouteInfo {
   guard: 'access' | 'onboarding' | null;
 }
 
+type PreValidation = NonNullable<RouteOptions['preValidation']>;
+type PreHandler = NonNullable<RouteOptions['preHandler']>;
+
 const guardKind = (h: unknown): RouteInfo['guard'] =>
   ((h as Record<symbol, unknown>)[AUTH_GUARD] as RouteInfo['guard'] | undefined) ?? null;
 
@@ -32,12 +35,10 @@ export function installRouteInventory(app: FastifyInstance): RouteInfo[] {
     const guards = handlers.filter((h) => guardKind(h));
     const guard = guards.length ? guardKind(guards[0]) : null;
     if (guards.length) {
-      r.preValidation = ([] as unknown[]).concat(
-        r.preValidation ?? [],
-        guards,
-      ) as RouteOptions['preValidation'];
+      r.preValidation = ([] as unknown[]).concat(r.preValidation ?? [], guards) as PreValidation;
       const rest = handlers.filter((h) => !guardKind(h));
-      r.preHandler = (rest.length ? rest : undefined) as RouteOptions['preHandler'];
+      if (rest.length) r.preHandler = rest as PreHandler;
+      else delete r.preHandler;
     }
     for (const method of ([] as string[]).concat(r.method)) {
       if (method !== 'HEAD' && method !== 'OPTIONS') inventory.push({ method, url: r.url, guard });
