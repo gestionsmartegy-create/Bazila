@@ -10,6 +10,7 @@ import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getPublicSettings } from '../lib/session-api.js';
 import { avatarSrc } from '../lib/users-api.js';
 import { addToCart } from './cart-store.js';
+import { CreateOfferSheet } from '../offers/CreateOfferSheet.js';
 import { useFavoriteToggle } from './useFavoriteToggle.js';
 
 const base = () =>
@@ -29,6 +30,7 @@ export function ProductScreen() {
   });
   const fav = useFavoriteToggle();
   const [qty, setQty] = useState(5);
+  const [offerOpen, setOfferOpen] = useState(false);
   const p = product.data;
   if (product.isError)
     return (
@@ -163,7 +165,7 @@ export function ProductScreen() {
             <button
               type="button"
               className="rounded-pill bg-gold px-4 py-2 text-caption font-bold text-ink"
-              onClick={() => toast(t('product.negotiateSoon'))}
+              onClick={() => setOfferOpen(true)}
             >
               {t('product.negotiate')}
             </button>
@@ -204,6 +206,12 @@ export function ProductScreen() {
           {t('catalog.addToCart')}
         </Button>
       </div>
+      <CreateOfferSheet
+        product={p}
+        minKg={settings.data?.negotiationMinKg ?? 50}
+        open={offerOpen}
+        onClose={() => setOfferOpen(false)}
+      />
     </main>
   );
 }
