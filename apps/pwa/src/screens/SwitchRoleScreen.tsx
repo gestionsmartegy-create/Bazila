@@ -28,6 +28,18 @@ const META: Record<string, { emoji: string; label: string; verb: string; desc: s
     verb: 'Je gère un kiosque',
     desc: 'Click & Collect, stock et rapports de votre kiosque.',
   },
+  admin: {
+    emoji: '🛡️',
+    label: 'Admin',
+    verb: "J'administre",
+    desc: 'Validation KYC, utilisateurs, paramètres de la plateforme.',
+  },
+  agent: {
+    emoji: '🧑🏾‍💼',
+    label: 'Agent',
+    verb: 'Je suis agent terrain',
+    desc: 'Accompagnement des producteurs et des kiosques.',
+  },
 };
 
 /** US-AUTH-006 · Changer de profil : rôle actif, bascule en 2 taps, devenir franchisé. */

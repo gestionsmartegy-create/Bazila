@@ -61,4 +61,21 @@ describe('POST /v1/auth/otp/*', () => {
     expect(ok.json()).toMatchObject({ isNewUser: true });
     expect(ok.json().onboardingToken.split('.')).toHaveLength(3);
   });
+
+  it('renvoie un 429 structuré quand la limite de demandes OTP est dépassée', async () => {
+    const app = await appP;
+    let last = { statusCode: 0, body: '' };
+    for (let i = 0; i < 12; i++) {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/v1/auth/otp/request',
+        payload: { phone: '+221778888888' },
+        remoteAddress: '10.9.9.9',
+      });
+      last = { statusCode: r.statusCode, body: r.body };
+    }
+    expect(last.statusCode).toBe(429);
+    expect(JSON.parse(last.body)).toMatchObject({ error: 'too_many_requests' });
+    expect(JSON.parse(last.body).retryInSec).toBeGreaterThan(0);
+  });
 });

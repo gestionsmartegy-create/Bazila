@@ -22,6 +22,10 @@ import { producerRoutes } from './routes/producer.js';
 import { offersRoutes } from './routes/offers.js';
 import { marketRoutes } from './routes/market.js';
 import { notificationsRoutes } from './routes/notifications.js';
+import { adminRoutes } from './routes/admin.js';
+import { DrizzleAdminRepo } from './admin/repo.drizzle.js';
+import { MemoryAdminRepo, type AdminRepo } from './admin/repo.js';
+import { SettingsService } from './admin/settings.js';
 import { DrizzleNotificationsRepo } from './notifications/repo.drizzle.js';
 import { MemoryNotificationsRepo, type NotificationsRepo } from './notifications/repo.js';
 import { DrizzleMarketRepo } from './market/repo.drizzle.js';
@@ -62,6 +66,7 @@ export interface AppOptions {
   offersRepo?: OffersRepo;
   marketRepo?: MarketRepo;
   notificationsRepo?: NotificationsRepo;
+  adminRepo?: AdminRepo;
 }
 
 declare module 'fastify' {
@@ -70,6 +75,7 @@ declare module 'fastify' {
     offersRepo: OffersRepo;
     marketRepo: MarketRepo;
     notificationsRepo: NotificationsRepo;
+    settings: SettingsService;
   }
 }
 
@@ -87,6 +93,7 @@ export async function buildApp({
   offersRepo,
   marketRepo,
   notificationsRepo,
+  adminRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -117,6 +124,11 @@ export async function buildApp({
       });
     }
     const status = typeof err.statusCode === 'number' ? err.statusCode : 500;
+    if (status === 429)
+      return reply.code(429).send({
+        error: 'too_many_requests',
+        retryInSec: (err as { retryInSec?: number }).retryInSec ?? 60,
+      });
     if (status < 500)
       return reply.code(status).send({ error: err.code ?? 'error', message: err.message });
     req.log.error({ err, reqId: req.id }, 'erreur interne');
@@ -131,7 +143,16 @@ export async function buildApp({
   // mais aucun site tiers ne peut les embarquer. L'accès aux données reste régi par CORS (origine PWA seule).
   await app.register(helmet, { crossOriginResourcePolicy: { policy: 'same-site' } });
   await app.register(cors, { origin: [env.PWA_PUBLIC_URL], credentials: true });
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: '1 minute',
+    // Réponse 429 conforme aux schémas des routes (sinon erreur de sérialisation → 500)
+    errorResponseBuilder: (_req, context) =>
+      Object.assign(new Error('too_many_requests'), {
+        statusCode: 429,
+        retryInSec: Math.ceil(context.ttl / 1000),
+      }),
+  });
   await app.register(multipart);
   await app.register(cookie);
 
@@ -211,6 +232,23 @@ export async function buildApp({
     jwtSecret: env.JWT_SECRET,
     notify,
   });
+  const adminStore: AdminRepo =
+    adminRepo ??
+    (db ? new DrizzleAdminRepo(db) : new MemoryAdminRepo((producer as MemoryProducerRepo).prices));
+  const settings = new SettingsService(adminStore);
+  app.decorate('settings', settings);
+  await app.register(adminRoutes, {
+    prefix: '/v1/admin',
+    admin: adminStore,
+    users,
+    sessions,
+    producer,
+    offers: offersStore,
+    settings,
+    storage: objectStorage,
+    notify,
+    jwtSecret: env.JWT_SECRET,
+  });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',
     users,
@@ -226,6 +264,7 @@ export async function buildApp({
     storage: objectStorage,
     sessions,
     jwtSecret: env.JWT_SECRET,
+    settings,
   });
   await app.register(authRoutes, {
     prefix: '/v1/auth',

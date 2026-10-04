@@ -1,5 +1,7 @@
 /** Client HTTP minimal. En dev, Vite proxifie /api vers l'API ; en staging/prod, VITE_API_URL est défini. */
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
+/** Base de l'API (préfixe proxy en dev, URL absolue en staging/prod). */
+export const base = () => BASE;
 
 export class ApiError extends Error {
   constructor(

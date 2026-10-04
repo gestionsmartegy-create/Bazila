@@ -24,6 +24,7 @@ export interface UserRecord {
   notificationPrefs: string | null;
   deletionRequestedAt: Date | null;
   pinHash: string | null;
+  isSuspended: boolean;
   roles: Role[];
   createdAt: Date;
 }
@@ -79,6 +80,10 @@ export interface UsersRepo {
   listKycDocuments(userId: string): Promise<KycDocument[]>;
   addKycDocument(d: Omit<KycDocument, 'id' | 'createdAt'>): Promise<KycDocument>;
   deleteKycDocument(id: string, userId: string): Promise<KycDocument | null>;
+  /** Administration (US-ADM-003/005). */
+  listAll(): Promise<UserRecord[]>;
+  setSuspended(id: string, suspended: boolean): Promise<void>;
+  removeRole(id: string, role: Role): Promise<void>;
 }
 
 export class MemoryUsersRepo implements UsersRepo {
@@ -112,6 +117,7 @@ export class MemoryUsersRepo implements UsersRepo {
       notificationPrefs: null,
       deletionRequestedAt: null,
       pinHash: null,
+      isSuspended: false,
       roles: i.roles,
       createdAt: new Date(),
     };
@@ -147,5 +153,16 @@ export class MemoryUsersRepo implements UsersRepo {
     const d = this.docs.find((x) => x.id === id && x.userId === userId) ?? null;
     this.docs = this.docs.filter((x) => x !== d);
     return d;
+  }
+  async listAll() {
+    return [...this.rows];
+  }
+  async setSuspended(id: string, suspended: boolean) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u) u.isSuspended = suspended;
+  }
+  async removeRole(id: string, role: Role) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u) u.roles = u.roles.filter((r) => r !== role);
   }
 }

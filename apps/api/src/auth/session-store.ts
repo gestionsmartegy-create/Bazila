@@ -34,6 +34,11 @@ export interface FranchiseRequestRecord {
   status: string;
   createdAt: Date;
 }
+export interface FranchiseRequestFull extends FranchiseRequestRecord {
+  userId: string;
+  message: string | null;
+  decidedAt: Date | null;
+}
 
 export interface SessionStore {
   createRemembered(
@@ -56,13 +61,17 @@ export interface SessionStore {
 
   createFranchiseRequest(userId: string, message: string | null): Promise<FranchiseRequestRecord>;
   findFranchiseRequest(userId: string): Promise<FranchiseRequestRecord | null>;
+  /** Administration (US-ADM-005). */
+  listFranchiseRequests(status: string | null): Promise<FranchiseRequestFull[]>;
+  findFranchiseRequestById(id: string): Promise<FranchiseRequestFull | null>;
+  decideFranchiseRequest(id: string, status: 'approved' | 'rejected', at: Date): Promise<void>;
 }
 
 export class MemorySessionStore implements SessionStore {
   private devices: RememberedDevice[] = [];
   private keys: PasskeyRecord[] = [];
   private locks = new Map<string, LockRecord>();
-  private franchise: (FranchiseRequestRecord & { userId: string; message: string | null })[] = [];
+  private franchise: FranchiseRequestFull[] = [];
 
   async createRemembered(
     d: Omit<RememberedDevice, 'id' | 'createdAt' | 'lastUsedAt' | 'revokedAt'>,
@@ -130,11 +139,25 @@ export class MemorySessionStore implements SessionStore {
       status: 'pending',
       createdAt: new Date(),
       message,
+      decidedAt: null,
     };
     this.franchise.push(r);
     return r;
   }
   async findFranchiseRequest(userId: string) {
     return [...this.franchise].reverse().find((f) => f.userId === userId) ?? null;
+  }
+  async listFranchiseRequests(status: string | null) {
+    return this.franchise.filter((f) => !status || f.status === status);
+  }
+  async findFranchiseRequestById(id: string) {
+    return this.franchise.find((f) => f.id === id) ?? null;
+  }
+  async decideFranchiseRequest(id: string, status: 'approved' | 'rejected', at: Date) {
+    const f = this.franchise.find((x) => x.id === id);
+    if (f) {
+      f.status = status;
+      f.decidedAt = at;
+    }
   }
 }
