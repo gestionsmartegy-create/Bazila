@@ -99,6 +99,29 @@ export function ProducerDashboard() {
         ))}
       </div>
 
+      <div className="mt-3 grid grid-cols-2 gap-cardgap">
+        <button
+          type="button"
+          onClick={() => void navigate({ to: '/market' })}
+          className="flex items-center gap-2 rounded-card bg-surface px-3 py-3 text-left shadow-card"
+        >
+          <span className="text-xl" aria-hidden>
+            📈
+          </span>
+          <span className="text-caption font-bold">{t('pdash.market')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void navigate({ to: '/producer/label' })}
+          className="flex items-center gap-2 rounded-card bg-gold-soft px-3 py-3 text-left shadow-card"
+        >
+          <span className="text-xl" aria-hidden>
+            🏅
+          </span>
+          <span className="text-caption font-bold">{t('pdash.label')}</span>
+        </button>
+      </div>
+
       <section className="mt-5 pb-4">
         <div className="flex items-baseline justify-between">
           <h2 className="text-body font-bold">{t('pdash.myProducts')}</h2>

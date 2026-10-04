@@ -341,3 +341,32 @@ export const offerMessages = pgTable('offer_messages', {
   qtyKg: integer('qty_kg'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Alertes de prix personnelles (US-PROD-013 / US-FRA-005) : un seuil par produit suivi. */
+export const priceAlerts = pgTable(
+  'price_alerts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    searchName: text('search_name').notNull(),
+    productName: text('product_name').notNull(),
+    thresholdPricePerKg: integer('threshold_price_per_kg').notNull(),
+    active: boolean('active').notNull().default(true),
+    /** Dernier envoi (push/SMS) : une notification par jour au plus. */
+    lastNotifiedAt: timestamp('last_notified_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('price_alerts_user_idx').on(t.userId)],
+);
+
+/** Progression vers le label BAZILA (US-PROD-012) : formation suivie par le producteur, étapes pilotées par l'admin. */
+export const labelProgress = pgTable('label_progress', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  trainingModule: integer('training_module').notNull().default(0), // 0..5 modules terminés
+  inspectionDone: boolean('inspection_done').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
