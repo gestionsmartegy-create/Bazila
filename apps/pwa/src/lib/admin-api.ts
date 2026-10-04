@@ -18,6 +18,7 @@ export interface AdminUserSummary {
   kycRejectionReason: string | null;
   kycSubmittedAt: string | null;
   isSuspended: boolean;
+  isCertified: boolean;
   avatarUrl: string | null;
   memberSince: string;
 }
@@ -36,7 +37,7 @@ export interface AdminDashboard {
     pendingFranchise: number;
   };
   pendingValidations: {
-    kind: 'kyc' | 'franchise';
+    kind: 'kyc' | 'franchise' | 'visit';
     id: string;
     user: AdminUserSummary | null;
     at: string;
@@ -74,6 +75,12 @@ export interface AdminUserDetail {
   devices: { id: string; deviceName: string | null; lastUsedAt: string }[];
   franchiseRequest: { id: string; status: string; createdAt: string } | null;
   kycDocCount: number;
+  visitRequests: {
+    id: string;
+    slot: string;
+    status: 'pending' | 'done' | 'cancelled';
+    createdAt: string;
+  }[];
   productsCount: number;
   offersCount: number;
   history: AuditDto[];
@@ -128,6 +135,13 @@ export const logoutAllDevices = (id: string) =>
   api<AdminUserSummary>(`${A}/users/${id}/logout-all`, { method: 'POST', headers: auth() });
 export const setUserRole = (id: string, role: string, action: 'add' | 'remove') =>
   api<AdminUserSummary>(`${A}/users/${id}/roles`, { json: { role, action }, headers: auth() });
+export const certifyUser = (id: string, certified: boolean) =>
+  api<AdminUserSummary>(`${A}/users/${id}/certify`, { json: { certified }, headers: auth() });
+export const markVisitDone = (id: string) =>
+  api<{ id: string; status: string }>(`${A}/visit-requests/${id}/done`, {
+    method: 'POST',
+    headers: auth(),
+  });
 export const getFranchiseRequests = (status: 'pending' | 'approved' | 'rejected' = 'pending') =>
   api<{ items: FranchiseRequestDto[] }>(`${A}/franchise-requests?status=${status}`, {
     headers: auth(),
@@ -190,6 +204,9 @@ export const ACTION_LABEL: Record<string, string> = {
   franchise_rejected: 'Demande franchisé refusée',
   settings_updated: 'Paramètres modifiés',
   market_price_set: 'Prix du marché saisi',
+  label_granted: 'Label BAZILA attribué',
+  label_revoked: 'Label BAZILA retiré',
+  visit_done: 'Visite d’agent validée',
 };
 
 /** « Il y a 12 min », « Hier 14:30 », « Avant-hier », date courte. */

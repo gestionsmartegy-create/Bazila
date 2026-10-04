@@ -78,6 +78,35 @@ for (const p of DEMO_PRODUCERS) {
   console.log('seed démo : admin +221770000100 (PIN 482913)');
 }
 
+// Franchisée de démonstration : +221770000110, PIN 482913, rattachée au premier kiosque
+{
+  const phone = '+221770000110';
+  const [existing] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.phone, phone))
+    .limit(1);
+  let fid = existing?.id;
+  if (!fid) {
+    const [row] = await db
+      .insert(users)
+      .values({
+        phone,
+        firstName: 'Fatou',
+        lastName: 'Sarr',
+        language: 'fr',
+        region: 'dakar',
+        commune: 'Parcelles Assainies',
+        pinHash: await hashPin('482913'),
+      })
+      .returning({ id: users.id });
+    fid = row!.id;
+  }
+  await db.insert(userRoles).values({ userId: fid, role: 'franchise' }).onConflictDoNothing();
+  ids.set(phone, fid);
+  console.log('seed démo : franchisée +221770000110 (PIN 482913)');
+}
+
 let created = 0;
 for (const pr of DEMO_PRODUCTS) {
   const producerId = ids.get(pr.producer)!;
@@ -144,6 +173,12 @@ for (const mp of DEMO_MARKET_PRICES) {
     .insert(marketPrices)
     .values(values)
     .onConflictDoUpdate({ target: marketPrices.searchName, set: values });
+}
+{
+  const first = DEMO_KIOSKS[0];
+  const fid = ids.get('+221770000110');
+  if (first && fid)
+    await db.update(kiosks).set({ franchiseeId: fid }).where(eq(kiosks.name, first.name));
 }
 console.log(`seed démo : ${DEMO_MARKET_PRICES.length} prix du marché`);
 console.log(

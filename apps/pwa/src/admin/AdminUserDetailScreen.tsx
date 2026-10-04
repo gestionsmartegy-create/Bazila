@@ -7,9 +7,11 @@ import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
 import {
   ACTION_LABEL,
+  certifyUser,
   decideFranchise,
   getAdminUser,
   logoutAllDevices,
+  markVisitDone,
   reactivateUser,
   relativeDay,
   ROLE_LABEL,
@@ -57,6 +59,14 @@ export function AdminUserDetailScreen() {
       refresh(
         r.status === 'approved' ? t('auser.franchiseApproved') : t('auser.franchiseRejected'),
       ),
+  });
+  const certify = useMutation({
+    mutationFn: (v: boolean) => certifyUser(id, v),
+    onSuccess: (r) => refresh(r.isCertified ? t('auser.labelGranted') : t('auser.labelRevoked')),
+  });
+  const visitDone = useMutation({
+    mutationFn: markVisitDone,
+    onSuccess: () => refresh(t('auser.visitDone')),
   });
   const d = q.data;
   if (!d) return <main className="h-full bg-bg" />;
@@ -167,6 +177,25 @@ export function AdminUserDetailScreen() {
           subtitle={t('auser.logoutAllHint', { n: d.devices.length })}
           onClick={() => logout.mutate()}
         />
+        {u.roles.includes('producteur') || u.roles.includes('franchise') ? (
+          <ListRow
+            icon="🏅"
+            title={u.isCertified ? t('auser.revokeLabel') : t('auser.grantLabel')}
+            subtitle={t('auser.labelHint')}
+            onClick={() => certify.mutate(!u.isCertified)}
+          />
+        ) : null}
+        {d.visitRequests
+          .filter((v) => v.status === 'pending')
+          .map((v) => (
+            <ListRow
+              key={v.id}
+              icon="📅"
+              title={t('auser.visitPending', { slot: v.slot })}
+              subtitle={t('auser.visitHint')}
+              onClick={() => visitDone.mutate(v.id)}
+            />
+          ))}
         <ListRow
           icon="🧑🏾‍💼"
           title={u.roles.includes('agent') ? t('auser.removeAgent') : t('auser.addAgent')}

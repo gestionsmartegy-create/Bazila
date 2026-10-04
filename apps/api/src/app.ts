@@ -23,6 +23,9 @@ import { offersRoutes } from './routes/offers.js';
 import { marketRoutes } from './routes/market.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
+import { franchiseRoutes } from './routes/franchise.js';
+import { DrizzleFranchiseRepo } from './franchise/repo.drizzle.js';
+import { MemoryFranchiseRepo, type FranchiseRepo } from './franchise/repo.js';
 import { DrizzleAdminRepo } from './admin/repo.drizzle.js';
 import { MemoryAdminRepo, type AdminRepo } from './admin/repo.js';
 import { SettingsService } from './admin/settings.js';
@@ -67,6 +70,7 @@ export interface AppOptions {
   marketRepo?: MarketRepo;
   notificationsRepo?: NotificationsRepo;
   adminRepo?: AdminRepo;
+  franchiseRepo?: FranchiseRepo;
 }
 
 declare module 'fastify' {
@@ -94,6 +98,7 @@ export async function buildApp({
   marketRepo,
   notificationsRepo,
   adminRepo,
+  franchiseRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -224,22 +229,35 @@ export async function buildApp({
   const market: MarketRepo =
     marketRepo ?? (db ? new DrizzleMarketRepo(db) : new MemoryMarketRepo());
   app.decorate('marketRepo', market);
-  await app.register(marketRoutes, {
-    prefix: '/v1',
-    market,
-    producer,
-    users,
-    jwtSecret: env.JWT_SECRET,
-    notify,
-  });
   const adminStore: AdminRepo =
     adminRepo ??
     (db ? new DrizzleAdminRepo(db) : new MemoryAdminRepo((producer as MemoryProducerRepo).prices));
   const settings = new SettingsService(adminStore);
   app.decorate('settings', settings);
+  await app.register(marketRoutes, {
+    prefix: '/v1',
+    market,
+    catalog,
+    settings,
+    producer,
+    users,
+    jwtSecret: env.JWT_SECRET,
+    notify,
+  });
+  const franchiseStore: FranchiseRepo =
+    franchiseRepo ?? (db ? new DrizzleFranchiseRepo(db) : new MemoryFranchiseRepo());
+  await app.register(franchiseRoutes, {
+    prefix: '/v1',
+    franchise: franchiseStore,
+    users,
+    storage: objectStorage,
+    notify,
+    jwtSecret: env.JWT_SECRET,
+  });
   await app.register(adminRoutes, {
     prefix: '/v1/admin',
     admin: adminStore,
+    franchise: franchiseStore,
     users,
     sessions,
     producer,

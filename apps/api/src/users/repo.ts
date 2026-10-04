@@ -25,6 +25,8 @@ export interface UserRecord {
   deletionRequestedAt: Date | null;
   pinHash: string | null;
   isSuspended: boolean;
+  /** Label « Certifié BAZILA » (producteur ou kiosque), posé par l'Admin. */
+  isCertified: boolean;
   roles: Role[];
   createdAt: Date;
 }
@@ -63,7 +65,7 @@ export type ProfilePatch = Partial<
 export interface KycDocument {
   id: string;
   userId: string;
-  type: 'cni_front' | 'cni_back' | 'selfie' | 'farm';
+  type: 'cni_front' | 'cni_back' | 'selfie' | 'farm' | 'display';
   objectKey: string;
   contentType: string;
   createdAt: Date;
@@ -83,6 +85,7 @@ export interface UsersRepo {
   /** Administration (US-ADM-003/005). */
   listAll(): Promise<UserRecord[]>;
   setSuspended(id: string, suspended: boolean): Promise<void>;
+  setCertified(id: string, certified: boolean): Promise<void>;
   removeRole(id: string, role: Role): Promise<void>;
 }
 
@@ -118,6 +121,7 @@ export class MemoryUsersRepo implements UsersRepo {
       deletionRequestedAt: null,
       pinHash: null,
       isSuspended: false,
+      isCertified: false,
       roles: i.roles,
       createdAt: new Date(),
     };
@@ -160,6 +164,10 @@ export class MemoryUsersRepo implements UsersRepo {
   async setSuspended(id: string, suspended: boolean) {
     const u = this.rows.find((x) => x.id === id);
     if (u) u.isSuspended = suspended;
+  }
+  async setCertified(id: string, certified: boolean) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u) u.isCertified = certified;
   }
   async removeRole(id: string, role: Role) {
     const u = this.rows.find((x) => x.id === id);

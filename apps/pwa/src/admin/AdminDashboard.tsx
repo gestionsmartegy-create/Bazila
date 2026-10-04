@@ -154,7 +154,11 @@ export function AdminDashboard() {
                   className="flex h-10 w-10 items-center justify-center rounded-pill bg-bg text-xl"
                   aria-hidden
                 >
-                  {v.kind === 'franchise' ? '🏪' : ROLE_ICON[v.user?.roles[0] ?? 'acheteur']}
+                  {v.kind === 'franchise'
+                    ? '🏪'
+                    : v.kind === 'visit'
+                      ? '📅'
+                      : ROLE_ICON[v.user?.roles[0] ?? 'acheteur']}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold">
@@ -163,7 +167,9 @@ export function AdminDashboard() {
                   <span className="block text-caption text-ink-secondary">
                     {v.kind === 'franchise'
                       ? t('adash.franchiseRequest')
-                      : (ROLE_LABEL[v.user?.roles[0] ?? ''] ?? '')}{' '}
+                      : v.kind === 'visit'
+                        ? t('adash.visitRequest')
+                        : (ROLE_LABEL[v.user?.roles[0] ?? ''] ?? '')}{' '}
                     · {relativeDay(v.at)}
                   </span>
                 </span>

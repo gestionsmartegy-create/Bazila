@@ -18,7 +18,13 @@ import {
 export const roleEnum = pgEnum('role', ['producteur', 'acheteur', 'franchise', 'admin', 'agent']);
 export const languageEnum = pgEnum('language', ['wo', 'fr', 'ff', 'srr']);
 export const kycStatusEnum = pgEnum('kyc_status', ['none', 'pending', 'approved', 'rejected']);
-export const kycDocTypeEnum = pgEnum('kyc_doc_type', ['cni_front', 'cni_back', 'selfie', 'farm']);
+export const kycDocTypeEnum = pgEnum('kyc_doc_type', [
+  'cni_front',
+  'cni_back',
+  'selfie',
+  'farm',
+  'display', // photo de l'étalage (kiosque, US-FRA-006)
+]);
 export const visibilityEnum = pgEnum('profile_visibility', ['all', 'verified']);
 export const locationSharingEnum = pgEnum('location_sharing', ['region', 'none']);
 
@@ -418,4 +424,20 @@ export const marketPriceHistory = pgTable(
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('market_price_history_name_idx').on(t.searchName, t.recordedAt)],
+);
+
+/** Demandes de visite d'un agent BAZILA pour la certification d'un kiosque (US-FRA-006). */
+export const agentVisitRequests = pgTable(
+  'agent_visit_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    slot: text('slot').notNull(), // créneau souhaité (texte libre : « Mardi matin »)
+    status: text('status').notNull().default('pending'), // pending | done | cancelled
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [index('agent_visit_user_idx').on(t.userId)],
 );

@@ -37,7 +37,7 @@ export const getNotificationPrefs = () =>
 export const putNotificationPrefs = (p: NotificationPrefs) =>
   api<NotificationPrefs>('/v1/me/notifications', { method: 'PUT', json: p, headers: bearer() });
 
-export type KycDocType = 'cni_front' | 'cni_back' | 'selfie' | 'farm';
+export type KycDocType = 'cni_front' | 'cni_back' | 'selfie' | 'farm' | 'display';
 export interface KycState {
   status: 'none' | 'pending' | 'approved' | 'rejected';
   rejectionReason: string | null;

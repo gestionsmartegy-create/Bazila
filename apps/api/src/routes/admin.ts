@@ -15,6 +15,7 @@ import type { KycDocument, UserRecord, UsersRepo } from '../users/repo.js';
 
 export interface AdminRoutesOptions {
   admin: AdminRepo;
+  franchise: import('../franchise/repo.js').FranchiseRepo;
   users: UsersRepo;
   sessions: SessionStore;
   producer: ProducerRepo;
@@ -55,6 +56,7 @@ const userSummary = (u: UserRecord) => ({
   kycRejectionReason: u.kycRejectionReason,
   kycSubmittedAt: u.kycSubmittedAt?.toISOString() ?? null,
   isSuspended: u.isSuspended,
+  isCertified: u.isCertified,
   avatarUrl: u.avatarKey ? `/v1/avatars/${u.id}` : null,
   memberSince: u.createdAt.toISOString(),
 });
@@ -93,6 +95,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     const all = await opts.users.listAll();
     const pendingKyc = all.filter((u) => u.kycStatus === 'pending');
     const pendingFranchise = await opts.sessions.listFranchiseRequests('pending');
+    const pendingVisits = await opts.franchise.listPendingVisitRequests();
     const monthAgo = Date.now() - 30 * 86_400_000;
     const nameOf = (id: string) => all.find((u) => u.id === id);
     return {
@@ -110,6 +113,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         disputes: 0,
         pendingKyc: pendingKyc.length,
         pendingFranchise: pendingFranchise.length,
+        pendingVisits: pendingVisits.length,
       },
       pendingValidations: [
         ...pendingKyc.map((u) => ({
@@ -127,6 +131,16 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
             user: u ? userSummary(u) : null,
             at: f.createdAt.toISOString(),
             priority: true,
+          };
+        }),
+        ...pendingVisits.map((v) => {
+          const u = nameOf(v.userId);
+          return {
+            kind: 'visit' as const,
+            id: v.id,
+            user: u ? userSummary(u) : null,
+            at: v.createdAt.toISOString(),
+            priority: false,
           };
         }),
       ]
@@ -304,6 +318,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     async (req, reply) => {
       const u = await opts.users.findById(req.params.id);
       if (!u) return reply.code(404).send({ error: 'not_found' });
+      const visits = await opts.franchise.listVisitRequests(u.id);
       const [devices, franchiseRequest, history, docs, products] = await Promise.all([
         opts.sessions.listRemembered(u.id),
         opts.sessions.findFranchiseRequest(u.id),
@@ -331,6 +346,12 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
           ? { ...franchiseRequest, createdAt: franchiseRequest.createdAt.toISOString() }
           : null,
         kycDocCount: docs.length,
+        visitRequests: visits.map((v) => ({
+          id: v.id,
+          slot: v.slot,
+          status: v.status,
+          createdAt: v.createdAt.toISOString(),
+        })),
         productsCount: products.length,
         offersCount: offers.length,
         history: history.map(auditDto),
@@ -412,6 +433,44 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
           role: req.body.role,
         });
       }),
+  );
+
+  app.post(
+    '/users/:id/certify',
+    {
+      preHandler: guard,
+      schema: { params: z.object({ id: z.string() }), body: z.object({ certified: z.boolean() }) },
+    },
+    async (req, reply) =>
+      act(req, reply, req.params.id, async (u) => {
+        await opts.users.setCertified(u.id, req.body.certified);
+        await log(req, req.body.certified ? 'label_granted' : 'label_revoked', u.id);
+        if (req.body.certified)
+          await opts.notify({
+            userId: u.id,
+            type: 'label',
+            title: 'Label BAZILA obtenu 🏅',
+            body: 'Félicitations ! Votre certification BAZILA est validée : le badge « Certifié » est affiché sur votre profil.',
+            link: u.roles.includes('franchise') ? '/franchise/label' : '/producer/label',
+          });
+      }),
+  );
+  app.post(
+    '/visit-requests/:id/done',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const v = await opts.franchise.setVisitStatus(req.params.id, 'done');
+      if (!v) return reply.code(404).send({ error: 'not_found' });
+      await log(req, 'visit_done', v.userId, { requestId: v.id, slot: v.slot });
+      await opts.notify({
+        userId: v.userId,
+        type: 'label',
+        title: 'Visite effectuée ✓',
+        body: "La visite de l'agent BAZILA est validée. Dernière étape : la validation finale par l'équipe.",
+        link: '/franchise/label',
+      });
+      return { id: v.id, status: v.status };
+    },
   );
 
   // Demandes « Devenir Franchisé » (US-AUTH-006)

@@ -19,6 +19,7 @@ import {
   type MarketPriceDto,
 } from '../lib/market-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { setFilters, useFilters } from '../catalog/filters-store.js';
 
 const STEP = 10;
 
@@ -59,6 +60,12 @@ export function MarketScreen() {
   });
   const remove = useMutation({ mutationFn: deleteAlert, onSuccess: inv });
   const h = market.data?.headline;
+  const over = market.data?.oversupply;
+  const filters = useFilters();
+  const openCatalog = (name: string) => {
+    setFilters({ ...filters, q: name });
+    void navigate({ to: '/search' });
+  };
   const trend = (pct: number) =>
     pct > 0
       ? { sym: '↑', cls: 'text-primary' }
@@ -94,6 +101,26 @@ export function MarketScreen() {
         </section>
       ) : null}
 
+      {over ? (
+        <section
+          className="mt-3 flex items-start gap-3 rounded-card border border-gold/40 bg-gold-soft px-4 py-3"
+          role="status"
+        >
+          <span className="text-xl" aria-hidden>
+            ⚠️
+          </span>
+          <div>
+            <p className="text-body font-bold">{t('market.oversupplyTitle')}</p>
+            <p className="text-caption text-ink-secondary">
+              {t('market.oversupplyBody', {
+                name: over.productName.toLowerCase(),
+                place: over.region ?? 'Sénégal',
+                kg: over.totalKg.toLocaleString('fr-FR'),
+              })}
+            </p>
+          </div>
+        </section>
+      ) : null}
       <section className="mt-4 shrink-0 overflow-hidden rounded-card shadow-card">
         <div className="grid grid-cols-[1.25fr_1fr_0.75fr] bg-ink px-4 py-2.5 text-caption font-semibold text-white">
           <span>{t('market.product')}</span>
@@ -104,32 +131,38 @@ export function MarketScreen() {
           {items.map((m, i) => {
             const tr = trend(m.trendPct);
             return (
-              <li
-                key={m.searchName}
-                className={`grid grid-cols-[1.25fr_1fr_0.75fr] items-center px-4 py-3 ${i % 2 ? 'bg-bg' : 'bg-surface'}`}
-              >
-                <span className="flex items-center gap-2 text-body font-semibold">
-                  <span aria-hidden>{emojiFor({ name: m.productName, category: m.category })}</span>
-                  <span className="truncate">{m.productName}</span>
-                  {m.followed ? (
-                    <span
-                      className="text-caption text-gold"
-                      title={t('market.mine')}
-                      aria-label={t('market.mine')}
-                    >
-                      ★
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-right text-body font-bold tabular-nums">
-                  {formatFcfa(m.pricePerKg)}/kg
-                </span>
-                <span
-                  className={`whitespace-nowrap text-right text-body font-bold tabular-nums ${tr.cls}`}
+              <li key={m.searchName} className={i % 2 ? 'bg-bg' : 'bg-surface'}>
+                <button
+                  type="button"
+                  onClick={() => openCatalog(m.productName)}
+                  className="grid w-full grid-cols-[1.25fr_1fr_0.75fr] items-center px-4 py-3 text-left"
+                  aria-label={t('market.openCatalog', { name: m.productName })}
                 >
-                  {tr.sym} {m.trendPct > 0 ? '+' : ''}
-                  {m.trendPct}%
-                </span>
+                  <span className="flex items-center gap-2 text-body font-semibold">
+                    <span aria-hidden>
+                      {emojiFor({ name: m.productName, category: m.category })}
+                    </span>
+                    <span className="truncate">{m.productName}</span>
+                    {m.followed ? (
+                      <span
+                        className="text-caption text-gold"
+                        title={t('market.mine')}
+                        aria-label={t('market.mine')}
+                      >
+                        ★
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-right text-body font-bold tabular-nums">
+                    {formatFcfa(m.pricePerKg)}/kg
+                  </span>
+                  <span
+                    className={`whitespace-nowrap text-right text-body font-bold tabular-nums ${tr.cls}`}
+                  >
+                    {tr.sym} {m.trendPct > 0 ? '+' : ''}
+                    {m.trendPct}%
+                  </span>
+                </button>
               </li>
             );
           })}
