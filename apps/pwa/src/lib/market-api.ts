@@ -19,6 +19,13 @@ export interface MarketDto {
   items: MarketPriceDto[];
   source: string | null;
   updatedAt: string | null;
+  oversupply: {
+    productName: string;
+    key: string;
+    region: string | null;
+    totalKg: number;
+    thresholdKg: number;
+  } | null;
 }
 export interface PriceAlertDto {
   id: string;

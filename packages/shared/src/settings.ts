@@ -13,6 +13,8 @@ export const PlatformSettings = z.object({
   offerExpiryMinutes: z.number().int().positive().default(120),
   pickupReminderHours: z.number().int().positive().default(48),
   negotiationMinKg: z.number().int().positive().default(50),
+  /** Volume publié (kg, produits actifs) au-delà duquel une suroffre est signalée (US-FRA-005). */
+  oversupplyThresholdKg: z.number().int().positive().default(5000),
   /** Numéro du support BAZILA (appel / WhatsApp). Placeholder tant que le propriétaire ne l'a pas fourni. */
   supportPhone: z.string().default('+221770000000'),
 });

@@ -31,6 +31,7 @@ const FIELDS: { key: NumKey; unit: string }[] = [
   { key: 'offerExpiryMinutes', unit: 'min' },
   { key: 'pickupReminderHours', unit: 'h' },
   { key: 'negotiationMinKg', unit: 'kg' },
+  { key: 'oversupplyThresholdKg', unit: 'kg' },
 ];
 
 /** US-ADM-006 · Règles métier modifiables sans déploiement + saisie des prix du marché. */

@@ -69,6 +69,40 @@ export interface CatalogRepo {
   favoriteIds(userId: string): Promise<Set<string>>;
   addFavorite(userId: string, productId: string): Promise<void>;
   removeFavorite(userId: string, productId: string): Promise<void>;
+  /** Volume actif publié par produit (premier mot du nom normalisé) et région dominante (US-FRA-005). */
+  volumeByProduct(): Promise<ProductVolume[]>;
+}
+
+export interface ProductVolume {
+  key: string;
+  productName: string;
+  region: string | null;
+  totalKg: number;
+}
+
+export function aggregateVolumes(products: ProductRecord[]): ProductVolume[] {
+  const map = new Map<string, { name: string; total: number; regions: Map<string, number> }>();
+  for (const p of products) {
+    if (p.status !== 'active' || p.quantityKg <= 0) continue;
+    const key = p.searchName.split(' ')[0] ?? p.searchName;
+    const e = map.get(key) ?? {
+      name: p.name.split(' ')[0] ?? p.name,
+      total: 0,
+      regions: new Map(),
+    };
+    e.total += p.quantityKg;
+    const r = p.producer.commune ?? p.producer.region ?? '—';
+    e.regions.set(r, (e.regions.get(r) ?? 0) + p.quantityKg);
+    map.set(key, e);
+  }
+  return [...map.entries()]
+    .map(([key, e]) => ({
+      key,
+      productName: e.name,
+      region: [...e.regions.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+      totalKg: e.total,
+    }))
+    .sort((a, b) => b.totalKg - a.totalKg);
 }
 
 /** « Tomates fraîches » → « tomates fraiches » : minuscules, sans accents, espaces normalisés. */
@@ -139,6 +173,9 @@ export class MemoryCatalogRepo implements CatalogRepo {
     public products: ProductRecord[] = [],
     private favorites: FavoriteRecord[] = [],
   ) {}
+  async volumeByProduct() {
+    return aggregateVolumes(this.products);
+  }
   async search(f: CatalogFilters) {
     return applyFilters(this.products, f);
   }

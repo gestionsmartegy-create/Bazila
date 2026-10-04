@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth } from '../auth/guards.js';
@@ -9,6 +10,8 @@ import type { UsersRepo } from '../users/repo.js';
 
 export interface MarketRoutesOptions {
   market: MarketRepo;
+  catalog: import('../catalog/repo.js').CatalogRepo;
+  settings?: import('../admin/settings.js').SettingsService;
   producer: ProducerRepo;
   users: UsersRepo;
   jwtSecret: string;
@@ -55,6 +58,10 @@ export const marketRoutes: FastifyPluginAsyncZod<MarketRoutesOptions> = async (a
           Number(b.followed) - Number(a.followed) || Math.abs(b.trendPct) - Math.abs(a.trendPct),
       );
     const headline = [...items].sort((a, b) => b.trendPct - a.trendPct)[0] ?? null;
+    // US-FRA-005 · Suroffre : volume actif publié au-delà du seuil paramétrable
+    const threshold = (opts.settings ? await opts.settings.get() : DEFAULT_SETTINGS)
+      .oversupplyThresholdKg;
+    const top = (await opts.catalog.volumeByProduct()).find((v) => v.totalKg >= threshold) ?? null;
     const latest = prices.reduce<Date | null>(
       (acc, p) => (!acc || p.updatedAt > acc ? p.updatedAt : acc),
       null,
@@ -70,6 +77,15 @@ export const marketRoutes: FastifyPluginAsyncZod<MarketRoutesOptions> = async (a
       items,
       source: prices[0]?.source ?? null,
       updatedAt: latest?.toISOString() ?? null,
+      oversupply: top
+        ? {
+            productName: top.productName,
+            key: top.key,
+            region: top.region,
+            totalKg: top.totalKg,
+            thresholdKg: threshold,
+          }
+        : null,
     };
   });
 

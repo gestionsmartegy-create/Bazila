@@ -46,6 +46,9 @@ import { BuyerOfferScreen } from './offers/BuyerOfferScreen.js';
 import { MarketScreen } from './market/MarketScreen.js';
 import { NotificationsScreen } from './notifications/NotificationsScreen.js';
 import { AdminDashboard } from './admin/AdminDashboard.js';
+import { FranchiseHome } from './franchise/FranchiseHome.js';
+import { FranchiseLabelScreen } from './franchise/FranchiseLabelScreen.js';
+import { FranchisePlaceholder } from './franchise/FranchisePlaceholder.js';
 import { AdminKycScreen } from './admin/AdminKycScreen.js';
 import { AdminKycDetailScreen } from './admin/AdminKycDetailScreen.js';
 import { AdminUsersScreen } from './admin/AdminUsersScreen.js';
@@ -192,6 +195,7 @@ function HomeByRole() {
   if (role === 'acheteur') return <CatalogScreen />;
   if (role === 'producteur') return <ProducerDashboard />;
   if (role === 'admin') return <AdminDashboard />;
+  if (role === 'franchise') return <FranchiseHome />;
   return <HomePlaceholder />;
 }
 const homeRoute = createRoute({
@@ -336,6 +340,26 @@ const adminReportsRoute = createRoute({
   path: '/admin/reports',
   component: AdminReportsPlaceholder,
 });
+const franchiseLabelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/franchise/label',
+  component: FranchiseLabelScreen,
+});
+const franchiseOrdersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/franchise/orders',
+  component: () => <FranchisePlaceholder kind="orders" />,
+});
+const franchiseStockRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/franchise/stock',
+  component: () => <FranchisePlaceholder kind="stock" />,
+});
+const franchiseReportsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/franchise/reports',
+  component: () => <FranchisePlaceholder kind="reports" />,
+});
 const routeTree = rootRoute.addChildren([
   indexRoute,
   roleRoute,
@@ -382,6 +406,10 @@ const routeTree = rootRoute.addChildren([
   adminUserDetailRoute,
   adminSettingsRoute,
   adminReportsRoute,
+  franchiseLabelRoute,
+  franchiseOrdersRoute,
+  franchiseStockRoute,
+  franchiseReportsRoute,
   producerLabelRoute,
   producerRevenueRoute,
 ]);

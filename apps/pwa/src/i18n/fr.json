@@ -629,7 +629,10 @@
     "watching": "Surveillance · prix actuel {{p}}/kg",
     "paused": "Alerte en pause",
     "toggle": "Activer l'alerte {{name}}",
-    "delete": "Supprimer l'alerte {{name}}"
+    "delete": "Supprimer l'alerte {{name}}",
+    "oversupplyTitle": "Suroffre détectée",
+    "oversupplyBody": "Les {{name}} sont en excès cette semaine à {{place}} ({{kg}} kg publiés).",
+    "openCatalog": "Voir les {{name}} dans le catalogue"
   },
   "label": {
     "title": "Label BAZILA",
@@ -692,7 +695,8 @@
     "pending": "Validations en attente",
     "pendingCount": "{{n}} en attente",
     "franchiseRequest": "Demande franchisé",
-    "nothingPending": "Rien à valider pour le moment 🎉"
+    "nothingPending": "Rien à valider pour le moment 🎉",
+    "visitRequest": "Visite d'agent demandée"
   },
   "akyc": {
     "title": "Validation utilisateurs",
@@ -760,7 +764,15 @@
     "loggedOutToast": "Appareils déconnectés",
     "roleToast": "Rôles mis à jour",
     "franchiseApproved": "Demande franchisé approuvée",
-    "franchiseRejected": "Demande franchisé refusée"
+    "franchiseRejected": "Demande franchisé refusée",
+    "grantLabel": "Attribuer le label BAZILA",
+    "revokeLabel": "Retirer le label BAZILA",
+    "labelHint": "Validation finale de la certification",
+    "labelGranted": "Label attribué",
+    "labelRevoked": "Label retiré",
+    "visitPending": "Visite d'agent demandée · {{slot}}",
+    "visitHint": "Appuyer pour marquer la visite effectuée",
+    "visitDone": "Visite marquée effectuée"
   },
   "asettings": {
     "title": "Paramètres",
@@ -775,7 +787,8 @@
       "offerExpiryMinutes": "Expiration des offres",
       "pickupReminderHours": "Relance Click & Collect",
       "negotiationMinKg": "Seuil de négociation",
-      "supportPhone": "Téléphone support"
+      "supportPhone": "Téléphone support",
+      "oversupplyThresholdKg": "Seuil de suroffre"
     },
     "save": "Enregistrer",
     "saved": "Paramètres enregistrés",
@@ -793,5 +806,55 @@
   },
   "areports": {
     "soon": "Rapports d'activité et litiges arrivent avec les commandes (US-ADM-002, US-ADM-004)."
+  },
+  "ftabs": {
+    "orders": "Commandes",
+    "stock": "Stock",
+    "reports": "Rapports"
+  },
+  "fhome": {
+    "kicker": "Kiosque BAZILA",
+    "noKiosk": "Mon kiosque",
+    "noKioskHint": "Aucun kiosque n'est encore rattaché à votre compte : l'équipe BAZILA le configure avec vous.",
+    "salesToday": "Ventes aujourd'hui",
+    "orders": "Commandes",
+    "pickups": "Click & Collect en attente",
+    "pendingCount": "{{n}} en attente",
+    "stockAlerts": "Alertes stock",
+    "withOrders": "Disponible avec les commandes (prochaine livraison)."
+  },
+  "fplaceholder": {
+    "orders": "La file Click & Collect et les retraits arrivent avec les commandes (US-FRA-002).",
+    "stock": "Le suivi du stock et les commandes aux producteurs arrivent avec les commandes (US-FRA-003).",
+    "reports": "Le rapport du jour arrive avec les commandes (US-FRA-004)."
+  },
+  "flabel": {
+    "title": "Label BAZILA",
+    "hero": "Certification BAZILA",
+    "heroHint": "Obtenez le badge de qualité et vendez plus facilement",
+    "certified": "Certifié ✓",
+    "certifiedHint": "Votre kiosque est certifié BAZILA 🎉",
+    "criteria": "Critères de certification",
+    "step": {
+      "kiosk_photo": "Photo du kiosque",
+      "identity": "Pièce d'identité (CNI)",
+      "display_photo": "Photo de l'étalage",
+      "agent_visit": "Visite d'un agent BAZILA",
+      "final": "Validation finale"
+    },
+    "addPhoto": "Ajouter",
+    "doKyc": "Vérifier",
+    "photoSaved": "Photo enregistrée",
+    "photoError": "Photo refusée (format ou taille).",
+    "progress": "Progression",
+    "progressHint": "{{n}} critères sur {{total}} validés",
+    "requestVisit": "Demander une visite d'agent",
+    "cancelVisit": "Annuler la demande de visite",
+    "visitPending": "Demande en attente · {{slot}}",
+    "visitRequested": "Demande de visite envoyée. Un agent vous contactera.",
+    "visitCancelled": "Demande annulée",
+    "slot": "Créneau souhaité",
+    "slotHint": "Un agent BAZILA passe au kiosque pour valider l'installation (environ 30 min).",
+    "confirmVisit": "Confirmer · {{slot}}"
   }
 }

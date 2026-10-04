@@ -35,6 +35,7 @@ export class DrizzleUsersRepo implements UsersRepo {
       deletionRequestedAt: row.deletionRequestedAt,
       pinHash: row.pinHash,
       isSuspended: row.isSuspended,
+      isCertified: row.isCertified,
       roles: roles.map((r) => r.role as Role),
       createdAt: row.createdAt,
     };
@@ -112,6 +113,12 @@ export class DrizzleUsersRepo implements UsersRepo {
     await this.db
       .update(users)
       .set({ isSuspended: suspended, updatedAt: new Date() })
+      .where(eq(users.id, id));
+  }
+  async setCertified(id: string, certified: boolean) {
+    await this.db
+      .update(users)
+      .set({ isCertified: certified, updatedAt: new Date() })
       .where(eq(users.id, id));
   }
   async removeRole(id: string, role: Role) {

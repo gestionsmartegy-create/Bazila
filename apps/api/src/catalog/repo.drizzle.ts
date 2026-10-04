@@ -2,7 +2,13 @@ import type { ProductCategory, Region } from '@bazila/shared';
 import { and, desc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { favorites, products, users } from '../db/schema.js';
-import { normalize, type CatalogFilters, type CatalogRepo, type ProductRecord } from './repo.js';
+import {
+  aggregateVolumes,
+  normalize,
+  type CatalogFilters,
+  type CatalogRepo,
+  type ProductRecord,
+} from './repo.js';
 
 type Row = { p: typeof products.$inferSelect; u: typeof users.$inferSelect };
 
@@ -120,5 +126,13 @@ export class DrizzleCatalogRepo implements CatalogRepo {
     await this.db
       .delete(favorites)
       .where(and(eq(favorites.userId, userId), eq(favorites.productId, productId)));
+  }
+  async volumeByProduct() {
+    const rows = await this.db
+      .select({ p: products, u: users })
+      .from(products)
+      .innerJoin(users, eq(users.id, products.producerId))
+      .where(eq(products.status, 'active'));
+    return aggregateVolumes(rows.map(toRecord));
   }
 }
