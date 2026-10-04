@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { expiresIn } from '../lib/offers-api.js';
 import { KioskPicker } from '../cart/KioskPicker.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { TabBar } from '../components/TabBar.js';
@@ -90,8 +91,23 @@ export function CartScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-body font-bold">{l.product.name}</p>
                   <p className="text-caption text-ink-secondary">
-                    {formatFcfa(l.product.pricePerKg)}/kg · {l.product.producerName}
+                    {l.negotiated ? (
+                      <>
+                        <span className="font-bold text-primary-dark">
+                          {formatFcfa(l.unitPricePerKg)}/kg
+                        </span>{' '}
+                        <s>{formatFcfa(l.product.pricePerKg, false)}</s>
+                      </>
+                    ) : (
+                      <>{formatFcfa(l.product.pricePerKg)}/kg</>
+                    )}{' '}
+                    · {l.product.producerName}
                   </p>
+                  {l.negotiated && l.negotiatedUntil ? (
+                    <p className="text-caption text-primary-dark">
+                      🤝 {t('cart.negotiated', { t: expiresIn(l.negotiatedUntil) ?? '0 min' })}
+                    </p>
+                  ) : null}
                   {l.capped ? (
                     <p className="text-caption text-destructive">
                       {t('cart.capped', { n: l.qtyAvailableKg })}

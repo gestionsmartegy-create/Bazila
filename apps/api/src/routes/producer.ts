@@ -9,6 +9,7 @@ import type { UsersRepo } from '../users/repo.js';
 
 export interface ProducerRoutesOptions {
   producer: ProducerRepo;
+  offers?: import('../offers/repo.js').OffersRepo;
   users: UsersRepo;
   storage: ObjectStorage | null;
   jwtSecret: string;
@@ -16,7 +17,7 @@ export interface ProducerRoutesOptions {
 
 const Name = z.string().trim().min(2).max(80);
 
-export const toMine = (p: ProductRecord) => ({
+export const toMine = (p: ProductRecord, offersCount = 0) => ({
   id: p.id,
   name: p.name,
   category: p.category,
@@ -32,7 +33,7 @@ export const toMine = (p: ProductRecord) => ({
   missing: missingForPublish(p),
   ratingAvg: p.ratingAvgX10 === null ? null : p.ratingAvgX10 / 10,
   ratingCount: p.ratingCount,
-  offersCount: 0, // US-PROD-007
+  offersCount,
   createdAt: p.createdAt.toISOString(),
 });
 
@@ -49,6 +50,12 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
     if (!u) return reply.code(403).send({ error: 'producer_only' });
     const mine = await opts.producer.listByProducer(u.id);
     const active = mine.filter((p) => p.status === 'active');
+    const openOffers = opts.offers
+      ? (await opts.offers.listForProducer(u.id)).filter(
+          (o) => (o.status === 'open' || o.status === 'countered') && o.expiresAt > new Date(),
+        )
+      : [];
+    const countFor = (id: string) => openOffers.filter((o) => o.productId === id).length;
     return {
       // Le solde et les ventes arrivent avec les commandes et le portefeuille (US-PROD-009..011)
       balanceFcfa: 0,
@@ -56,14 +63,14 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
       monthChangePct: null as number | null,
       counts: {
         active: active.length,
-        offers: 0,
+        offers: openOffers.length,
         sold: 0,
         drafts: mine.filter((p) => p.status === 'draft').length,
       },
       recent: mine
         .filter((p) => p.status !== 'archived')
         .slice(0, 3)
-        .map(toMine),
+        .map((p) => toMine(p, countFor(p.id))),
       isEmpty: mine.length === 0,
     };
   });
@@ -72,7 +79,14 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
   app.get('/products', { preHandler: guard }, async (req, reply) => {
     const u = await requireProducer(req);
     if (!u) return reply.code(403).send({ error: 'producer_only' });
-    const mine = (await opts.producer.listByProducer(u.id)).map(toMine);
+    const openOffers = opts.offers
+      ? (await opts.offers.listForProducer(u.id)).filter(
+          (o) => (o.status === 'open' || o.status === 'countered') && o.expiresAt > new Date(),
+        )
+      : [];
+    const mine = (await opts.producer.listByProducer(u.id)).map((p) =>
+      toMine(p, openOffers.filter((o) => o.productId === p.id).length),
+    );
     return {
       active: mine.filter((p) => p.status === 'active' || p.status === 'paused'),
       drafts: mine.filter((p) => p.status === 'draft'),

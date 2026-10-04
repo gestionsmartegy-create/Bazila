@@ -19,6 +19,9 @@ import { usersRoutes } from './routes/users.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { cartRoutes } from './routes/cart.js';
 import { producerRoutes } from './routes/producer.js';
+import { offersRoutes } from './routes/offers.js';
+import { DrizzleOffersRepo } from './offers/repo.drizzle.js';
+import { MemoryOffersRepo, type OffersRepo } from './offers/repo.js';
 import { DrizzleProducerRepo } from './producer/repo.drizzle.js';
 import { MemoryProducerRepo } from './producer/repo.memory.js';
 import type { ProducerRepo } from './producer/repo.js';
@@ -50,11 +53,13 @@ export interface AppOptions {
   catalogRepo?: CatalogRepo;
   cartRepo?: CartRepo;
   producerRepo?: ProducerRepo;
+  offersRepo?: OffersRepo;
 }
 
 declare module 'fastify' {
   interface FastifyInstance {
     routeInventory: RouteInfo[];
+    offersRepo: OffersRepo;
   }
 }
 
@@ -69,6 +74,7 @@ export async function buildApp({
   catalogRepo,
   cartRepo,
   producerRepo,
+  offersRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -147,6 +153,9 @@ export async function buildApp({
   });
   const cart: CartRepo = cartRepo ?? (db ? new DrizzleCartRepo(db) : new MemoryCartRepo());
   await app.register(cartRoutes, { prefix: '/v1', cart, catalog, jwtSecret: env.JWT_SECRET });
+  const offersStore: OffersRepo =
+    offersRepo ?? (db ? new DrizzleOffersRepo(db) : new MemoryOffersRepo());
+  app.decorate('offersRepo', offersStore);
   const producer: ProducerRepo =
     producerRepo ??
     (db
@@ -157,6 +166,14 @@ export async function buildApp({
     producer,
     users,
     storage: objectStorage,
+    jwtSecret: env.JWT_SECRET,
+    offers: offersStore,
+  });
+  await app.register(offersRoutes, {
+    prefix: '/v1',
+    offers: offersStore,
+    catalog,
+    users,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(sessionRoutes, {

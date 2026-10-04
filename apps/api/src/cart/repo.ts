@@ -40,6 +40,9 @@ export interface CartItem {
   userId: string;
   productId: string;
   qtyKg: number;
+  negotiatedPricePerKg?: number | null;
+  negotiatedUntil?: Date | null;
+  offerId?: string | null;
 }
 
 export interface CartRepo {

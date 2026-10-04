@@ -167,7 +167,14 @@ export class DrizzleCartRepo implements CartRepo {
   }
   async listItems(userId: string): Promise<CartItem[]> {
     const rows = await this.db.select().from(cartItems).where(eq(cartItems.userId, userId));
-    return rows.map((r) => ({ userId: r.userId, productId: r.productId, qtyKg: r.qtyKg }));
+    return rows.map((r) => ({
+      userId: r.userId,
+      productId: r.productId,
+      qtyKg: r.qtyKg,
+      negotiatedPricePerKg: r.negotiatedPricePerKg,
+      negotiatedUntil: r.negotiatedUntil,
+      offerId: r.offerId,
+    }));
   }
   async setItem(userId: string, productId: string, qtyKg: number) {
     if (qtyKg <= 0)

@@ -42,6 +42,9 @@ import { ProductPhotoStep } from './producer/ProductPhotoStep.js';
 import { ProductQuantityStep } from './producer/ProductQuantityStep.js';
 import { ProductConfirmStep } from './producer/ProductConfirmStep.js';
 import { ProducerPlaceholder } from './producer/ProducerPlaceholder.js';
+import { BuyerOfferScreen } from './offers/BuyerOfferScreen.js';
+import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
+import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
 import { getActiveRole } from './lib/active-role.js';
 import { useQuery } from '@tanstack/react-query';
 import { getMe } from './lib/users-api.js';
@@ -259,7 +262,17 @@ const producerConfirmRoute = createRoute({
 const producerOffersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/producer/offers',
-  component: () => <ProducerPlaceholder kind="offers" />,
+  component: ProducerOffersScreen,
+});
+const producerOfferDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/offers/$id',
+  component: ProducerOfferDetailScreen,
+});
+const buyerOfferRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/offers/$id',
+  component: BuyerOfferScreen,
 });
 const producerRevenueRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -303,6 +316,8 @@ const routeTree = rootRoute.addChildren([
   producerQuantityRoute,
   producerConfirmRoute,
   producerOffersRoute,
+  producerOfferDetailRoute,
+  buyerOfferRoute,
   producerRevenueRoute,
 ]);
 

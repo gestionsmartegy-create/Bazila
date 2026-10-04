@@ -33,6 +33,9 @@ export interface CartLineDto {
   qtyKg: number;
   qtyAvailableKg: number;
   capped: boolean;
+  unitPricePerKg: number;
+  negotiated: boolean;
+  negotiatedUntil: string | null;
   lineTotal: number;
 }
 export interface CartDto {

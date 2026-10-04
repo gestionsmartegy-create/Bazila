@@ -269,6 +269,10 @@ export const cartItems = pgTable(
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
     qtyKg: integer('qty_kg').notNull(),
+    /** Prix négocié (US-ACH-011 / US-PROD-008), valable jusqu'à negotiated_until ; sinon prix catalogue. */
+    negotiatedPricePerKg: integer('negotiated_price_per_kg'),
+    negotiatedUntil: timestamp('negotiated_until', { withTimezone: true }),
+    offerId: uuid('offer_id'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.productId] })],
@@ -284,4 +288,56 @@ export const marketPrices = pgTable('market_prices', {
   trendPct: integer('trend_pct').notNull().default(0),
   source: text('source').notNull().default('Marché Sandaga, Dakar'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Négociation B2B (US-ACH-011, US-PROD-007/008) : une offre par (produit, acheteur) ouverte à la fois, fil de propositions. */
+export const offerStatusEnum = pgEnum('offer_status', [
+  'open',
+  'countered',
+  'accepted',
+  'refused',
+  'expired',
+  'cancelled',
+]);
+export const offerPartyEnum = pgEnum('offer_party', ['buyer', 'producer']);
+export const offers = pgTable(
+  'offers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    buyerId: uuid('buyer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: offerStatusEnum('status').notNull().default('open'),
+    qtyKg: integer('qty_kg').notNull(),
+    /** Dernière proposition sur la table et son auteur. */
+    currentPricePerKg: integer('current_price_per_kg').notNull(),
+    currentBy: offerPartyEnum('current_by').notNull().default('buyer'),
+    /** Prix catalogue au moment de l'offre (référence « votre prix »). */
+    listPricePerKg: integer('list_price_per_kg').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('offers_producer_status_idx').on(t.producerId, t.status),
+    index('offers_buyer_idx').on(t.buyerId),
+  ],
+);
+export const offerMessages = pgTable('offer_messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  offerId: uuid('offer_id')
+    .notNull()
+    .references(() => offers.id, { onDelete: 'cascade' }),
+  author: offerPartyEnum('author').notNull(),
+  kind: text('kind').notNull(), // 'offer' | 'counter' | 'accept' | 'refuse' | 'cancel'
+  pricePerKg: integer('price_per_kg'),
+  qtyKg: integer('qty_kg'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

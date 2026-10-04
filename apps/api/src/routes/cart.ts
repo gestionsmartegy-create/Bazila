@@ -122,13 +122,23 @@ export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, 
       }
       const qty = Math.min(it.qtyKg, Math.max(0, p.quantityKg));
       if (qty <= 0) unavailable.push(p.id);
-      const lineTotal = qty * p.pricePerKg;
+      // Prix négocié (US-ACH-011) : valable 24 h après acceptation, sinon retour au prix catalogue
+      const negotiated =
+        it.negotiatedPricePerKg && it.negotiatedUntil && it.negotiatedUntil > new Date()
+          ? it.negotiatedPricePerKg
+          : null;
+      const unitPricePerKg = negotiated ?? p.pricePerKg;
+      const lineTotal = qty * unitPricePerKg;
       subtotal += lineTotal;
       lines.push({
         product: toCard(p),
         qtyKg: it.qtyKg,
         qtyAvailableKg: p.quantityKg,
         capped: qty !== it.qtyKg,
+        unitPricePerKg,
+        negotiated: negotiated !== null,
+        negotiatedUntil:
+          negotiated !== null && it.negotiatedUntil ? it.negotiatedUntil.toISOString() : null,
         lineTotal,
       });
     }

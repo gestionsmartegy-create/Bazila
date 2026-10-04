@@ -363,7 +363,6 @@
     "pro": "Acheteur professionnel ?",
     "proHint": "Négociez le prix pour +{{n}} kg",
     "negotiate": "Négocier",
-    "negotiateSoon": "La négociation arrive bientôt (US-ACH-011).",
     "added": "{{q}} kg de {{name}} ajoutés au panier"
   },
   "favorites": {
@@ -396,7 +395,8 @@
     "kioskSortedByDistance": "Du plus proche au plus éloigné",
     "kioskNoPosition": "Autorisez la position pour trier par distance",
     "deliveryFee": "Livraison",
-    "total": "Total"
+    "total": "Total",
+    "negotiated": "Prix négocié, valable encore {{t}}"
   },
   "orders": {
     "title": "Mes commandes",
@@ -533,5 +533,75 @@
       "title": "Mes revenus",
       "soon": "Vos revenus et retraits arriveront ici (US-PROD-009 à 011)."
     }
+  },
+  "offer": {
+    "title": "Négociation",
+    "myNegotiations": "Mes négociations",
+    "yourTurn": "À vous",
+    "new": "Nouvelle",
+    "create": {
+      "title": "Faire une offre",
+      "subtitle": "{{name}} · prix affiché {{price}}/kg · {{stock}} kg disponibles",
+      "qty": "Quantité souhaitée",
+      "qtyHint": "Minimum {{min}} kg pour négocier (achat pro).",
+      "price": "Votre prix au kilo",
+      "total": "Total proposé :",
+      "vsList": "{{n}} % vs prix affiché",
+      "send": "Envoyer l'offre"
+    },
+    "errors": {
+      "product_unavailable": "Ce produit n'est plus disponible.",
+      "below_min_qty": "Quantité insuffisante pour négocier.",
+      "exceeds_stock": "Quantité supérieure au stock disponible.",
+      "already_open": "Vous avez déjà une négociation en cours sur ce produit.",
+      "invalid_price": "Le prix doit être un multiple de 5 FCFA.",
+      "forbidden": "Action non autorisée.",
+      "closed": "Cette négociation est terminée.",
+      "not_your_turn": "En attente de la réponse de l'autre partie."
+    },
+    "you": "Vous",
+    "myOffer": "Mon offre",
+    "myCounter": "Ma contre-offre",
+    "counterFrom": "Contre-offre de {{name}}",
+    "forQty": "pour {{q}} kg",
+    "expiresIn": "Expire dans {{t}}",
+    "expired": "Expirée",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "cancel": "Annuler",
+    "counter": "Contre-offre",
+    "counterPrice": "Nouveau prix au kilo",
+    "send": "Envoyer",
+    "sent": "Proposition envoyée",
+    "acceptedBuyer": "Offre acceptée ! Le prix est verrouillé 24 h dans votre panier.",
+    "acceptedProducer": "Offre acceptée. L'acheteur peut commander à ce prix pendant 24 h.",
+    "refused": "Offre refusée",
+    "cancelled": "Négociation annulée",
+    "acceptedInfo": "Prix verrouillé 24 h dans votre panier · total {{total}}",
+    "goToCart": "Voir mon panier",
+    "availableAsk": "{{stock}} kg dispo · prix demandé {{price}}/kg",
+    "waitingProducer": "En attente de la réponse du producteur…",
+    "waitingBuyer": "En attente de la réponse de l'acheteur…",
+    "demand": "Demande : {{q}} kg",
+    "buyer": "Acheteur",
+    "purchases": "{{n}} achats",
+    "proposed": "Prix proposé",
+    "yourCounter": "Votre contre-offre",
+    "yourPrice": "Votre prix",
+    "vsYourPrice": "vs {{p}} demandé",
+    "fromBuyer": "Offre de {{name}}",
+    "totalOffered": "Total offert",
+    "totalAsked": "Total demandé",
+    "history": "Historique",
+    "proposeCounter": "Proposer un autre prix",
+    "counterTotal": "Soit {{total}} pour {{q}} kg",
+    "acceptWith": "Accepter · {{total}}",
+    "counterWith": "Contre-offre à {{p}}/kg",
+    "offerFrom": "Offre de {{name}}"
+  },
+  "poffers": {
+    "title": "Offres reçues",
+    "empty": "Aucune offre pour le moment. Les acheteurs pro peuvent négocier vos produits à partir de 50 kg.",
+    "closed": "Historique"
   }
 }
