@@ -43,6 +43,8 @@ import { ProductQuantityStep } from './producer/ProductQuantityStep.js';
 import { ProductConfirmStep } from './producer/ProductConfirmStep.js';
 import { ProducerPlaceholder } from './producer/ProducerPlaceholder.js';
 import { BuyerOfferScreen } from './offers/BuyerOfferScreen.js';
+import { MarketScreen } from './market/MarketScreen.js';
+import { LabelScreen } from './producer/LabelScreen.js';
 import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
 import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
 import { getActiveRole } from './lib/active-role.js';
@@ -274,6 +276,16 @@ const buyerOfferRoute = createRoute({
   path: '/offers/$id',
   component: BuyerOfferScreen,
 });
+const marketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/market',
+  component: MarketScreen,
+});
+const producerLabelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/label',
+  component: LabelScreen,
+});
 const producerRevenueRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/producer/revenue',
@@ -318,6 +330,8 @@ const routeTree = rootRoute.addChildren([
   producerOffersRoute,
   producerOfferDetailRoute,
   buyerOfferRoute,
+  marketRoute,
+  producerLabelRoute,
   producerRevenueRoute,
 ]);
 

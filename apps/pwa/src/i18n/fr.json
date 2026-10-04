@@ -447,7 +447,9 @@
     "sold": "Vendus",
     "myProducts": "Mes produits",
     "seeAll": "Voir tout",
-    "empty": "Publiez votre premier produit pour commencer à recevoir des offres."
+    "empty": "Publiez votre premier produit pour commencer à recevoir des offres.",
+    "market": "Prix du marché",
+    "label": "Label BAZILA"
   },
   "pempty": {
     "title": "Votre première récolte",
@@ -603,5 +605,62 @@
     "title": "Offres reçues",
     "empty": "Aucune offre pour le moment. Les acheteurs pro peuvent négocier vos produits à partir de 50 kg.",
     "closed": "Historique"
+  },
+  "market": {
+    "title": "Prix du marché",
+    "headlineUp": "Les {{name}} sont en hausse !",
+    "headlineDown": "Les {{name}} sont en baisse",
+    "avgToday": "Prix moyen aujourd'hui :",
+    "product": "Produit",
+    "avgPrice": "Prix moy.",
+    "trend": "Tendance",
+    "mine": "Mes produits",
+    "updated": "Mis à jour {{when}}",
+    "source": "Source :",
+    "createAlert": "Créer une alerte de prix",
+    "alertIf": "M'alerter si le prix dépasse :",
+    "threshold": "Seuil d'alerte",
+    "activate": "Activer l'alerte",
+    "alertOn": "Alerte activée. Vous serez prévenu (push / SMS) une fois par jour au plus.",
+    "alertError": "Impossible de créer l'alerte.",
+    "myAlerts": "Mes alertes",
+    "above": "au-dessus de {{p}}/kg",
+    "triggered": "Seuil franchi · prix actuel {{p}}/kg",
+    "watching": "Surveillance · prix actuel {{p}}/kg",
+    "paused": "Alerte en pause",
+    "toggle": "Activer l'alerte {{name}}",
+    "delete": "Supprimer l'alerte {{name}}"
+  },
+  "label": {
+    "title": "Label BAZILA",
+    "hero": "Producteur Certifié",
+    "inProgress": "En cours de certification · {{pct}}%",
+    "certified": "Certification obtenue 🎉",
+    "steps": "Étapes de certification",
+    "step": {
+      "kyc": "Profil vérifié (KYC)",
+      "sales": "5 ventes réalisées",
+      "rating": "Note ≥ 4.5/5",
+      "training": "Formation BAZILA",
+      "inspection": "Inspection terrain",
+      "final": "Validation finale"
+    },
+    "trainingProgress": "Module {{m}}/{{total}} en cours",
+    "trainingDone": "5 modules terminés",
+    "salesProgress": "{{n}}/{{min}} ventes livrées",
+    "noRating": "Aucune note reçue pour l'instant",
+    "ratingProgress": "Note actuelle {{r}}/5",
+    "byAdmin": "Planifiée par l'équipe BAZILA",
+    "continue": "Continuer",
+    "moduleDone": "Module terminé ! Module suivant disponible.",
+    "advantages": "Avantages du label",
+    "adv": {
+      "badge": "Badge « Certifié » sur tous vos produits",
+      "priority": "Priorité dans les résultats de recherche",
+      "premium": "Accès aux acheteurs premium (restaurants, hôtels, grossistes)",
+      "price": "Prix de vente +15 % en moyenne",
+      "support": "Accompagnement agronomique personnalisé"
+    },
+    "trainingNote": "Les modules de formation sont de courtes vidéos sous-titrées, consultables hors ligne une fois téléchargées (contenu à venir)."
   }
 }

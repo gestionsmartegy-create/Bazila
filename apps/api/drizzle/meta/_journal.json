@@ -57,6 +57,13 @@
       "when": 1791136053438,
       "tag": "0007_supreme_mister_fear",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791137494701,
+      "tag": "0008_orange_human_torch",
+      "breakpoints": true
     }
   ]
 }
