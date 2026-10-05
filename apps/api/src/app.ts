@@ -148,6 +148,11 @@ export async function buildApp({
   // mais aucun site tiers ne peut les embarquer. L'accès aux données reste régi par CORS (origine PWA seule).
   await app.register(helmet, { crossOriginResourcePolicy: { policy: 'same-site' } });
   await app.register(cors, { origin: [env.PWA_PUBLIC_URL], credentials: true });
+  // Toute réponse à une requête authentifiée est privée et non mise en cache (sauf en-tête posé par la route).
+  app.addHook('onSend', async (req, reply) => {
+    if (req.headers.authorization && !reply.getHeader('cache-control'))
+      reply.header('Cache-Control', 'private, no-store');
+  });
   await app.register(rateLimit, {
     max: 300,
     timeWindow: '1 minute',

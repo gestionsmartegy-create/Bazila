@@ -39,11 +39,14 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /\/paiement/, /\/cart\/pay/],
         runtimeCaching: [
           {
+            // Catalogue : réseau d'abord (les réponses portent l'état favori de l'utilisateur), cache
+            // seulement hors ligne. Les favoris eux-mêmes ne sont jamais mis en cache (#81).
             urlPattern: ({ url }) =>
-              /\/v1\/catalog\//.test(url.pathname) || url.pathname.startsWith('/api/v1/catalog'),
-            handler: 'StaleWhileRevalidate',
+              /\/v1\/catalog\//.test(url.pathname) && !/\/favorites/.test(url.pathname),
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'catalog',
+              networkTimeoutSeconds: 4,
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 },
             },
           },

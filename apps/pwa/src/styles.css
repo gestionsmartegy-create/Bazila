@@ -12,10 +12,8 @@ html {
 }
 
 html,
-body,
-#root {
+body {
   height: 100%;
-  min-height: 100dvh;
   overscroll-behavior-y: none;
 }
 
@@ -24,14 +22,21 @@ body {
 }
 
 /*
- * iOS en mode installé : la hauteur « 100 % » exclut la zone sûre du bas et laisse voir
- * le fond du body sous l'indicateur d'accueil. Chaque écran couvre la hauteur dynamique
- * complète (dvh, repli -webkit-fill-available) et peint son propre fond jusqu'en bas.
+ * iOS en mode installé : après une feuille système (Face ID, autorisation de localisation, clavier),
+ * les hauteurs « 100 % » et « 100dvh » restent parfois figées sur l'ancienne taille et laissent une
+ * bande de la couleur du document sous l'écran. La coque est donc fixée au viewport réel : elle suit
+ * chaque redimensionnement, et chaque écran (main) défile à l'intérieur en peignant son propre fond.
  */
+#root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
 #root > main {
-  min-height: 100vh;
-  min-height: -webkit-fill-available;
-  min-height: 100dvh;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Les CTA en bas d'écran respectent la zone sûre (encoche, barre iOS). */
