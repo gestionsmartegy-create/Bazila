@@ -1,0 +1,366 @@
+import { OrderStatus, PaymentMethod } from '@bazila/shared';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { accessGuard, getAuth } from '../auth/guards.js';
+import { kioskDto } from '../cart/build.js';
+import type { CartRepo } from '../cart/repo.js';
+import type { FranchiseRepo } from '../franchise/repo.js';
+import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
+import { ACTIVE_STATUSES, OrderService, type CheckoutError } from '../orders/service.js';
+import type { PaymentProvider } from '../payments/provider.js';
+import type { UsersRepo } from '../users/repo.js';
+
+export interface OrdersRoutesOptions {
+  orders: OrdersRepo;
+  cart: CartRepo;
+  users: UsersRepo;
+  franchise: FranchiseRepo;
+  payments: PaymentProvider;
+  service: OrderService;
+  jwtSecret: string;
+}
+
+const ERR: Record<CheckoutError, number> = {
+  cart_empty: 400,
+  cart_unavailable: 409,
+  address_required: 400,
+  kiosk_required: 400,
+  cod_delivery_only: 400,
+  cod_over_cap: 400,
+  method_unavailable: 400,
+  not_found: 404,
+  forbidden: 403,
+  bad_transition: 409,
+  already_paid: 409,
+};
+
+export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (app, opts) => {
+  const guard = accessGuard(opts.jwtSecret);
+  const svc = opts.service;
+  const name = (u: Awaited<ReturnType<UsersRepo['findById']>>) =>
+    [u?.firstName, u?.lastName].filter(Boolean).join(' ') || '—';
+
+  const dto = async (o: OrderRecord, detail = false) => {
+    const items = await opts.orders.listItems(o.id);
+    const base = {
+      id: o.id,
+      reference: o.reference,
+      status: o.status,
+      mode: o.mode,
+      paymentMethod: o.paymentMethod,
+      subtotalFcfa: o.subtotalFcfa,
+      deliveryFeeFcfa: o.deliveryFeeFcfa,
+      totalFcfa: o.totalFcfa,
+      itemCount: o.itemCount,
+      etaLabel: o.etaLabel,
+      active: ACTIVE_STATUSES.includes(o.status),
+      items: items.map((i) => ({
+        id: i.id,
+        productId: i.productId,
+        producerId: i.producerId,
+        productName: i.productName,
+        category: i.category,
+        qtyKg: i.qtyKg,
+        unitPricePerKg: i.unitPricePerKg,
+        lineTotalFcfa: i.lineTotalFcfa,
+        negotiated: i.negotiated,
+      })),
+      createdAt: o.createdAt.toISOString(),
+      confirmedAt: o.confirmedAt?.toISOString() ?? null,
+      deliveredAt: o.deliveredAt?.toISOString() ?? null,
+    };
+    if (!detail) return base;
+    const [events, kiosk, payments, buyer] = await Promise.all([
+      opts.orders.listEvents(o.id),
+      o.kioskId ? opts.cart.findKiosk(o.kioskId) : null,
+      opts.orders.listPayments(o.id),
+      opts.users.findById(o.buyerId),
+    ]);
+    const producerIds = [...new Set(items.map((i) => i.producerId))];
+    const producers = await Promise.all(producerIds.map((id) => opts.users.findById(id)));
+    const latest = payments[0] ?? null;
+    return {
+      ...base,
+      address: o.addressLine
+        ? {
+            line: o.addressLine,
+            landmark: o.addressLandmark,
+            lat: o.addressLat === null ? null : o.addressLat / 1e6,
+            lng: o.addressLng === null ? null : o.addressLng / 1e6,
+            contactPhone: o.contactPhone,
+          }
+        : null,
+      kiosk: kiosk ? kioskDto(kiosk) : null,
+      agent: o.agentName ? { name: o.agentName, phone: o.agentPhone } : null,
+      buyer: { id: o.buyerId, name: name(buyer), phone: buyer?.phone ?? null },
+      producers: producers.map((p, i) => ({
+        id: producerIds[i]!,
+        name: name(p),
+        phone: p?.phone ?? null,
+      })),
+      events: events.map((e) => ({
+        status: e.status,
+        note: e.note,
+        at: e.createdAt.toISOString(),
+      })),
+      payment: latest
+        ? {
+            id: latest.id,
+            provider: latest.provider,
+            status: latest.status,
+            launchUrl: latest.launchUrl,
+            amountFcfa: latest.amountFcfa,
+          }
+        : null,
+    };
+  };
+  const fail = (
+    reply: { code: (n: number) => { send: (b: unknown) => unknown } },
+    e: CheckoutError,
+  ) => reply.code(ERR[e]).send({ error: e });
+
+  // ---- US-ACH-007 · Commande + paiement
+  app.post(
+    '/me/orders/checkout',
+    { preHandler: guard, schema: { body: z.object({ method: PaymentMethod }) } },
+    async (req, reply) => {
+      const r = await svc.checkout(getAuth(req).userId, req.body.method);
+      if (typeof r === 'string') return fail(reply, r);
+      return reply.code(201).send({
+        order: await dto(r.order, true),
+        launchUrl: r.payment?.launchUrl ?? null,
+        paymentId: r.payment?.id ?? null,
+      });
+    },
+  );
+  app.get(
+    '/me/orders',
+    {
+      preHandler: guard,
+      schema: {
+        querystring: z.object({
+          status: z.enum(['all', 'active', 'done', 'cancelled']).default('all'),
+        }),
+      },
+    },
+    async (req) => {
+      const list = await opts.orders.listForBuyer(getAuth(req).userId);
+      const filtered = list.filter((o) => {
+        if (req.query.status === 'active') return ACTIVE_STATUSES.includes(o.status);
+        if (req.query.status === 'done')
+          return o.status === 'delivered' || o.status === 'picked_up';
+        if (req.query.status === 'cancelled') return o.status === 'cancelled';
+        return true;
+      });
+      return {
+        items: await Promise.all(filtered.map((o) => dto(o))),
+        counts: {
+          all: list.length,
+          active: list.filter((o) => ACTIVE_STATUSES.includes(o.status)).length,
+          done: list.filter((o) => o.status === 'delivered' || o.status === 'picked_up').length,
+          cancelled: list.filter((o) => o.status === 'cancelled').length,
+        },
+      };
+    },
+  );
+  app.get(
+    '/me/orders/:id',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || o.buyerId !== getAuth(req).userId)
+        return reply.code(404).send({ error: 'not_found' });
+      return dto(o, true);
+    },
+  );
+  app.post(
+    '/me/orders/:id/cancel',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const r = await svc.cancelByBuyer(req.params.id, getAuth(req).userId);
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  /** Nouvelle tentative après abandon/échec : réutilise la session en attente ou en crée une. */
+  app.post(
+    '/me/orders/:id/pay',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || o.buyerId !== getAuth(req).userId)
+        return reply.code(404).send({ error: 'not_found' });
+      if (o.status !== 'pending_payment') return reply.code(409).send({ error: 'already_paid' });
+      const p = await svc.startPayment(o);
+      return { paymentId: p.id, launchUrl: p.launchUrl };
+    },
+  );
+
+  // ---- Simulateur de paiement (dev / staging) : l'écran « portefeuille » confirme ou refuse
+  if (opts.payments.name === 'mock') {
+    app.get(
+      '/payments/mock/:paymentId',
+      { preHandler: guard, schema: { params: z.object({ paymentId: z.string() }) } },
+      async (req, reply) => {
+        const p = await opts.orders.findPayment(req.params.paymentId);
+        const o = p ? await opts.orders.findById(p.orderId) : null;
+        if (!p || !o || o.buyerId !== getAuth(req).userId)
+          return reply.code(404).send({ error: 'not_found' });
+        return {
+          id: p.id,
+          amountFcfa: p.amountFcfa,
+          reference: o.reference,
+          status: p.status,
+          orderId: o.id,
+        };
+      },
+    );
+    app.post(
+      '/payments/mock/:paymentId/settle',
+      {
+        preHandler: guard,
+        schema: {
+          params: z.object({ paymentId: z.string() }),
+          body: z.object({ outcome: z.enum(['succeeded', 'failed', 'cancelled']) }),
+        },
+      },
+      async (req, reply) => {
+        const p = await opts.orders.findPayment(req.params.paymentId);
+        const o = p ? await opts.orders.findById(p.orderId) : null;
+        if (!p || !o || o.buyerId !== getAuth(req).userId)
+          return reply.code(404).send({ error: 'not_found' });
+        const updated = await svc.settlePayment(p, req.body.outcome);
+        return {
+          orderId: o.id,
+          status: updated?.status ?? o.status,
+          redirect: `/orders/${o.id}/payment?result=${req.body.outcome === 'succeeded' ? 'success' : 'error'}`,
+        };
+      },
+    );
+  }
+  // ---- Webhook Wave (public, signé HMAC ; le statut final vient toujours d'ici)
+  app.post(
+    '/payments/wave/webhook',
+    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+      const ev = opts.payments.parseWebhook(
+        req.headers as Record<string, string | string[] | undefined>,
+        raw,
+      );
+      if (!ev) return reply.code(401).send({ error: 'invalid_signature' });
+      const p = await opts.orders.findPaymentByRef(ev.providerRef);
+      if (p) await svc.settlePayment(p, ev.status);
+      return { received: true };
+    },
+  );
+
+  // ---- US-PROD-009 (socle) · Ventes du producteur et avancement
+  const requireRole = async (
+    req: Parameters<typeof getAuth>[0],
+    role: 'producteur' | 'franchise',
+  ) => {
+    const u = await opts.users.findById(getAuth(req).userId);
+    return u?.roles.includes(role) ? u : null;
+  };
+  app.get('/me/producer/orders', { preHandler: guard }, async (req, reply) => {
+    const u = await requireRole(req, 'producteur');
+    if (!u) return reply.code(403).send({ error: 'producer_only' });
+    const list = await opts.orders.listForProducer(u.id);
+    const items = [];
+    for (const o of list) {
+      const d = await dto(o, true);
+      items.push({ ...d, items: d.items.filter((i) => i.producerId === u.id) });
+    }
+    return { items };
+  });
+  app.get(
+    '/me/producer/orders/:id',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      return dto(o, true);
+    },
+  );
+  app.post(
+    '/me/producer/orders/:id/status',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          status: OrderStatus.extract(['preparing', 'in_transit', 'delivered']),
+          agentName: z.string().trim().max(80).optional(),
+          agentPhone: z.string().trim().max(20).optional(),
+          etaLabel: z.string().trim().max(40).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      if (req.body.status === 'delivered' && o.mode !== 'delivery')
+        return reply.code(409).send({ error: 'bad_transition' });
+      if (req.body.agentName || req.body.etaLabel)
+        await opts.orders.update(o.id, {
+          ...(req.body.agentName
+            ? { agentName: req.body.agentName, agentPhone: req.body.agentPhone ?? null }
+            : {}),
+          ...(req.body.etaLabel ? { etaLabel: req.body.etaLabel } : {}),
+        });
+      const fresh = (await opts.orders.findById(o.id))!;
+      const r = await svc.transition(
+        fresh,
+        req.body.status,
+        u.id,
+        req.body.status === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null,
+      );
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+
+  // ---- US-FRA-002 (socle) · File Click & Collect du kiosque
+  app.get('/me/franchise/orders', { preHandler: guard }, async (req, reply) => {
+    const u = await requireRole(req, 'franchise');
+    if (!u) return reply.code(403).send({ error: 'franchise_only' });
+    const k = await opts.franchise.kioskOf(u.id);
+    if (!k) return { kiosk: null, items: [] };
+    const list = (await opts.orders.listForKiosk(k.id)).filter(
+      (o) => o.status !== 'pending_payment' && o.status !== 'cancelled',
+    );
+    return { kiosk: kioskDto(k), items: await Promise.all(list.map((o) => dto(o, true))) };
+  });
+  app.post(
+    '/me/franchise/orders/:id/ready',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const u = await requireRole(req, 'franchise');
+      if (!u) return reply.code(403).send({ error: 'franchise_only' });
+      const k = await opts.franchise.kioskOf(u.id);
+      const o = await opts.orders.findById(req.params.id);
+      if (!k || !o || o.kioskId !== k.id) return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.transition(o, 'ready_for_pickup', u.id, 'Reçue au kiosque');
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  app.post(
+    '/me/franchise/pickup',
+    { preHandler: guard, schema: { body: z.object({ code: z.string().trim().min(4).max(20) }) } },
+    async (req, reply) => {
+      const u = await requireRole(req, 'franchise');
+      if (!u) return reply.code(403).send({ error: 'franchise_only' });
+      const k = await opts.franchise.kioskOf(u.id);
+      if (!k) return reply.code(404).send({ error: 'no_kiosk' });
+      const r = await svc.pickupByCode(k.id, req.body.code, u.id);
+      if (typeof r === 'string')
+        return reply.code(r === 'not_found' ? 404 : 409).send({ error: r });
+      return dto(r, true);
+    },
+  );
+};

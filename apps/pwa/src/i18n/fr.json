@@ -379,7 +379,6 @@
     "subtotal": "Sous-total",
     "next": "",
     "pay": "Payer {{total}}",
-    "checkoutSoon": "Le paiement arrive en dernière étape du projet. Votre panier est enregistré.",
     "loginRequired": "Connectez-vous pour utiliser le panier.",
     "unavailableNotice": "Certains produits de votre panier ne sont plus disponibles : ils ne sont pas comptés.",
     "capped": "Seulement {{n}} kg disponibles : le total est calculé sur cette quantité.",
@@ -400,7 +399,16 @@
   },
   "orders": {
     "title": "Mes commandes",
-    "soon": "Vos commandes apparaîtront ici (US-ACH-008 à 010)."
+    "empty": "Aucune commande dans cette catégorie.",
+    "tab": {
+      "all": "Toutes",
+      "active": "En cours",
+      "done": "Livrées",
+      "cancelled": "Annulées"
+    },
+    "multi": "{{name}} + {{n}} autre(s)",
+    "details": "Détails",
+    "rateSoon": "Évaluer (bientôt)"
   },
   "addresses": {
     "title": "Mes adresses",
@@ -434,7 +442,8 @@
   "ptabs": {
     "products": "Produits",
     "offers": "Offres",
-    "revenue": "Revenus"
+    "revenue": "Revenus",
+    "sales": "Ventes"
   },
   "pdash": {
     "balance": "Solde disponible",
@@ -821,7 +830,8 @@
     "pickups": "Click & Collect en attente",
     "pendingCount": "{{n}} en attente",
     "stockAlerts": "Alertes stock",
-    "withOrders": "Disponible avec les commandes (prochaine livraison)."
+    "withOrders": "Disponible avec les commandes (prochaine livraison).",
+    "noPickups": "Aucune commande attendue au kiosque pour le moment."
   },
   "fplaceholder": {
     "orders": "La file Click & Collect et les retraits arrivent avec les commandes (US-FRA-002).",
@@ -860,5 +870,171 @@
   "update": {
     "available": "Une nouvelle version de BAZILA est disponible.",
     "now": "Mettre à jour"
+  },
+  "checkout": {
+    "title": "Paiement",
+    "amount": "Montant à payer",
+    "deliveryTo": "Livraison à domicile · {{line}}",
+    "pickupAt": "Retrait · {{name}}",
+    "choose": "Choisir le moyen de paiement",
+    "soon": "Bientôt disponible",
+    "codDeliveryOnly": "Disponible uniquement pour la livraison à domicile",
+    "codCap": "Disponible jusqu'à {{cap}}",
+    "payWave": "Payer avec Wave",
+    "orderCod": "Commander · payer à la livraison",
+    "secure": "Paiement sécurisé · confirmation par SMS",
+    "confirmed": "Commande {{ref}} confirmée !",
+    "method": {
+      "wave": {
+        "name": "Wave",
+        "hint": "Paiement instantané"
+      },
+      "orange_money": {
+        "name": "Orange Money",
+        "hint": "Paiement mobile"
+      },
+      "free_money": {
+        "name": "Free Money",
+        "hint": "Paiement mobile"
+      },
+      "cash_on_delivery": {
+        "name": "Paiement à la livraison",
+        "hint": "Cash à la réception"
+      }
+    },
+    "errors": {
+      "cart_empty": "Votre panier est vide.",
+      "cart_unavailable": "Certains produits ne sont plus disponibles : vérifiez votre panier.",
+      "address_required": "Ajoutez une adresse de livraison.",
+      "kiosk_required": "Choisissez un kiosque de retrait.",
+      "cod_delivery_only": "Le paiement à la livraison n'est possible qu'en livraison à domicile.",
+      "cod_over_cap": "Montant trop élevé pour le paiement à la livraison : payez avec Wave.",
+      "method_unavailable": "Ce moyen de paiement n'est pas encore disponible."
+    }
+  },
+  "mockwave": {
+    "badge": "SIMULATEUR · staging",
+    "title": "Wave (simulé)",
+    "payTo": "Payer à BAZILA MARKET",
+    "confirm": "Confirmer le paiement de {{amount}}",
+    "fail": "Simuler un échec",
+    "cancel": "Annuler et revenir",
+    "alreadySettled": "Ce paiement a déjà été traité."
+  },
+  "payreturn": {
+    "checking": "Vérification du paiement…",
+    "checkingHint": "Commande {{ref}} · nous attendons la confirmation de Wave.",
+    "paid": "Paiement confirmé",
+    "paidHint": "Commande {{ref}} · {{total}} payés. Un SMS de confirmation vous est envoyé.",
+    "track": "Suivre ma commande",
+    "failed": "Paiement non abouti",
+    "failedHint": "Aucun montant n'a été débité. Votre panier est conservé.",
+    "retry": "Réessayer avec Wave",
+    "backToCart": "Revenir au panier",
+    "slow": "Confirmation en attente",
+    "slowHint": "Commande {{ref}} : la confirmation de Wave tarde. Nous vous confirmerons par SMS dès réception.",
+    "myOrders": "Voir mes commandes"
+  },
+  "track": {
+    "title": "Commande #{{ref}}",
+    "titlePickup": "Suivi commande #{{ref}}",
+    "items": "{{n}} kg",
+    "payNow": "Payer maintenant avec Wave",
+    "deliverySteps": "Suivi de livraison",
+    "steps": "Étapes",
+    "estimated": "Estimé : {{eta}}",
+    "agent": "Agent de livraison BAZILA",
+    "call": "Appeler",
+    "kiosk": "Kiosque de retrait",
+    "open": "Ouvert {{h}}",
+    "directions": "Itinéraire",
+    "code": "Code de retrait",
+    "showCode": "Montrez ce code au kiosque",
+    "qrAlt": "QR code de retrait {{ref}}",
+    "summary": "Récapitulatif",
+    "cancel": "Annuler la commande",
+    "cancelled": "Commande annulée",
+    "cancelledAt": "Annulée à {{t}}",
+    "hero": {
+      "cancelled": "Commande annulée",
+      "pending": "Paiement en attente",
+      "pendingSub": "Finalisez le paiement pour confirmer la commande",
+      "confirmed": "Commande confirmée",
+      "preparing": "En préparation",
+      "inTransit": "En livraison",
+      "delivered": "Livrée",
+      "eta": "Arrivée estimée : {{eta}}",
+      "etaKiosk": "Arrivée estimée au kiosque",
+      "tomorrow": "Demain",
+      "readyKicker": "Disponible au kiosque",
+      "ready": "À récupérer",
+      "pickedUp": "Récupérée"
+    },
+    "hint": {
+      "preparing": "Collecte chez le producteur",
+      "inTransit": "Livraison en cours",
+      "toKiosk": "Vers le kiosque"
+    },
+    "step": {
+      "delivery": {
+        "confirmed": "Commande confirmée",
+        "preparing": "En préparation",
+        "in_transit": "En livraison",
+        "delivered": "Livré"
+      },
+      "pickup": {
+        "confirmed": "Commande confirmée",
+        "preparing": "Produit préparé",
+        "in_transit": "En route vers le kiosque",
+        "ready_for_pickup": "Disponible au kiosque",
+        "picked_up": "Récupéré"
+      }
+    }
+  },
+  "porders": {
+    "title": "Mes ventes",
+    "empty": "Aucune commande pour l'instant. Vos ventes apparaîtront ici.",
+    "active": "À traiter ({{n}})",
+    "history": "Historique",
+    "delivery": "Livraison",
+    "pickup": "Retrait kiosque",
+    "prepare": "Préparer",
+    "ship": "Expédier",
+    "sendToKiosk": "Envoyer au kiosque",
+    "sendToKioskHint": "Confirmez le départ vers {{name}} : le kiosque validera la réception.",
+    "delivered": "Livrée",
+    "awaitKiosk": "En route · le kiosque confirme la réception",
+    "agentName": "Agent de livraison",
+    "eta": "Arrivée estimée",
+    "confirmShip": "Confirmer le départ",
+    "toast": {
+      "preparing": "Commande en préparation",
+      "in_transit": "Commande en route",
+      "delivered": "Commande livrée ✓"
+    }
+  },
+  "forders": {
+    "title": "Click & Collect",
+    "pending": "{{n}} en attente",
+    "validate": "Valider un retrait",
+    "validateHint": "Saisissez le code présenté par le client (ou scannez-le, bientôt).",
+    "code": "Code de retrait",
+    "confirm": "Valider",
+    "readyToast": "Commande disponible : le client est prévenu.",
+    "pickedToast": "Retrait {{ref}} validé ✓",
+    "enRoute": "En route vers le kiosque",
+    "ready": "Prêt à récupérer",
+    "producerSide": "Chez le producteur",
+    "markReceived": "Reçue au kiosque · disponible",
+    "awaitCustomer": "En attente du client",
+    "empty": "Aucune commande attendue.",
+    "history": "Retraits effectués",
+    "errors": {
+      "not_found": "Code inconnu.",
+      "wrong_kiosk": "Cette commande concerne un autre kiosque.",
+      "already_used": "Code déjà utilisé : commande déjà récupérée.",
+      "not_ready": "Commande pas encore disponible au kiosque.",
+      "no_kiosk": "Aucun kiosque rattaché à votre compte."
+    }
   }
 }

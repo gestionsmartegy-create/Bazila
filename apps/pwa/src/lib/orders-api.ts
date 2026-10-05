@@ -1,0 +1,162 @@
+import type { FulfilmentMode, OrderStatus, PaymentMethod, ProductCategory } from '@bazila/shared';
+import { api } from './api.js';
+import type { KioskDto } from './cart-api.js';
+import { getAccessToken } from './session.js';
+
+const auth = () => ({ Authorization: `Bearer ${getAccessToken() ?? ''}` });
+
+export interface OrderItemDto {
+  id: string;
+  productId: string | null;
+  producerId: string;
+  productName: string;
+  category: ProductCategory;
+  qtyKg: number;
+  unitPricePerKg: number;
+  lineTotalFcfa: number;
+  negotiated: boolean;
+}
+export interface OrderDto {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  mode: FulfilmentMode;
+  paymentMethod: PaymentMethod;
+  subtotalFcfa: number;
+  deliveryFeeFcfa: number;
+  totalFcfa: number;
+  itemCount: number;
+  etaLabel: string | null;
+  active: boolean;
+  items: OrderItemDto[];
+  createdAt: string;
+  confirmedAt: string | null;
+  deliveredAt: string | null;
+}
+export interface OrderDetail extends OrderDto {
+  address: {
+    line: string;
+    landmark: string | null;
+    lat: number | null;
+    lng: number | null;
+    contactPhone: string | null;
+  } | null;
+  kiosk: KioskDto | null;
+  agent: { name: string; phone: string | null } | null;
+  buyer: { id: string; name: string; phone: string | null };
+  producers: { id: string; name: string; phone: string | null }[];
+  events: { status: OrderStatus; note: string | null; at: string }[];
+  payment: {
+    id: string;
+    provider: string;
+    status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+    launchUrl: string | null;
+    amountFcfa: number;
+  } | null;
+}
+export type OrdersFilter = 'all' | 'active' | 'done' | 'cancelled';
+
+export const checkout = (method: PaymentMethod) =>
+  api<{ order: OrderDetail; launchUrl: string | null; paymentId: string | null }>(
+    '/v1/me/orders/checkout',
+    { json: { method }, headers: auth() },
+  );
+export const getOrders = (status: OrdersFilter = 'all') =>
+  api<{ items: OrderDto[]; counts: Record<OrdersFilter, number> }>(
+    `/v1/me/orders?status=${status}`,
+    { headers: auth() },
+  );
+export const getOrder = (id: string) =>
+  api<OrderDetail>(`/v1/me/orders/${id}`, { headers: auth() });
+export const cancelOrder = (id: string) =>
+  api<OrderDetail>(`/v1/me/orders/${id}/cancel`, { method: 'POST', headers: auth() });
+export const payAgain = (id: string) =>
+  api<{ paymentId: string; launchUrl: string | null }>(`/v1/me/orders/${id}/pay`, {
+    method: 'POST',
+    headers: auth(),
+  });
+export const getMockPayment = (paymentId: string) =>
+  api<{ id: string; amountFcfa: number; reference: string; status: string; orderId: string }>(
+    `/v1/payments/mock/${paymentId}`,
+    { headers: auth() },
+  );
+export const settleMockPayment = (
+  paymentId: string,
+  outcome: 'succeeded' | 'failed' | 'cancelled',
+) =>
+  api<{ orderId: string; status: OrderStatus; redirect: string }>(
+    `/v1/payments/mock/${paymentId}/settle`,
+    { json: { outcome }, headers: auth() },
+  );
+// Producteur
+export const getProducerOrders = () =>
+  api<{ items: OrderDetail[] }>('/v1/me/producer/orders', { headers: auth() }).then((r) => r.items);
+export const getProducerOrder = (id: string) =>
+  api<OrderDetail>(`/v1/me/producer/orders/${id}`, { headers: auth() });
+export const setProducerOrderStatus = (
+  id: string,
+  body: {
+    status: 'preparing' | 'in_transit' | 'delivered';
+    agentName?: string;
+    agentPhone?: string;
+    etaLabel?: string;
+  },
+) => api<OrderDetail>(`/v1/me/producer/orders/${id}/status`, { json: body, headers: auth() });
+// Franchisé
+export const getKioskOrders = () =>
+  api<{ kiosk: KioskDto | null; items: OrderDetail[] }>('/v1/me/franchise/orders', {
+    headers: auth(),
+  });
+export const markOrderReady = (id: string) =>
+  api<OrderDetail>(`/v1/me/franchise/orders/${id}/ready`, { method: 'POST', headers: auth() });
+export const pickupByCode = (code: string) =>
+  api<OrderDetail>('/v1/me/franchise/pickup', { json: { code }, headers: auth() });
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  pending_payment: 'En attente de paiement',
+  confirmed: 'Confirmée',
+  preparing: 'En préparation',
+  in_transit: 'En livraison',
+  ready_for_pickup: 'Disponible au kiosque',
+  delivered: 'Livrée',
+  picked_up: 'Récupérée',
+  cancelled: 'Annulée',
+  disputed: 'Litige',
+};
+export const STATUS_BADGE: Record<OrderStatus, string> = {
+  pending_payment: 'bg-gold-soft text-ink',
+  confirmed: 'bg-primary-soft text-primary-dark',
+  preparing: 'bg-primary-soft text-primary-dark',
+  in_transit: 'bg-info-soft text-info',
+  ready_for_pickup: 'bg-gold-soft text-ink',
+  delivered: 'bg-primary text-white',
+  picked_up: 'bg-primary text-white',
+  cancelled: 'bg-destructive-soft text-destructive',
+  disputed: 'bg-destructive-soft text-destructive',
+};
+export const STATUS_ICON: Partial<Record<OrderStatus, string>> = {
+  in_transit: '🚚',
+  delivered: '✓',
+  picked_up: '✓',
+  cancelled: '✗',
+  ready_for_pickup: '🏪',
+  preparing: '📦',
+  confirmed: '✓',
+  pending_payment: '⏳',
+};
+export const METHOD_LABEL: Record<PaymentMethod, string> = {
+  wave: 'Wave',
+  cash_on_delivery: 'Paiement à la livraison',
+  orange_money: 'Orange Money',
+  free_money: 'Free Money',
+};
+
+/** « Aujourd'hui », « Hier », « 20 déc. » */
+export function relativeDate(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (d.toDateString() === now.toDateString()) return "Aujourd'hui";
+  if (d.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+export const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });

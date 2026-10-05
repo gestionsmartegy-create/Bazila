@@ -9,7 +9,7 @@ export function ProducerTabBar() {
     { to: '/home', icon: '🏠', label: t('tabs.home') },
     { to: '/producer/products', icon: '📦', label: t('ptabs.products') },
     { to: '/producer/offers', icon: '🤝', label: t('ptabs.offers') },
-    { to: '/producer/revenue', icon: '💰', label: t('ptabs.revenue') },
+    { to: '/producer/orders', icon: '🧺', label: t('ptabs.sales') },
     { to: '/profile', icon: '👤', label: t('tabs.profile') },
   ] as const;
   return (

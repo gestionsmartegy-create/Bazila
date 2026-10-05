@@ -26,6 +26,10 @@ const Env = z.object({
   /** Jours de validité d'un appareil mémorisé. */
   REMEMBER_DAYS: z.coerce.number().int().positive().default(30),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  /** Encaisseur : `mock` (simulateur, dev/staging) ou `wave` (Wave Business, clés obligatoires). */
+  PAYMENT_PROVIDER: z.enum(['mock', 'wave']).default('mock'),
+  WAVE_API_KEY: z.string().optional(),
+  WAVE_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof Env>;
@@ -36,6 +40,10 @@ if (env.NODE_ENV === 'production') {
     throw new Error('OTP_PEPPER et JWT_SECRET doivent être définis en production');
   }
   if (env.OTP_EXPOSE_CODE) throw new Error('OTP_EXPOSE_CODE est interdit en production');
+  if (env.PAYMENT_PROVIDER === 'mock')
+    throw new Error('PAYMENT_PROVIDER=mock est interdit en production');
+  if (!env.WAVE_API_KEY || !env.WAVE_WEBHOOK_SECRET)
+    throw new Error('WAVE_API_KEY et WAVE_WEBHOOK_SECRET sont obligatoires en production');
   if (env.SMS_PROVIDER === 'console')
     throw new Error(
       'SMS_PROVIDER=console est interdit en production (les codes OTP seraient journalisés)',

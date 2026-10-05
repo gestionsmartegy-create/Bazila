@@ -43,6 +43,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /v1/catalog/products/:id': 'catalogue public',
   'GET /v1/catalog/products/:id/photos/:index': 'photos produit publiques',
   'GET /v1/kiosks': 'points de retrait publics',
+  'POST /v1/payments/wave/webhook': 'webhook Wave : signature HMAC vérifiée, rate-limité',
 };
 
 describe('sécurité des routes', () => {

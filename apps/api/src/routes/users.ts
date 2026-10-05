@@ -21,6 +21,7 @@ export interface UsersRoutesOptions {
   sessions: SessionStore;
   jwtSecret: string;
   settings?: import('../admin/settings.js').SettingsService;
+  paymentProvider?: 'mock' | 'wave';
 }
 
 const Name = z.string().trim().min(2).max(60);
@@ -405,6 +406,8 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
       negotiationMinKg: s.negotiationMinKg,
       deliveryFeeFcfa: s.deliveryFeeFcfa,
       withdrawalCapWithoutKycFcfa: s.withdrawalCapWithoutKycFcfa,
+      cashOnDeliveryCapFcfa: s.cashOnDeliveryCapFcfa,
+      paymentProvider: opts.paymentProvider ?? 'mock',
     };
   });
 };
