@@ -43,11 +43,12 @@ export class DrizzleProducerRepo implements ProducerRepo {
     return (await this.catalog.findById(row!.id))!;
   }
   async update(id: string, producerId: string, patch: ProductPatch) {
-    const { photoKeys, name, ...rest } = patch;
+    const { photoKeys, name, ratingAvgX10, ...rest } = patch;
     await this.db
       .update(products)
       .set({
         ...rest,
+        ...(ratingAvgX10 !== undefined ? { ratingAvg: ratingAvgX10 } : {}),
         ...(name !== undefined ? { name, searchName: normalize(name) } : {}),
         ...(photoKeys !== undefined ? { photoKeys: JSON.stringify(photoKeys) } : {}),
         updatedAt: new Date(),

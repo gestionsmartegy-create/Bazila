@@ -40,6 +40,9 @@ import { PaymentReturnScreen } from './orders/PaymentReturnScreen.js';
 import { OrderTrackingScreen } from './orders/OrderTrackingScreen.js';
 import { ProducerOrdersScreen } from './orders/ProducerOrdersScreen.js';
 import { FranchiseOrdersScreen } from './orders/FranchiseOrdersScreen.js';
+import { RateOrderScreen } from './orders/RateOrderScreen.js';
+import { ProducerRevenueScreen } from './revenue/ProducerRevenueScreen.js';
+import { WithdrawScreen } from './revenue/WithdrawScreen.js';
 import { AddressesScreen } from './cart/AddressesScreen.js';
 import { AddressFormScreen } from './cart/AddressFormScreen.js';
 import { ProducerDashboard } from './producer/ProducerDashboard.js';
@@ -47,7 +50,6 @@ import { MyProductsScreen } from './producer/MyProductsScreen.js';
 import { ProductPhotoStep } from './producer/ProductPhotoStep.js';
 import { ProductQuantityStep } from './producer/ProductQuantityStep.js';
 import { ProductConfirmStep } from './producer/ProductConfirmStep.js';
-import { ProducerPlaceholder } from './producer/ProducerPlaceholder.js';
 import { BuyerOfferScreen } from './offers/BuyerOfferScreen.js';
 import { MarketScreen } from './market/MarketScreen.js';
 import { NotificationsScreen } from './notifications/NotificationsScreen.js';
@@ -313,7 +315,7 @@ const producerLabelRoute = createRoute({
 const producerRevenueRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/producer/revenue',
-  component: () => <ProducerPlaceholder kind="revenue" />,
+  component: ProducerRevenueScreen,
 });
 
 const adminKycRoute = createRoute({
@@ -398,6 +400,16 @@ const producerOrderDetailRoute = createRoute({
   path: '/producer/orders/$id',
   component: ProducerOrdersScreen,
 });
+const producerWithdrawRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/withdraw',
+  component: WithdrawScreen,
+});
+const orderReviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders/$id/review',
+  component: RateOrderScreen,
+});
 const routeTree = rootRoute.addChildren([
   indexRoute,
   roleRoute,
@@ -456,6 +468,8 @@ const routeTree = rootRoute.addChildren([
   franchiseReportsRoute,
   producerLabelRoute,
   producerRevenueRoute,
+  producerWithdrawRoute,
+  orderReviewRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

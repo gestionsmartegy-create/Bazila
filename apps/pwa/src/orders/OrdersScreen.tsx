@@ -99,7 +99,15 @@ export function OrdersScreen() {
                 </button>
                 <div className="mt-2 flex items-center justify-between">
                   {o.status === 'delivered' || o.status === 'picked_up' ? (
-                    <span className="text-caption text-gold">⭐ {t('orders.rateSoon')}</span>
+                    <button
+                      type="button"
+                      className="text-caption font-bold text-gold"
+                      onClick={() =>
+                        void navigate({ to: '/orders/$id/review', params: { id: o.id } })
+                      }
+                    >
+                      ⭐ {t('orders.rate')}
+                    </button>
                   ) : (
                     <span />
                   )}

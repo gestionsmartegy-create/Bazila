@@ -47,7 +47,11 @@ export function ProducerDashboard() {
         </div>
       </header>
 
-      <section className="mt-4 rounded-card bg-primary-dark px-5 py-4 text-white shadow-card">
+      <button
+        type="button"
+        onClick={() => void navigate({ to: '/producer/revenue' })}
+        className="mt-4 w-full rounded-card bg-primary-dark px-5 py-4 text-left text-white shadow-card"
+      >
         <p className="text-caption text-white/80">{t('pdash.balance')}</p>
         <div className="mt-1 flex items-end justify-between">
           <p className="text-price leading-none">
@@ -60,7 +64,7 @@ export function ProducerDashboard() {
               : t('pdash.noSalesYet')}
           </span>
         </div>
-      </section>
+      </button>
 
       <Button
         className="mt-4"

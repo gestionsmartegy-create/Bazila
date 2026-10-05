@@ -26,6 +26,8 @@ export interface ProductPatch {
   pickupAvailable?: boolean;
   photoKeys?: string[];
   status?: ProductRecord['status'];
+  ratingAvgX10?: number | null;
+  ratingCount?: number;
 }
 
 export interface ProducerRepo {
