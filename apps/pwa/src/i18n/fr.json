@@ -856,5 +856,9 @@
     "slot": "Créneau souhaité",
     "slotHint": "Un agent BAZILA passe au kiosque pour valider l'installation (environ 30 min).",
     "confirmVisit": "Confirmer · {{slot}}"
+  },
+  "update": {
+    "available": "Une nouvelle version de BAZILA est disponible.",
+    "now": "Mettre à jour"
   }
 }
