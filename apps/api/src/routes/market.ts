@@ -16,6 +16,7 @@ export interface MarketRoutesOptions {
   users: UsersRepo;
   jwtSecret: string;
   notify?: import('../notifications/repo.js').Notifier;
+  orders?: import('../orders/repo.js').OrdersRepo;
 }
 
 /** Les produits « suivis » sont ceux que l'utilisateur vend (producteur) ; les autres suivent. */
@@ -178,7 +179,11 @@ export const marketRoutes: FastifyPluginAsyncZod<MarketRoutesOptions> = async (a
       : null;
     return labelStatus({
       kycApproved: u.kycStatus === 'approved',
-      salesCount: 0, // branché sur les commandes livrées (US-PROD-009)
+      salesCount: opts.orders
+        ? (await opts.orders.listForProducer(userId)).filter(
+            (o) => o.status === 'delivered' || o.status === 'picked_up',
+          ).length
+        : 0,
       ratingX10,
       certified: mine.some((p) => p.producer.isCertified),
       progress: await opts.market.getLabel(userId),

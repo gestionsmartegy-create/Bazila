@@ -177,7 +177,19 @@ export function ProducerOrdersScreen() {
   };
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-bg px-page safe-top">
-      <ScreenHeader title={t('porders.title')} onBack={() => void navigate({ to: '/home' })} />
+      <ScreenHeader
+        title={t('porders.title')}
+        onBack={() => void navigate({ to: '/home' })}
+        right={
+          <button
+            type="button"
+            className="text-caption font-bold text-primary"
+            onClick={() => void navigate({ to: '/producer/revenue' })}
+          >
+            💰 {t('revenue.title')}
+          </button>
+        }
+      />
       {q.data && items.length === 0 ? (
         <div className="mt-16 text-center text-ink-secondary">
           <p className="text-4xl" aria-hidden>

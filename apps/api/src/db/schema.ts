@@ -560,3 +560,53 @@ export const payments = pgTable(
   },
   (t) => [index('payments_order_idx').on(t.orderId)],
 );
+
+/** Évaluation d'une commande livrée (US-ACH-012) : une par commande, modifiable 7 jours. */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .unique()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    buyerId: uuid('buyer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+    rating: integer('rating').notNull(), // 1..5
+    quality: integer('quality'),
+    quantity: integer('quantity'),
+    freshness: integer('freshness'),
+    comment: text('comment'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('reviews_producer_idx').on(t.producerId),
+    index('reviews_product_idx').on(t.productId),
+  ],
+);
+
+/** Retraits de gains vers mobile money (US-PROD-011) : Wave Payout au réel, simulé en staging. */
+export const withdrawals = pgTable(
+  'withdrawals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    amountFcfa: integer('amount_fcfa').notNull(),
+    feeFcfa: integer('fee_fcfa').notNull().default(0),
+    destinationKind: text('destination_kind').notNull().default('wave'), // wave | orange_money | bank
+    destinationPhone: text('destination_phone').notNull(),
+    status: text('status').notNull().default('pending'), // pending | done | failed
+    providerRef: text('provider_ref'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+  },
+  (t) => [index('withdrawals_user_idx').on(t.userId, t.createdAt)],
+);

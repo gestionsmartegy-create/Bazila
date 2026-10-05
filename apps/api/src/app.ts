@@ -30,6 +30,13 @@ import { DrizzleOrdersRepo } from './orders/repo.drizzle.js';
 import { MemoryOrdersRepo, type OrdersRepo } from './orders/repo.js';
 import { OrderService } from './orders/service.js';
 import { MockPaymentProvider, WaveProvider, type PaymentProvider } from './payments/provider.js';
+import { MockPayoutProvider, WavePayoutProvider, type PayoutProvider } from './payments/payout.js';
+import { revenueRoutes } from './routes/revenue.js';
+import { reviewsRoutes } from './routes/reviews.js';
+import { DrizzleWithdrawalsRepo } from './revenue/repo.drizzle.js';
+import { MemoryWithdrawalsRepo, type WithdrawalsRepo } from './revenue/repo.js';
+import { DrizzleReviewsRepo } from './reviews/repo.drizzle.js';
+import { MemoryReviewsRepo, type ReviewsRepo } from './reviews/repo.js';
 import { DrizzleFranchiseRepo } from './franchise/repo.drizzle.js';
 import { MemoryFranchiseRepo, type FranchiseRepo } from './franchise/repo.js';
 import { DrizzleAdminRepo } from './admin/repo.drizzle.js';
@@ -79,6 +86,9 @@ export interface AppOptions {
   franchiseRepo?: FranchiseRepo;
   ordersRepo?: OrdersRepo;
   paymentProvider?: PaymentProvider;
+  payoutProvider?: PayoutProvider;
+  withdrawalsRepo?: WithdrawalsRepo;
+  reviewsRepo?: ReviewsRepo;
 }
 
 declare module 'fastify' {
@@ -109,6 +119,9 @@ export async function buildApp({
   franchiseRepo,
   ordersRepo,
   paymentProvider,
+  payoutProvider,
+  withdrawalsRepo,
+  reviewsRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -256,6 +269,7 @@ export async function buildApp({
     market,
     catalog,
     settings,
+    orders: ordersStore,
     producer,
     users,
     jwtSecret: env.JWT_SECRET,
@@ -309,6 +323,35 @@ export async function buildApp({
     franchise: franchiseStore,
     payments,
     service: orderService,
+    jwtSecret: env.JWT_SECRET,
+  });
+  const payout: PayoutProvider =
+    payoutProvider ??
+    (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY
+      ? new WavePayoutProvider(env.WAVE_API_KEY)
+      : new MockPayoutProvider());
+  const withdrawalsStore: WithdrawalsRepo =
+    withdrawalsRepo ?? (db ? new DrizzleWithdrawalsRepo(db) : new MemoryWithdrawalsRepo());
+  await app.register(revenueRoutes, {
+    prefix: '/v1',
+    orders: ordersStore,
+    withdrawals: withdrawalsStore,
+    users,
+    settings,
+    payout,
+    notify,
+    sms: smsProvider,
+    jwtSecret: env.JWT_SECRET,
+  });
+  const reviewsStore: ReviewsRepo =
+    reviewsRepo ?? (db ? new DrizzleReviewsRepo(db) : new MemoryReviewsRepo());
+  await app.register(reviewsRoutes, {
+    prefix: '/v1',
+    reviews: reviewsStore,
+    orders: ordersStore,
+    producer,
+    users,
+    notify,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminRoutes, {

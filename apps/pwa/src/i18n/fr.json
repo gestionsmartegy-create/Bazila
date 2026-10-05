@@ -408,7 +408,7 @@
     },
     "multi": "{{name}} + {{n}} autre(s)",
     "details": "Détails",
-    "rateSoon": "Évaluer (bientôt)"
+    "rate": "Évaluer"
   },
   "addresses": {
     "title": "Mes adresses",
@@ -539,10 +539,6 @@
     "offers": {
       "title": "Offres reçues",
       "soon": "Les offres des acheteurs arriveront ici (US-PROD-007)."
-    },
-    "revenue": {
-      "title": "Mes revenus",
-      "soon": "Vos revenus et retraits arriveront ici (US-PROD-009 à 011)."
     }
   },
   "offer": {
@@ -989,7 +985,8 @@
         "ready_for_pickup": "Disponible au kiosque",
         "picked_up": "Récupéré"
       }
-    }
+    },
+    "rate": "Évaluer cette commande"
   },
   "porders": {
     "title": "Mes ventes",
@@ -1036,5 +1033,82 @@
       "not_ready": "Commande pas encore disponible au kiosque.",
       "no_kiosk": "Aucun kiosque rattaché à votre compte."
     }
+  },
+  "revenue": {
+    "title": "Mes revenus",
+    "total": "Total encaissé ({{year}})",
+    "vsPrevYear": "vs {{y}}",
+    "netNote": "Montants nets, après commission BAZILA ({{pct}} %)",
+    "balance": "Disponible",
+    "pending": "En attente",
+    "month": "Ce mois",
+    "withdraw": "Retirer mes gains",
+    "tab": {
+      "overview": "Vue d'ensemble",
+      "transactions": "Transactions"
+    },
+    "monthly": "Évolution mensuelle",
+    "last6": "Revenus par mois (milliers FCFA)",
+    "last6Hint": "6 derniers mois · tap sur une barre pour filtrer les transactions",
+    "recent": "Dernières transactions",
+    "empty": "Aucune vente livrée pour le moment.",
+    "kiosk": "Kiosque",
+    "withdrawals": "Mes retraits",
+    "wstatus": {
+      "pending": "En cours",
+      "done": "Effectué",
+      "failed": "Échoué"
+    },
+    "filterProduct": "Produit",
+    "filterBuyer": "Acheteur",
+    "filterMonth": "Mois",
+    "allMonths": "Tous",
+    "txTotal": "{{n}} transaction(s) · {{total}} net",
+    "noTx": "Aucune transaction pour ces filtres."
+  },
+  "withdraw": {
+    "title": "Retirer mes gains",
+    "amount": "Montant à retirer",
+    "all": "Tout",
+    "to": "Vers",
+    "dest": {
+      "wave": "Wave",
+      "orange_money": "Orange Money",
+      "bank": "Compte bancaire"
+    },
+    "fee": "Frais de retrait",
+    "cta": "Retirer {{amount}}",
+    "pinNote": "Confirmation par votre code PIN",
+    "noPin": "Définissez un code PIN dans votre profil pour retirer.",
+    "kycCap": "Sans vérification d'identité, retraits plafonnés à {{cap}} par mois (reste {{left}}).",
+    "verify": "Vérifier mon identité",
+    "confirmTitle": "Confirmer le retrait",
+    "confirmHint": "Entrez votre code PIN pour retirer {{amount}} vers Wave {{phone}}.",
+    "wrongPin": "Code PIN incorrect",
+    "done": "Retrait de {{amount}} effectué ✓ (SMS de confirmation envoyé)",
+    "pending": "Retrait en cours : vous serez prévenu par SMS.",
+    "errors": {
+      "invalid_amount": "Montant invalide (pas de 5 000 FCFA).",
+      "insufficient_balance": "Solde insuffisant.",
+      "kyc_cap": "Plafond mensuel sans KYC atteint : vérifiez votre identité pour retirer plus.",
+      "producer_only": "Réservé aux producteurs."
+    }
+  },
+  "rate": {
+    "title": "Évaluer ma commande",
+    "deliveredOn": "Livré le {{d}}",
+    "overall": "Note globale",
+    "sub": {
+      "quality": "Qualité du produit",
+      "quantity": "Respect de la quantité",
+      "freshness": "Fraîcheur à la livraison"
+    },
+    "comment": "Commentaire (facultatif)",
+    "commentPlaceholder": "Dites-en plus aux autres acheteurs…",
+    "send": "Envoyer mon évaluation",
+    "update": "Mettre à jour mon évaluation",
+    "sent": "Merci ! Votre évaluation est enregistrée.",
+    "error": "Impossible d'enregistrer l'évaluation.",
+    "locked": "Évaluation modifiable pendant 7 jours après l'envoi."
   }
 }

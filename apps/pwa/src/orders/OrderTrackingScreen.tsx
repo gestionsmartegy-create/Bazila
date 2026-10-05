@@ -303,6 +303,17 @@ export function OrderTrackingScreen() {
         </p>
       </section>
 
+      {o.status === 'delivered' || o.status === 'picked_up' ? (
+        <div className="mx-page mt-4">
+          <Button
+            icon="⭐"
+            className="!bg-gold"
+            onClick={() => void navigate({ to: '/orders/$id/review', params: { id } })}
+          >
+            {t('track.rate')}
+          </Button>
+        </div>
+      ) : null}
       {o.status === 'confirmed' || o.status === 'pending_payment' ? (
         <div className="mx-page mt-4 pb-4">
           <Button
