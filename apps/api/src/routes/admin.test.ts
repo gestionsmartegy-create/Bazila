@@ -102,6 +102,8 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     expect(
       (await app.inject({ method: 'GET', url: '/v1/admin/users', headers: buyer })).statusCode,
     ).toBe(403);
+    const ok = await app.inject({ method: 'GET', url: '/v1/admin/dashboard', headers: admin });
+    expect(ok.headers['cache-control']).toBe('private, no-store');
   });
 
   it('file KYC : dossier soumis → prioritaire → approbation notifiée et journalisée', async () => {

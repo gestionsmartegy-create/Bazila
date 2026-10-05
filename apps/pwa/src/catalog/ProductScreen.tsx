@@ -201,6 +201,9 @@ export function ProductScreen() {
           onClick={() => {
             void addToCart(p, q);
             toast(t('product.added', { q, name: p.name }));
+            // L'ajout clôt l'action sur ce produit : retour à l'écran précédent (demande du propriétaire, #3)
+            if (history.length > 1) history.back();
+            else void navigate({ to: '/home' });
           }}
         >
           {t('catalog.addToCart')}
