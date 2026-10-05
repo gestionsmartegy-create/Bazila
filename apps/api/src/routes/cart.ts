@@ -2,14 +2,15 @@ import { DEFAULT_SETTINGS, SenegalMobile } from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth } from '../auth/guards.js';
-import { distanceKm, type Address, type CartRepo, type Kiosk } from '../cart/repo.js';
+import type { CartRepo } from '../cart/repo.js';
+import { addressDto, buildCart as buildCartFn, kioskDto } from '../cart/build.js';
 import type { CatalogRepo } from '../catalog/repo.js';
-import { toCard } from './catalog.js';
 
 export interface CartRoutesOptions {
   cart: CartRepo;
   catalog: CatalogRepo;
   jwtSecret: string;
+  settings?: import('../admin/settings.js').SettingsService;
 }
 
 const AddressBody = z.object({
@@ -21,12 +22,6 @@ const AddressBody = z.object({
   lng: z.number().min(-180).max(180).nullable().optional(),
   contactPhone: SenegalMobile.nullable().optional(),
   isDefault: z.boolean().optional(),
-});
-
-const addressDto = (a: Address) => ({ ...a, createdAt: a.createdAt.toISOString() });
-const kioskDto = (k: Kiosk, from?: { lat: number; lng: number }) => ({
-  ...k,
-  distanceKm: from ? Math.round(distanceKm(from.lat, from.lng, k.lat, k.lng) * 10) / 10 : null,
 });
 
 export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, opts) => {
@@ -108,64 +103,15 @@ export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, 
   );
 
   // ---- US-ACH-005 · Panier
-  const buildCart = async (userId: string) => {
-    const meta = await opts.cart.getCart(userId);
-    const items = await opts.cart.listItems(userId);
-    const lines = [];
-    const unavailable: string[] = [];
-    let subtotal = 0;
-    for (const it of items) {
-      const p = await opts.catalog.findById(it.productId);
-      if (!p || p.status !== 'active') {
-        unavailable.push(it.productId);
-        continue;
-      }
-      const qty = Math.min(it.qtyKg, Math.max(0, p.quantityKg));
-      if (qty <= 0) unavailable.push(p.id);
-      // Prix négocié (US-ACH-011) : valable 24 h après acceptation, sinon retour au prix catalogue
-      const negotiated =
-        it.negotiatedPricePerKg && it.negotiatedUntil && it.negotiatedUntil > new Date()
-          ? it.negotiatedPricePerKg
-          : null;
-      const unitPricePerKg = negotiated ?? p.pricePerKg;
-      const lineTotal = qty * unitPricePerKg;
-      subtotal += lineTotal;
-      lines.push({
-        product: toCard(p),
-        qtyKg: it.qtyKg,
-        qtyAvailableKg: p.quantityKg,
-        capped: qty !== it.qtyKg,
-        unitPricePerKg,
-        negotiated: negotiated !== null,
-        negotiatedUntil:
-          negotiated !== null && it.negotiatedUntil ? it.negotiatedUntil.toISOString() : null,
-        lineTotal,
-      });
-    }
-    const addresses = await opts.cart.listAddresses(userId);
-    const address =
-      (meta.addressId ? addresses.find((a) => a.id === meta.addressId) : undefined) ??
-      addresses.find((a) => a.isDefault) ??
-      null;
-    const kiosk = meta.kioskId ? await opts.cart.findKiosk(meta.kioskId) : null;
-    const deliveryFee =
-      meta.mode === 'delivery' && lines.length ? DEFAULT_SETTINGS.deliveryFeeFcfa : 0;
-    return {
-      mode: meta.mode,
-      address: address ? addressDto(address) : null,
-      kiosk: kiosk ? kioskDto(kiosk) : null,
-      lines,
-      unavailable,
-      summary: {
-        subtotal,
-        deliveryFee,
-        total: subtotal + deliveryFee,
-        itemCount: lines.reduce((n, l) => n + l.qtyKg, 0),
-      },
-      deliveryDelay: '24–48h',
-      pickupDelay: 'Dès demain',
-    };
+  const deps = {
+    cart: opts.cart,
+    catalog: opts.catalog,
+    deliveryFeeFcfa: async () =>
+      opts.settings
+        ? (await opts.settings.get()).deliveryFeeFcfa
+        : DEFAULT_SETTINGS.deliveryFeeFcfa,
   };
+  const buildCart = (userId: string) => buildCartFn(deps, userId);
 
   app.get('/me/cart', { preHandler: guard }, async (req) => buildCart(getAuth(req).userId));
   app.put(

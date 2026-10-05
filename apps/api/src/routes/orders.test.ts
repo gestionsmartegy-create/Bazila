@@ -1,0 +1,532 @@
+import { createHmac } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../app.js';
+import { MemoryOtpStore } from '../auth/otp-store.js';
+import { MemorySessionStore } from '../auth/session-store.js';
+import { signOnboardingToken } from '../auth/tokens.js';
+import { MemoryCartRepo } from '../cart/repo.js';
+import { MemoryCatalogRepo, normalize, type ProductRecord } from '../catalog/repo.js';
+import { MemoryFranchiseRepo } from '../franchise/repo.js';
+import { MemoryNotificationsRepo } from '../notifications/repo.js';
+import { MemoryOrdersRepo } from '../orders/repo.js';
+import { WaveProvider } from '../payments/provider.js';
+import { MemoryProducerRepo } from '../producer/repo.memory.js';
+import { MemoryStorage } from '../storage/s3.js';
+import { MemoryUsersRepo } from '../users/repo.js';
+
+const env = {
+  NODE_ENV: 'test' as const,
+  PORT: 0,
+  HOST: '127.0.0.1',
+  API_PUBLIC_URL: 'http://localhost:3001',
+  PWA_PUBLIC_URL: 'http://localhost:5173',
+  SMS_PROVIDER: 'console' as const,
+  LOG_LEVEL: 'error' as const,
+  OTP_PEPPER: 'test-pepper-test-pepper-test-pepper-test',
+  JWT_SECRET: 'test-jwt-secret-test-jwt-secret-test-jwt',
+  OTP_EXPOSE_CODE: true,
+  S3_REGION: 'garage',
+  S3_BUCKET: 'bazila',
+  REMEMBER_DAYS: 30,
+  PAYMENT_PROVIDER: 'mock' as const,
+};
+const users = new MemoryUsersRepo();
+const catalog = new MemoryCatalogRepo([]);
+const kiosk = {
+  id: 'k1',
+  name: 'Kiosque BAZILA Parcelles',
+  address: 'Rue 10',
+  commune: 'Parcelles Assainies',
+  region: 'dakar' as const,
+  lat: 14.76,
+  lng: -17.42,
+  openingHours: '7h–20h',
+  phone: '+221770000201',
+  isActive: true,
+};
+const cartRepo = new MemoryCartRepo([kiosk]);
+const franchiseRepo = new MemoryFranchiseRepo([{ ...kiosk, franchiseeId: null }]);
+const ordersRepo = new MemoryOrdersRepo();
+const inbox = new MemoryNotificationsRepo();
+const sent: string[] = [];
+
+describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', () => {
+  const appP = buildApp({
+    env,
+    logger: false,
+    otpStore: new MemoryOtpStore(),
+    sms: { send: async (_to, m) => void sent.push(m) },
+    usersRepo: users,
+    storage: new MemoryStorage(),
+    sessionStore: new MemorySessionStore(),
+    catalogRepo: catalog,
+    cartRepo,
+    producerRepo: new MemoryProducerRepo(catalog, users),
+    franchiseRepo,
+    ordersRepo,
+    notificationsRepo: inbox,
+  });
+  let buyer: Record<string, string> = {},
+    producer: Record<string, string> = {},
+    franchise: Record<string, string> = {},
+    producerId = '';
+  const reg = async (phone: string, first: string, role: string) => {
+    const app = await appP;
+    const onb = await signOnboardingToken({ phone, isNewUser: true }, env.JWT_SECRET);
+    const r = await app.inject({
+      method: 'POST',
+      url: '/v1/register',
+      headers: { authorization: `Bearer ${onb}` },
+      payload: { firstName: first, lastName: 'Test', language: 'fr', role },
+    });
+    return {
+      auth: { authorization: `Bearer ${r.json().accessToken}` },
+      id: r.json().user.id as string,
+    };
+  };
+  beforeAll(async () => {
+    const app = await appP;
+    await app.ready();
+    const b = await reg('+221776000001', 'Fatou', 'acheteur');
+    buyer = b.auth;
+    const p = await reg('+221776000002', 'Modou', 'producteur');
+    producer = p.auth;
+    producerId = p.id;
+    const f = await reg('+221776000003', 'Awa', 'franchise');
+    franchise = f.auth;
+    franchiseRepo.kiosks[0]!.franchiseeId = f.id;
+    const mk = (id: string, name: string, price: number, qty: number): ProductRecord => ({
+      id,
+      producerId,
+      name,
+      searchName: normalize(name),
+      category: 'legumes',
+      description: null,
+      pricePerKg: price,
+      quantityKg: qty,
+      minOrderKg: 1,
+      deliveryAvailable: true,
+      pickupAvailable: true,
+      deliveryDelay: '24–48h',
+      photoKeys: [],
+      status: 'active',
+      ratingAvgX10: null,
+      ratingCount: 0,
+      createdAt: new Date(),
+      producer: {
+        id: producerId,
+        firstName: 'Modou',
+        lastName: 'Test',
+        region: 'dakar',
+        commune: 'Niayes',
+        isCertified: false,
+        isVerified: false,
+        memberSince: new Date(),
+        avatarKey: null,
+      },
+    });
+    catalog.products.push(
+      mk('p1', 'Tomates fraîches', 500, 100),
+      mk('p2', 'Oignons violets', 350, 50),
+    );
+    await app.inject({
+      method: 'POST',
+      url: '/v1/me/addresses',
+      headers: buyer,
+      payload: {
+        label: 'Maison',
+        type: 'home',
+        line: 'Villa 12, Cité Keur Gorgui, Dakar',
+        contactPhone: '+221771234567',
+        isDefault: true,
+      },
+    });
+  });
+  afterAll(async () => (await appP).close());
+  const setCart = async (
+    items: { productId: string; qtyKg: number }[],
+    mode: 'delivery' | 'pickup',
+  ) => {
+    const app = await appP;
+    await app.inject({ method: 'DELETE', url: '/v1/me/cart', headers: buyer });
+    await app.inject({
+      method: 'POST',
+      url: '/v1/me/cart/merge',
+      headers: buyer,
+      payload: { items },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: '/v1/me/cart',
+      headers: buyer,
+      payload: mode === 'pickup' ? { mode, kioskId: 'k1' } : { mode },
+    });
+  };
+
+  it('refuse un panier vide, le paiement à la livraison hors livraison et au-dessus du plafond', async () => {
+    const app = await appP;
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/orders/checkout',
+          headers: buyer,
+          payload: { method: 'wave' },
+        })
+      ).json().error,
+    ).toBe('cart_empty');
+    await setCart([{ productId: 'p1', qtyKg: 5 }], 'pickup');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/orders/checkout',
+          headers: buyer,
+          payload: { method: 'cash_on_delivery' },
+        })
+      ).json().error,
+    ).toBe('cod_delivery_only');
+    await setCart(
+      [
+        { productId: 'p1', qtyKg: 100 },
+        { productId: 'p2', qtyKg: 10 },
+      ],
+      'delivery',
+    ); // 50 000 + 3 500 + 1 500 > 50 000
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/orders/checkout',
+          headers: buyer,
+          payload: { method: 'cash_on_delivery' },
+        })
+      ).json().error,
+    ).toBe('cod_over_cap');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/orders/checkout',
+          headers: buyer,
+          payload: { method: 'orange_money' },
+        })
+      ).json().error,
+    ).toBe('method_unavailable');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/orders/checkout',
+          payload: { method: 'wave' },
+        })
+      ).statusCode,
+    ).toBe(401);
+  });
+
+  it('paiement à la livraison : commande confirmée, stock décrémenté, panier vidé, notifications + SMS', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p1', qtyKg: 10 }], 'delivery');
+    const r = await app.inject({
+      method: 'POST',
+      url: '/v1/me/orders/checkout',
+      headers: buyer,
+      payload: { method: 'cash_on_delivery' },
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const o = r.json().order;
+    expect(o).toMatchObject({
+      status: 'confirmed',
+      mode: 'delivery',
+      paymentMethod: 'cash_on_delivery',
+      subtotalFcfa: 5000,
+      deliveryFeeFcfa: 1500,
+      totalFcfa: 6500,
+      itemCount: 10,
+    });
+    expect(o.reference).toMatch(/^BZ-\d{4,}$/);
+    expect(o.address.line).toContain('Keur Gorgui');
+    expect(o.events.map((e: { status: string }) => e.status)).toEqual([
+      'pending_payment',
+      'confirmed',
+    ]);
+    expect((await catalog.findById('p1'))!.quantityKg).toBe(90);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/cart', headers: buyer })).json().lines,
+    ).toHaveLength(0);
+    expect(sent.at(-1)).toContain(o.reference);
+    const pin = (
+      await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })
+    ).json();
+    expect(pin.items[0]).toMatchObject({
+      title: 'Nouvelle commande 🛒',
+      link: `/producer/orders/${o.id}`,
+    });
+    // cycle producteur : préparation → livraison (agent) → livrée ; l'acheteur suit
+    const prep = await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: producer,
+      payload: { status: 'preparing' },
+    });
+    expect(prep.json().status).toBe('preparing');
+    const ship = await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: producer,
+      payload: {
+        status: 'in_transit',
+        agentName: 'Abdou Ndiaye',
+        agentPhone: '+221779876543',
+        etaLabel: '14h–16h',
+      },
+    });
+    expect(ship.json()).toMatchObject({
+      status: 'in_transit',
+      agent: { name: 'Abdou Ndiaye' },
+      etaLabel: '14h–16h',
+    });
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/me/producer/orders/${o.id}/status`,
+          headers: producer,
+          payload: { status: 'preparing' },
+        })
+      ).statusCode,
+    ).toBe(409);
+    const del = await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: producer,
+      payload: { status: 'delivered' },
+    });
+    expect(del.json().status).toBe('delivered');
+    const mine = (
+      await app.inject({ method: 'GET', url: '/v1/me/orders/' + o.id, headers: buyer })
+    ).json();
+    expect(mine.events.map((e: { status: string }) => e.status)).toEqual([
+      'pending_payment',
+      'confirmed',
+      'preparing',
+      'in_transit',
+      'delivered',
+    ]);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json().items[0]
+        .title,
+    ).toBe('Livrée');
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/orders?status=done', headers: buyer })).json()
+        .items,
+    ).toHaveLength(1);
+    // un autre utilisateur ne voit pas la commande
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/orders/' + o.id, headers: producer }))
+        .statusCode,
+    ).toBe(404);
+  });
+
+  it('Wave simulé : session de paiement, échec puis nouvelle tentative, succès idempotent, retrait au kiosque par code', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p2', qtyKg: 20 }], 'pickup');
+    const r = await app.inject({
+      method: 'POST',
+      url: '/v1/me/orders/checkout',
+      headers: buyer,
+      payload: { method: 'wave' },
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const { order: o, launchUrl, paymentId } = r.json();
+    expect(o.status).toBe('pending_payment');
+    expect(launchUrl).toBe(`http://localhost:5173/pay/mock/${paymentId}`);
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(50); // pas encore décrémenté
+    // écran portefeuille : refus
+    expect(
+      (
+        await app.inject({ method: 'GET', url: `/v1/payments/mock/${paymentId}`, headers: buyer })
+      ).json(),
+    ).toMatchObject({ amountFcfa: 7000, reference: o.reference });
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/v1/payments/mock/${paymentId}`,
+          headers: producer,
+        })
+      ).statusCode,
+    ).toBe(404);
+    const ko = await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'failed' },
+    });
+    expect(ko.json().status).toBe('pending_payment');
+    // nouvelle tentative → nouvelle session
+    const retry = await app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${o.id}/pay`,
+      headers: buyer,
+    });
+    expect(retry.json().paymentId).not.toBe(paymentId);
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${retry.json().paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    expect(ok.json().status).toBe('confirmed');
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(30);
+    // idempotence : second règlement sans effet, pas de double décrément
+    await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${retry.json().paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(30);
+    expect(
+      (await app.inject({ method: 'POST', url: `/v1/me/orders/${o.id}/pay`, headers: buyer }))
+        .statusCode,
+    ).toBe(409);
+    // producteur : préparé → en route ; kiosque : reçu → disponible ; code → récupéré
+    await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: producer,
+      payload: { status: 'preparing' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: producer,
+      payload: { status: 'in_transit' },
+    });
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/me/producer/orders/${o.id}/status`,
+          headers: producer,
+          payload: { status: 'delivered' },
+        })
+      ).statusCode,
+    ).toBe(409);
+    const queue = (
+      await app.inject({ method: 'GET', url: '/v1/me/franchise/orders', headers: franchise })
+    ).json();
+    expect(queue.kiosk.name).toBe('Kiosque BAZILA Parcelles');
+    expect(queue.items[0]).toMatchObject({ id: o.id, status: 'in_transit' });
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/franchise/pickup',
+          headers: franchise,
+          payload: { code: o.reference },
+        })
+      ).json().error,
+    ).toBe('not_ready');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/me/franchise/orders/${o.id}/ready`,
+          headers: franchise,
+        })
+      ).json().status,
+    ).toBe('ready_for_pickup');
+    expect(sent.at(-1)).toContain('disponible au kiosque');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/franchise/pickup',
+          headers: franchise,
+          payload: { code: 'BZ-0000' },
+        })
+      ).statusCode,
+    ).toBe(404);
+    const picked = await app.inject({
+      method: 'POST',
+      url: '/v1/me/franchise/pickup',
+      headers: franchise,
+      payload: { code: o.reference.toLowerCase() },
+    });
+    expect(picked.json().status).toBe('picked_up');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/me/franchise/pickup',
+          headers: franchise,
+          payload: { code: o.reference },
+        })
+      ).json().error,
+    ).toBe('already_used');
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/orders', headers: buyer })).json().counts,
+    ).toMatchObject({ all: 2, done: 2, active: 0 });
+  });
+
+  it('annulation acheteur : seulement avant préparation, stock restitué', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p1', qtyKg: 5 }], 'delivery');
+    const o = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'cash_on_delivery' },
+      })
+    ).json().order;
+    expect((await catalog.findById('p1'))!.quantityKg).toBe(85);
+    const c = await app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${o.id}/cancel`,
+      headers: buyer,
+    });
+    expect(c.json().status).toBe('cancelled');
+    expect((await catalog.findById('p1'))!.quantityKg).toBe(90);
+    expect(
+      (await app.inject({ method: 'POST', url: `/v1/me/orders/${o.id}/cancel`, headers: buyer }))
+        .statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await app.inject({ method: 'GET', url: '/v1/me/orders?status=cancelled', headers: buyer })
+      ).json().items,
+    ).toHaveLength(1);
+  });
+
+  it('webhook Wave : signature HMAC vérifiée, événements reconnus', () => {
+    const w = new WaveProvider('key', 'secret');
+    const body = JSON.stringify({
+      type: 'checkout.session.completed',
+      data: { id: 'cos_1', payment_status: 'succeeded' },
+    });
+    const t = '1700000000';
+    const v1 = createHmac('sha256', 'secret').update(`${t}${body}`).digest('hex');
+    expect(w.parseWebhook({ 'wave-signature': `t=${t},v1=${v1}` }, body)).toEqual({
+      providerRef: 'cos_1',
+      status: 'succeeded',
+    });
+    expect(w.parseWebhook({ 'wave-signature': `t=${t},v1=${'0'.repeat(64)}` }, body)).toBeNull();
+    expect(w.parseWebhook({}, body)).toBeNull();
+  });
+
+  it('webhook non signé refusé (401)', async () => {
+    const app = await appP;
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/payments/wave/webhook',
+          payload: { type: 'x', data: { id: 'y' } },
+        })
+      ).statusCode,
+    ).toBe(401);
+  });
+});

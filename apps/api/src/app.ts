@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from '@bazila/shared';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -24,6 +25,11 @@ import { marketRoutes } from './routes/market.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
 import { franchiseRoutes } from './routes/franchise.js';
+import { ordersRoutes } from './routes/orders.js';
+import { DrizzleOrdersRepo } from './orders/repo.drizzle.js';
+import { MemoryOrdersRepo, type OrdersRepo } from './orders/repo.js';
+import { OrderService } from './orders/service.js';
+import { MockPaymentProvider, WaveProvider, type PaymentProvider } from './payments/provider.js';
 import { DrizzleFranchiseRepo } from './franchise/repo.drizzle.js';
 import { MemoryFranchiseRepo, type FranchiseRepo } from './franchise/repo.js';
 import { DrizzleAdminRepo } from './admin/repo.drizzle.js';
@@ -71,6 +77,8 @@ export interface AppOptions {
   notificationsRepo?: NotificationsRepo;
   adminRepo?: AdminRepo;
   franchiseRepo?: FranchiseRepo;
+  ordersRepo?: OrdersRepo;
+  paymentProvider?: PaymentProvider;
 }
 
 declare module 'fastify' {
@@ -99,6 +107,8 @@ export async function buildApp({
   notificationsRepo,
   adminRepo,
   franchiseRepo,
+  ordersRepo,
+  paymentProvider,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -169,9 +179,10 @@ export async function buildApp({
   const db: Db | null = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
   if (!db) app.log.warn('DATABASE_URL absent : OTP en mémoire, aucun utilisateur persisté');
 
+  const smsProvider: SmsProvider = sms ?? new ConsoleSmsProvider(app.log);
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
-    sms: sms ?? new ConsoleSmsProvider(app.log),
+    sms: smsProvider,
     email: new ConsoleEmailProvider(app.log),
     pepper: env.OTP_PEPPER,
     webOtpDomain: new URL(env.PWA_PUBLIC_URL).host,
@@ -194,8 +205,6 @@ export async function buildApp({
     jwtSecret: env.JWT_SECRET,
     storage: objectStorage,
   });
-  const cart: CartRepo = cartRepo ?? (db ? new DrizzleCartRepo(db) : new MemoryCartRepo());
-  await app.register(cartRoutes, { prefix: '/v1', cart, catalog, jwtSecret: env.JWT_SECRET });
   const inbox: NotificationsRepo =
     notificationsRepo ?? (db ? new DrizzleNotificationsRepo(db) : new MemoryNotificationsRepo());
   app.decorate('notificationsRepo', inbox);
@@ -210,6 +219,8 @@ export async function buildApp({
   const offersStore: OffersRepo =
     offersRepo ?? (db ? new DrizzleOffersRepo(db) : new MemoryOffersRepo());
   app.decorate('offersRepo', offersStore);
+  const ordersStore: OrdersRepo =
+    ordersRepo ?? (db ? new DrizzleOrdersRepo(db) : new MemoryOrdersRepo());
   const producer: ProducerRepo =
     producerRepo ??
     (db
@@ -222,6 +233,7 @@ export async function buildApp({
     storage: objectStorage,
     jwtSecret: env.JWT_SECRET,
     offers: offersStore,
+    orders: ordersStore,
   });
   await app.register(offersRoutes, {
     prefix: '/v1',
@@ -249,6 +261,14 @@ export async function buildApp({
     jwtSecret: env.JWT_SECRET,
     notify,
   });
+  const cart: CartRepo = cartRepo ?? (db ? new DrizzleCartRepo(db) : new MemoryCartRepo());
+  await app.register(cartRoutes, {
+    prefix: '/v1',
+    cart,
+    catalog,
+    jwtSecret: env.JWT_SECRET,
+    settings,
+  });
   const franchiseStore: FranchiseRepo =
     franchiseRepo ?? (db ? new DrizzleFranchiseRepo(db) : new MemoryFranchiseRepo());
   await app.register(franchiseRoutes, {
@@ -257,6 +277,38 @@ export async function buildApp({
     users,
     storage: objectStorage,
     notify,
+    jwtSecret: env.JWT_SECRET,
+  });
+  const payments: PaymentProvider =
+    paymentProvider ??
+    (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
+      ? new WaveProvider(env.WAVE_API_KEY, env.WAVE_WEBHOOK_SECRET)
+      : new MockPaymentProvider(env.PWA_PUBLIC_URL));
+  const orderService = new OrderService({
+    orders: ordersStore,
+    cart,
+    cartDeps: {
+      cart,
+      catalog,
+      deliveryFeeFcfa: async () => (await settings.get()).deliveryFeeFcfa,
+    },
+    producer,
+    users,
+    settings,
+    defaults: DEFAULT_SETTINGS,
+    payments,
+    notify,
+    sms: smsProvider,
+    pwaUrl: env.PWA_PUBLIC_URL,
+  });
+  await app.register(ordersRoutes, {
+    prefix: '/v1',
+    orders: ordersStore,
+    cart,
+    users,
+    franchise: franchiseStore,
+    payments,
+    service: orderService,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminRoutes, {
@@ -288,6 +340,7 @@ export async function buildApp({
     sessions,
     jwtSecret: env.JWT_SECRET,
     settings,
+    paymentProvider: payments.name,
   });
   await app.register(authRoutes, {
     prefix: '/v1/auth',

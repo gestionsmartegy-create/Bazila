@@ -76,7 +76,7 @@ export function ProducerDashboard() {
           [
             ['📦', d?.counts.active ?? 0, t('pdash.active'), '/producer/products'],
             ['🤝', d?.counts.offers ?? 0, t('pdash.offers'), '/producer/offers'],
-            ['✅', d?.counts.sold ?? 0, t('pdash.sold'), '/producer/revenue'],
+            ['✅', d?.counts.sold ?? 0, t('pdash.sold'), '/producer/orders'],
           ] as const
         ).map(([icon, n, label, to]) => (
           <button

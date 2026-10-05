@@ -271,7 +271,7 @@ export function CartScreen() {
                 (c.mode === 'pickup' && !c.kiosk) ||
                 c.summary.total === 0
               }
-              onClick={() => toast(t('cart.checkoutSoon'))}
+              onClick={() => void navigate({ to: '/checkout' })}
             >
               {t('cart.pay', { total: formatFcfa(c.summary.total) })}
             </Button>

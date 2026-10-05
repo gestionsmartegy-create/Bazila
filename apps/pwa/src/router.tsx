@@ -33,7 +33,13 @@ import { SearchScreen } from './catalog/SearchScreen.js';
 import { ProductScreen } from './catalog/ProductScreen.js';
 import { FavoritesScreen } from './catalog/FavoritesScreen.js';
 import { CartScreen } from './catalog/CartScreen.js';
-import { OrdersPlaceholder } from './catalog/OrdersPlaceholder.js';
+import { OrdersScreen } from './orders/OrdersScreen.js';
+import { CheckoutScreen } from './orders/CheckoutScreen.js';
+import { MockWaveScreen } from './orders/MockWaveScreen.js';
+import { PaymentReturnScreen } from './orders/PaymentReturnScreen.js';
+import { OrderTrackingScreen } from './orders/OrderTrackingScreen.js';
+import { ProducerOrdersScreen } from './orders/ProducerOrdersScreen.js';
+import { FranchiseOrdersScreen } from './orders/FranchiseOrdersScreen.js';
 import { AddressesScreen } from './cart/AddressesScreen.js';
 import { AddressFormScreen } from './cart/AddressFormScreen.js';
 import { ProducerDashboard } from './producer/ProducerDashboard.js';
@@ -226,7 +232,7 @@ const cartRoute = createRoute({
 const ordersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/orders',
-  component: OrdersPlaceholder,
+  component: OrdersScreen,
 });
 
 /** US-ACH-006 */
@@ -348,7 +354,7 @@ const franchiseLabelRoute = createRoute({
 const franchiseOrdersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/franchise/orders',
-  component: () => <FranchisePlaceholder kind="orders" />,
+  component: FranchiseOrdersScreen,
 });
 const franchiseStockRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -359,6 +365,38 @@ const franchiseReportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/franchise/reports',
   component: () => <FranchisePlaceholder kind="reports" />,
+});
+const checkoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/checkout',
+  component: CheckoutScreen,
+});
+const mockWaveRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/pay/mock/$paymentId',
+  component: MockWaveScreen,
+});
+const orderPaymentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders/$id/payment',
+  component: PaymentReturnScreen,
+  validateSearch: (s: Record<string, unknown>) =>
+    typeof s['result'] === 'string' ? { result: s['result'] } : {},
+});
+const orderDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders/$id',
+  component: OrderTrackingScreen,
+});
+const producerOrdersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/orders',
+  component: ProducerOrdersScreen,
+});
+const producerOrderDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/orders/$id',
+  component: ProducerOrdersScreen,
 });
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -387,6 +425,12 @@ const routeTree = rootRoute.addChildren([
   favoritesRoute,
   cartRoute,
   ordersRoute,
+  checkoutRoute,
+  mockWaveRoute,
+  orderPaymentRoute,
+  orderDetailRoute,
+  producerOrdersRoute,
+  producerOrderDetailRoute,
   addressesRoute,
   addressNewRoute,
   addressEditRoute,

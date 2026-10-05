@@ -120,6 +120,11 @@ export const requestFranchise = (message?: string) =>
   });
 
 export const getPublicSettings = () =>
-  api<{ supportPhone: string; negotiationMinKg: number; deliveryFeeFcfa: number }>(
-    '/v1/settings/public',
-  );
+  api<{
+    supportPhone: string;
+    negotiationMinKg: number;
+    deliveryFeeFcfa: number;
+    withdrawalCapWithoutKycFcfa: number;
+    cashOnDeliveryCapFcfa: number;
+    paymentProvider: 'mock' | 'wave';
+  }>('/v1/settings/public');

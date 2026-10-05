@@ -441,3 +441,122 @@ export const agentVisitRequests = pgTable(
   },
   (t) => [index('agent_visit_user_idx').on(t.userId)],
 );
+
+/** Commandes (US-ACH-007..010, US-PROD-009, US-FRA-002) : instantané des lignes et cycle de vie horodaté. */
+export const orderStatusEnum = pgEnum('order_status', [
+  'pending_payment',
+  'confirmed',
+  'preparing',
+  'in_transit',
+  'ready_for_pickup',
+  'delivered',
+  'picked_up',
+  'cancelled',
+  'disputed',
+]);
+export const paymentMethodEnum = pgEnum('payment_method', [
+  'wave',
+  'cash_on_delivery',
+  'orange_money',
+  'free_money',
+]);
+export const paymentStatusEnum = pgEnum('payment_status', [
+  'pending',
+  'succeeded',
+  'failed',
+  'cancelled',
+]);
+
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reference: text('reference').notNull().unique(), // BZ-2847
+    buyerId: uuid('buyer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    status: orderStatusEnum('status').notNull().default('pending_payment'),
+    mode: fulfilmentEnum('mode').notNull(),
+    paymentMethod: paymentMethodEnum('payment_method').notNull(),
+    /** Livraison : adresse figée au moment de la commande. */
+    addressLine: text('address_line'),
+    addressLandmark: text('address_landmark'),
+    addressLat: integer('address_lat_e6'),
+    addressLng: integer('address_lng_e6'),
+    contactPhone: text('contact_phone'),
+    /** Retrait : kiosque choisi. */
+    kioskId: uuid('kiosk_id').references(() => kiosks.id, { onDelete: 'set null' }),
+    subtotalFcfa: integer('subtotal_fcfa').notNull(),
+    deliveryFeeFcfa: integer('delivery_fee_fcfa').notNull().default(0),
+    totalFcfa: integer('total_fcfa').notNull(),
+    commissionFcfa: integer('commission_fcfa').notNull().default(0),
+    itemCount: integer('item_count').notNull(),
+    etaLabel: text('eta_label'), // « 14h–16h », « Aujourd'hui 14h00 »
+    agentName: text('agent_name'),
+    agentPhone: text('agent_phone'),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('orders_buyer_idx').on(t.buyerId, t.createdAt),
+    index('orders_kiosk_status_idx').on(t.kioskId, t.status),
+  ],
+);
+export const orderItems = pgTable(
+  'order_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    productName: text('product_name').notNull(),
+    category: productCategoryEnum('category').notNull(),
+    qtyKg: integer('qty_kg').notNull(),
+    unitPricePerKg: integer('unit_price_per_kg').notNull(),
+    lineTotalFcfa: integer('line_total_fcfa').notNull(),
+    commissionFcfa: integer('commission_fcfa').notNull().default(0),
+    negotiated: boolean('negotiated').notNull().default(false),
+  },
+  (t) => [
+    index('order_items_producer_idx').on(t.producerId),
+    index('order_items_order_idx').on(t.orderId),
+  ],
+);
+export const orderEvents = pgTable(
+  'order_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    status: orderStatusEnum('status').notNull(),
+    note: text('note'),
+    byUserId: uuid('by_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)],
+);
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(), // wave | mock | cash
+    providerRef: text('provider_ref').unique(), // id de session Checkout
+    status: paymentStatusEnum('status').notNull().default('pending'),
+    amountFcfa: integer('amount_fcfa').notNull(),
+    launchUrl: text('launch_url'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('payments_order_idx').on(t.orderId)],
+);

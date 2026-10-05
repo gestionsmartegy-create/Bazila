@@ -4,8 +4,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BellButton } from '../components/BellButton.js';
 import { FranchiseTabBar } from '../components/FranchiseTabBar.js';
-import { getKioskHome } from '../lib/franchise-api.js';
-import { getKioskLabel } from '../lib/franchise-api.js';
+import { getKioskHome, getKioskLabel } from '../lib/franchise-api.js';
+import { getKioskOrders } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** US-FRA-001 (socle) · Tableau de bord du kiosque : KPI du jour, Click & Collect et stock arrivent avec les commandes. */
@@ -19,6 +19,12 @@ export function FranchiseHome() {
     refetchInterval: 60_000,
   });
   const label = useQuery({ queryKey: ['franchise', 'label'], queryFn: getKioskLabel });
+  const orders = useQuery({
+    queryKey: ['franchise', 'orders'],
+    queryFn: getKioskOrders,
+    refetchInterval: 60_000,
+  });
+  const pickups = (orders.data?.items ?? []).filter((o) => o.active);
   const d = q.data;
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-bg px-page safe-top">
@@ -61,13 +67,35 @@ export function FranchiseHome() {
       ) : null}
 
       <section className="mt-4 rounded-card bg-surface p-4 shadow-card">
-        <div className="flex items-center justify-between">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between"
+          onClick={() => void navigate({ to: '/franchise/orders' })}
+        >
           <h2 className="text-body font-bold">{t('fhome.pickups')}</h2>
-          <span className="rounded-pill bg-bg px-2.5 py-1 text-badge text-ink-secondary">
-            {t('fhome.pendingCount', { n: d?.pendingPickups.length ?? 0 })}
+          <span className="rounded-pill bg-gold-soft px-2.5 py-1 text-badge text-ink">
+            {t('fhome.pendingCount', { n: pickups.length })}
           </span>
-        </div>
-        <p className="mt-2 text-caption text-ink-secondary">{t('fhome.withOrders')}</p>
+        </button>
+        {pickups.length ? (
+          <ul className="mt-2 divide-y divide-black/5">
+            {pickups.slice(0, 3).map((o) => (
+              <li key={o.id} className="flex items-center justify-between py-2 text-caption">
+                <span className="font-semibold">{o.buyer.name}</span>
+                <span className="text-ink-secondary">
+                  {o.reference} ·{' '}
+                  {o.status === 'ready_for_pickup'
+                    ? t('forders.ready')
+                    : o.status === 'in_transit'
+                      ? t('forders.enRoute')
+                      : t('forders.producerSide')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-caption text-ink-secondary">{t('fhome.noPickups')}</p>
+        )}
       </section>
       <section className="mt-3 rounded-card bg-surface p-4 shadow-card">
         <h2 className="text-body font-bold">{t('fhome.stockAlerts')}</h2>

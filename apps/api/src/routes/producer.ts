@@ -10,6 +10,7 @@ import type { UsersRepo } from '../users/repo.js';
 export interface ProducerRoutesOptions {
   producer: ProducerRepo;
   offers?: import('../offers/repo.js').OffersRepo;
+  orders?: import('../orders/repo.js').OrdersRepo;
   users: UsersRepo;
   storage: ObjectStorage | null;
   jwtSecret: string;
@@ -56,15 +57,29 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
         )
       : [];
     const countFor = (id: string) => openOffers.filter((o) => o.productId === id).length;
+    // Ventes (US-PROD-009/010) : net de commission ; « solde » = livrées/récupérées, « en attente » = en cours
+    const myItems = opts.orders ? await opts.orders.listItemsForProducer(u.id) : [];
+    const myOrders = opts.orders ? await opts.orders.listForProducer(u.id) : [];
+    const statusOf = new Map(myOrders.map((o) => [o.id, o.status]));
+    const net = (st: string[]) =>
+      myItems
+        .filter((i) => st.includes(statusOf.get(i.orderId) ?? ''))
+        .reduce((n, i) => n + i.lineTotalFcfa - i.commissionFcfa, 0);
+    const soldOrders = myOrders.filter((o) => o.status === 'delivered' || o.status === 'picked_up');
+    const monthAgo = Date.now() - 30 * 86_400_000;
+    const soldMonth = soldOrders.filter(
+      (o) => (o.deliveredAt ?? o.createdAt).getTime() > monthAgo,
+    ).length;
     return {
-      // Le solde et les ventes arrivent avec les commandes et le portefeuille (US-PROD-009..011)
-      balanceFcfa: 0,
-      pendingFcfa: 0,
-      monthChangePct: null as number | null,
+      balanceFcfa: net(['delivered', 'picked_up']),
+      pendingFcfa: net(['confirmed', 'preparing', 'in_transit', 'ready_for_pickup']),
+      monthChangePct: soldOrders.length
+        ? Math.round((soldMonth / soldOrders.length) * 100)
+        : (null as number | null),
       counts: {
         active: active.length,
         offers: openOffers.length,
-        sold: 0,
+        sold: soldOrders.length,
         drafts: mine.filter((p) => p.status === 'draft').length,
       },
       recent: mine
