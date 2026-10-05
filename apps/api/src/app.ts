@@ -33,6 +33,9 @@ import { MockPaymentProvider, WaveProvider, type PaymentProvider } from './payme
 import { MockPayoutProvider, WavePayoutProvider, type PayoutProvider } from './payments/payout.js';
 import { revenueRoutes } from './routes/revenue.js';
 import { kioskRoutes, stockKey } from './routes/kiosk.js';
+import { disputesRoutes } from './routes/disputes.js';
+import { DrizzleDisputesRepo } from './disputes/repo.drizzle.js';
+import { MemoryDisputesRepo, type DisputesRepo } from './disputes/repo.js';
 import { DrizzleKioskRepo } from './kiosk/repo.drizzle.js';
 import { MemoryKioskRepo, type KioskRepo } from './kiosk/repo.js';
 import { reviewsRoutes } from './routes/reviews.js';
@@ -93,6 +96,7 @@ export interface AppOptions {
   withdrawalsRepo?: WithdrawalsRepo;
   reviewsRepo?: ReviewsRepo;
   kioskRepo?: KioskRepo;
+  disputesRepo?: DisputesRepo;
 }
 
 declare module 'fastify' {
@@ -127,6 +131,7 @@ export async function buildApp({
   withdrawalsRepo,
   reviewsRepo,
   kioskRepo,
+  disputesRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -303,6 +308,8 @@ export async function buildApp({
     (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
       ? new WaveProvider(env.WAVE_API_KEY, env.WAVE_WEBHOOK_SECRET)
       : new MockPaymentProvider(env.PWA_PUBLIC_URL));
+  const disputesStore: DisputesRepo =
+    disputesRepo ?? (db ? new DrizzleDisputesRepo(db) : new MemoryDisputesRepo());
   const kioskStore: KioskRepo =
     kioskRepo ?? (db ? new DrizzleKioskRepo(db) : new MemoryKioskRepo());
   const orderService = new OrderService({
@@ -372,6 +379,7 @@ export async function buildApp({
     notify,
     sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
+    disputes: disputesStore,
   });
   const reviewsStore: ReviewsRepo =
     reviewsRepo ?? (db ? new DrizzleReviewsRepo(db) : new MemoryReviewsRepo());
@@ -394,10 +402,21 @@ export async function buildApp({
     sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
   });
+  await app.register(disputesRoutes, {
+    prefix: '/v1',
+    disputes: disputesStore,
+    orders: ordersStore,
+    users,
+    admin: adminStore,
+    notify,
+    jwtSecret: env.JWT_SECRET,
+  });
   await app.register(adminRoutes, {
     prefix: '/v1/admin',
     admin: adminStore,
     franchise: franchiseStore,
+    orders: ordersStore,
+    disputes: disputesStore,
     users,
     sessions,
     producer,

@@ -26,6 +26,8 @@ export interface AdminDashboard {
   computedAt: string;
   gmvMonthFcfa: number;
   commissionMonthFcfa: number;
+  transactionsChangePct: number | null;
+  disputesResolvedMonth: number;
   counts: {
     producers: number;
     producersNewMonth: number;
@@ -223,4 +225,86 @@ export function relativeDay(iso: string, now = new Date()): string {
   if (days === 1) return `Hier ${time}`;
   if (days === 2) return 'Avant-hier';
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+// ---- US-ADM-002 · Analyses
+export interface Analytics {
+  period: '7d' | '30d' | '1y';
+  from: string;
+  gmv: {
+    totalFcfa: number;
+    changePct: number | null;
+    series: { label: string; gmvFcfa: number; orders: number }[];
+  };
+  indicators: Record<
+    'activeProducers' | 'activeBuyers' | 'kiosks' | 'disputeRatePct',
+    { value: number; changePct: number | null }
+  >;
+  orders: number;
+  topRegions: { region: string; amountFcfa: number }[];
+}
+export const getAnalytics = (period: Analytics['period']) =>
+  api<Analytics>(`${A}/analytics?period=${period}`, { headers: auth() });
+
+// ---- US-ADM-004 · Litiges
+export type DisputeStatus = 'open' | 'in_progress' | 'resolved';
+export interface DisputeDto {
+  id: string;
+  reference: string;
+  type: 'quality' | 'quantity' | 'payment' | 'other';
+  typeLabel: string;
+  description: string;
+  status: DisputeStatus;
+  resolution: 'refund_full' | 'refund_partial' | 'rejected' | null;
+  refundFcfa: number;
+  adminNote: string | null;
+  urgent: boolean;
+  order: {
+    id: string;
+    reference: string;
+    totalFcfa: number;
+    status: string;
+    mode: string;
+    product: string;
+    itemCount: number;
+  } | null;
+  buyer: { id: string; name: string };
+  producer: { id: string | null; name: string };
+  createdAt: string;
+  resolvedAt: string | null;
+}
+export const getDisputes = (status: DisputeStatus | 'all') =>
+  api<{ items: DisputeDto[]; counts: Record<DisputeStatus, number> }>(
+    `${A}/disputes?status=${status}`,
+    { headers: auth() },
+  );
+export const mediateDispute = (id: string, note: string) =>
+  api<DisputeDto>(`${A}/disputes/${id}/mediate`, { json: { note }, headers: auth() });
+export const resolveDispute = (
+  id: string,
+  body: {
+    resolution: 'refund_full' | 'refund_partial' | 'rejected';
+    refundFcfa?: number;
+    note?: string;
+  },
+) => api<DisputeDto>(`${A}/disputes/${id}/resolve`, { json: body, headers: auth() });
+export const getMyDispute = (orderId: string) =>
+  api<{ dispute: DisputeDto | null; canOpen: boolean }>(`/v1/me/orders/${orderId}/dispute`, {
+    headers: auth(),
+  });
+export const openDispute = (
+  orderId: string,
+  body: { type: DisputeDto['type']; description: string },
+) => api<DisputeDto>(`/v1/me/orders/${orderId}/dispute`, { json: body, headers: auth() });
+
+/** Télécharge un CSV (séparateur « ; », compatible Excel FR). */
+export function downloadCsv(filename: string, rows: (string | number)[][]) {
+  const csv =
+    '﻿' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

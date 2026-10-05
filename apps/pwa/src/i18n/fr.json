@@ -701,7 +701,10 @@
     "pendingCount": "{{n}} en attente",
     "franchiseRequest": "Demande franchisé",
     "nothingPending": "Rien à valider pour le moment 🎉",
-    "visitRequest": "Visite d'agent demandée"
+    "visitRequest": "Visite d'agent demandée",
+    "thisMonth": "ce mois",
+    "vsPrev": "vs mois précédent",
+    "resolvedMonth": "{{n}} résolu(s) ce mois"
   },
   "akyc": {
     "title": "Validation utilisateurs",
@@ -810,7 +813,27 @@
     "priceSaved": "{{name}} : {{p}}/kg enregistré"
   },
   "areports": {
-    "soon": "Rapports d'activité et litiges arrivent avec les commandes (US-ADM-002, US-ADM-004)."
+    "title": "Rapports",
+    "period": "Période",
+    "p": {
+      "7d": "7 jours",
+      "30d": "30 jours",
+      "1y": "1 an"
+    },
+    "gmv": "Volume de transactions (GMV)",
+    "vsPrev": "vs période précédente",
+    "orders": "{{n}} commande(s)",
+    "activeProducers": "Producteurs actifs",
+    "activeBuyers": "Acheteurs actifs",
+    "kiosks": "Kiosques BAZILA",
+    "disputeRate": "Taux de litiges",
+    "topRegions": "Top régions",
+    "noData": "Aucune transaction sur la période.",
+    "activeDef": "Un utilisateur est « actif » s'il a eu au moins une commande sur la période.",
+    "csvLabel": "Période",
+    "csvGmv": "GMV (FCFA)",
+    "csvOrders": "Commandes",
+    "csvRegion": "Région"
   },
   "ftabs": {
     "orders": "Commandes",
@@ -984,7 +1007,26 @@
         "picked_up": "Récupéré"
       }
     },
-    "rate": "Évaluer cette commande"
+    "rate": "Évaluer cette commande",
+    "report": "Signaler un problème",
+    "reportTitle": "Signaler un problème",
+    "reportHint": "BAZILA examine votre réclamation ; les fonds de la commande sont gelés jusqu'à la décision.",
+    "reportType": "Type de problème",
+    "reportDescription": "Description",
+    "reportPlaceholder": "Décrivez le problème (10 caractères minimum)…",
+    "reportSend": "Ouvrir le litige",
+    "disputeType": {
+      "quality": "Qualité non conforme",
+      "quantity": "Quantité incorrecte",
+      "payment": "Paiement non reçu",
+      "other": "Autre"
+    },
+    "disputeOpened": "Litige ouvert. BAZILA vous répond sous 48 h.",
+    "disputeError": "Impossible d'ouvrir le litige.",
+    "disputeBanner": "Litige {{ref}} en cours",
+    "disputeResolved": "Litige {{ref}} résolu ·",
+    "disputeNoRefund": "sans remboursement.",
+    "disputeRefund": "remboursement de {{amount}}."
   },
   "porders": {
     "title": "Mes ventes",
@@ -1184,5 +1226,40 @@
     "commissionHint": "{{pct}} % sur {{base}} de CA au comptoir",
     "sales": "Ventes du jour",
     "adjustments": "Ajustements de stock"
+  },
+  "adisputes": {
+    "title": "Litiges & Réclamations",
+    "openCount": "{{n}} ouvert(s)",
+    "tab": {
+      "open": "Ouverts",
+      "in_progress": "En cours",
+      "resolved": "Résolus"
+    },
+    "urgent": "Urgent",
+    "buyer": "Acheteur",
+    "producer": "Producteur",
+    "refund": "Rembourser acheteur",
+    "mediation": "Médiation",
+    "empty": "Aucun litige dans cette catégorie.",
+    "resolveTitle": "Résoudre {{ref}}",
+    "resolveHint": "Commande de {{total}}. Le remboursement est débité du solde du producteur.",
+    "mode": {
+      "refund_full": "Remboursement total",
+      "refund_partial": "Remboursement partiel",
+      "rejected": "Clore sans remboursement"
+    },
+    "amount": "Montant remboursé (FCFA)",
+    "note": "Note",
+    "notePlaceholder": "Décision envoyée aux deux parties (facultatif)",
+    "confirmResolve": "Confirmer la décision",
+    "resolved": "Litige résolu, les deux parties sont notifiées.",
+    "mediationTitle": "Médiation · {{ref}}",
+    "mediationHint": "Votre message est envoyé à l'acheteur et au producteur ; le litige passe « En cours ».",
+    "mediationPlaceholder": "Ex. Nous avons contacté le producteur, réponse sous 24 h.",
+    "sendMediation": "Envoyer aux deux parties",
+    "mediated": "Message de médiation envoyé.",
+    "error": "Opération impossible.",
+    "noRefund": "Clos sans remboursement",
+    "refunded": "Remboursé : {{amount}}"
   }
 }

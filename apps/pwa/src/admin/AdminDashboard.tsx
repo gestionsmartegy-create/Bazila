@@ -36,7 +36,10 @@ export function AdminDashboard() {
       icon: '💰',
       n: d?.counts.transactions ?? 0,
       label: t('adash.transactions'),
-      sub: t('adash.withOrders'),
+      sub:
+        d?.transactionsChangePct === null || d?.transactionsChangePct === undefined
+          ? t('adash.thisMonth')
+          : `${d.transactionsChangePct >= 0 ? '+' : ''}${d.transactionsChangePct}% ${t('adash.vsPrev')}`,
       cls: 'bg-gold-soft',
       subCls: 'text-gold',
       to: '/admin/reports',
@@ -54,10 +57,10 @@ export function AdminDashboard() {
       icon: '⚠️',
       n: d?.counts.disputes ?? 0,
       label: t('adash.disputes'),
-      sub: t('adash.withOrders'),
+      sub: t('adash.resolvedMonth', { n: d?.disputesResolvedMonth ?? 0 }),
       cls: 'bg-destructive-soft',
       subCls: 'text-destructive',
-      to: '/admin/reports',
+      to: '/admin/disputes',
     },
   ];
   return (
@@ -192,7 +195,7 @@ export function AdminDashboard() {
           [
             ['👥', t('atabs.users'), '/admin/users'],
             ['📊', t('atabs.reports'), '/admin/reports'],
-            ['⚖️', t('adash.disputesShort'), '/admin/reports'],
+            ['⚖️', t('adash.disputesShort'), '/admin/disputes'],
             ['⚙️', t('atabs.settings'), '/admin/settings'],
           ] as const
         ).map(([icon, label, to]) => (

@@ -664,3 +664,31 @@ export const counterSales = pgTable(
   },
   (t) => [index('counter_sales_kiosk_idx').on(t.kioskId, t.createdAt)],
 );
+
+/** Litiges acheteur ↔ producteur (US-ADM-004) : ouverts depuis le détail de commande, traités par l'Admin. */
+export const disputes = pgTable(
+  'disputes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: integer('number').notNull(), // #LIT-047
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    openedBy: uuid('opened_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    producerId: uuid('producer_id').references(() => users.id, { onDelete: 'set null' }),
+    type: text('type').notNull(), // quality | quantity | payment | other
+    description: text('description').notNull(),
+    status: text('status').notNull().default('open'), // open | in_progress | resolved
+    resolution: text('resolution'), // refund_full | refund_partial | rejected
+    refundFcfa: integer('refund_fcfa').notNull().default(0),
+    adminNote: text('admin_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('disputes_status_idx').on(t.status, t.createdAt),
+    index('disputes_order_idx').on(t.orderId),
+  ],
+);
