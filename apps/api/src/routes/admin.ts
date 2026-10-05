@@ -20,6 +20,8 @@ export interface AdminRoutesOptions {
   sessions: SessionStore;
   producer: ProducerRepo;
   offers: OffersRepo;
+  orders: import('../orders/repo.js').OrdersRepo;
+  disputes: import('../disputes/repo.js').DisputesRepo;
   settings: SettingsService;
   storage: ObjectStorage | null;
   notify: Notifier;
@@ -98,19 +100,36 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     const pendingVisits = await opts.franchise.listPendingVisitRequests();
     const monthAgo = Date.now() - 30 * 86_400_000;
     const nameOf = (id: string) => all.find((u) => u.id === id);
+    // Volumes (US-ADM-001) : commandes confirmées et au-delà, hors annulées / en attente de paiement
+    const orders = (await opts.orders.listAll()).filter(
+      (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
+    );
+    const now = Date.now();
+    const thisMonth = orders.filter((o) => o.createdAt.getTime() > monthAgo);
+    const prevMonth = orders.filter(
+      (o) => o.createdAt.getTime() <= monthAgo && o.createdAt.getTime() > now - 60 * 86_400_000,
+    );
+    const openDisputes = (await opts.disputes.list()).filter((d) => d.status !== 'resolved');
+    const resolvedMonth = (await opts.disputes.list('resolved')).filter(
+      (d) => (d.resolvedAt?.getTime() ?? 0) > monthAgo,
+    ).length;
     return {
       computedAt: new Date().toISOString(),
-      gmvMonthFcfa: 0,
-      commissionMonthFcfa: 0,
+      gmvMonthFcfa: thisMonth.reduce((n, o) => n + o.totalFcfa, 0),
+      commissionMonthFcfa: thisMonth.reduce((n, o) => n + o.commissionFcfa, 0),
+      transactionsChangePct: prevMonth.length
+        ? Math.round(((thisMonth.length - prevMonth.length) / prevMonth.length) * 100)
+        : null,
+      disputesResolvedMonth: resolvedMonth,
       counts: {
         producers: all.filter((u) => u.roles.includes('producteur')).length,
         producersNewMonth: all.filter(
           (u) => u.roles.includes('producteur') && u.createdAt.getTime() > monthAgo,
         ).length,
         buyers: all.filter((u) => u.roles.includes('acheteur')).length,
-        transactions: 0,
+        transactions: thisMonth.length,
         kiosks: await opts.admin.countKiosks(),
-        disputes: 0,
+        disputes: openDisputes.length,
         pendingKyc: pendingKyc.length,
         pendingFranchise: pendingFranchise.length,
         pendingVisits: pendingVisits.length,
@@ -148,6 +167,113 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         .slice(0, 5),
     };
   });
+
+  // ---- US-ADM-002 · Analyses par période et région
+  app.get(
+    '/analytics',
+    {
+      preHandler: guard,
+      schema: { querystring: z.object({ period: z.enum(['7d', '30d', '1y']).default('30d') }) },
+    },
+    async (req) => {
+      const days = req.query.period === '7d' ? 7 : req.query.period === '30d' ? 30 : 365;
+      const now = new Date();
+      const from = new Date(now.getTime() - days * 86_400_000);
+      const prevFrom = new Date(from.getTime() - days * 86_400_000);
+      const valid = (await opts.orders.listAll()).filter(
+        (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
+      );
+      const inPeriod = valid.filter((o) => o.createdAt >= from);
+      const inPrev = valid.filter((o) => o.createdAt >= prevFrom && o.createdAt < from);
+      const gmv = (list: typeof valid) => list.reduce((n, o) => n + o.totalFcfa, 0);
+      const pct = (cur: number, prev: number) =>
+        prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null;
+      const buckets: { label: string; gmvFcfa: number; orders: number }[] = [];
+      if (days === 365) {
+        for (let m = 11; m >= 0; m--) {
+          const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
+          const end = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+          const list = inPeriod.filter((o) => o.createdAt >= d && o.createdAt < end);
+          buckets.push({
+            label: d.toLocaleDateString('fr-FR', { month: 'short' }),
+            gmvFcfa: gmv(list),
+            orders: list.length,
+          });
+        }
+      } else {
+        for (let i = days - 1; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+          const end = new Date(d.getTime() + 86_400_000);
+          const list = inPeriod.filter((o) => o.createdAt >= d && o.createdAt < end);
+          buckets.push({
+            label: d.toLocaleDateString('fr-FR', {
+              day: 'numeric',
+              month: days === 7 ? 'short' : 'numeric',
+            }),
+            gmvFcfa: gmv(list),
+            orders: list.length,
+          });
+        }
+      }
+      const all = await opts.users.listAll();
+      const items: { orderId: string; producerId: string; lineTotalFcfa: number }[] = [];
+      for (const o of inPeriod)
+        for (const it of await opts.orders.listItems(o.id))
+          items.push({ orderId: o.id, producerId: it.producerId, lineTotalFcfa: it.lineTotalFcfa });
+      const prevItems: { producerId: string }[] = [];
+      for (const o of inPrev)
+        for (const it of await opts.orders.listItems(o.id))
+          prevItems.push({ producerId: it.producerId });
+      const activeProducers = new Set(items.map((i) => i.producerId)).size;
+      const activeBuyers = new Set(inPeriod.map((o) => o.buyerId)).size;
+      const disputesAll = await opts.disputes.list();
+      const disputesPeriod = disputesAll.filter((d) => d.createdAt >= from).length;
+      const disputesPrev = disputesAll.filter(
+        (d) => d.createdAt >= prevFrom && d.createdAt < from,
+      ).length;
+      const rate = (n: number, total: number) => (total ? Math.round((n / total) * 1000) / 10 : 0);
+      const regionOf = (producerId: string) =>
+        all.find((u) => u.id === producerId)?.region ?? 'autre';
+      const regions = new Map<string, number>();
+      for (const i of items)
+        regions.set(
+          regionOf(i.producerId),
+          (regions.get(regionOf(i.producerId)) ?? 0) + i.lineTotalFcfa,
+        );
+      return {
+        period: req.query.period,
+        from: from.toISOString(),
+        gmv: {
+          totalFcfa: gmv(inPeriod),
+          changePct: pct(gmv(inPeriod), gmv(inPrev)),
+          series: buckets,
+        },
+        indicators: {
+          activeProducers: {
+            value: activeProducers,
+            changePct: pct(activeProducers, new Set(prevItems.map((i) => i.producerId)).size),
+          },
+          activeBuyers: {
+            value: activeBuyers,
+            changePct: pct(activeBuyers, new Set(inPrev.map((o) => o.buyerId)).size),
+          },
+          kiosks: { value: await opts.admin.countKiosks(), changePct: null as number | null },
+          disputeRatePct: {
+            value: rate(disputesPeriod, inPeriod.length),
+            changePct: pct(
+              rate(disputesPeriod, inPeriod.length),
+              rate(disputesPrev, inPrev.length),
+            ),
+          },
+        },
+        orders: inPeriod.length,
+        topRegions: [...regions.entries()]
+          .map(([region, amountFcfa]) => ({ region, amountFcfa }))
+          .sort((a, b) => b.amountFcfa - a.amountFcfa)
+          .slice(0, 6),
+      };
+    },
+  );
 
   // ---- US-ADM-003 · Validation KYC
   app.get(

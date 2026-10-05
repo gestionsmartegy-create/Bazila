@@ -17,6 +17,7 @@ import {
   timeOf,
   type OrderDetail,
 } from '../lib/orders-api.js';
+import { getMyDispute, openDispute } from '../lib/admin-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 const DELIVERY_STEPS: OrderStatus[] = ['confirmed', 'preparing', 'in_transit', 'delivered'];
@@ -77,6 +78,23 @@ export function OrderTrackingScreen() {
       void qc.invalidateQueries({ queryKey: ['orders'] });
       toast(t('track.cancelled'));
     },
+  });
+  const dispute = useQuery({
+    queryKey: ['orders', 'dispute', id],
+    queryFn: () => getMyDispute(id),
+    staleTime: 0,
+  });
+  const [disputing, setDisputing] = useState(false);
+  const [dType, setDType] = useState<'quality' | 'quantity' | 'payment' | 'other'>('quality');
+  const [dText, setDText] = useState('');
+  const open = useMutation({
+    mutationFn: () => openDispute(id, { type: dType, description: dText.trim() }),
+    onSuccess: () => {
+      setDisputing(false);
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      toast(t('track.disputeOpened'));
+    },
+    onError: () => toast(t('track.disputeError')),
   });
   const o = q.data;
   const qr = useQr(o && o.mode === 'pickup' ? o.reference : null);
@@ -312,6 +330,86 @@ export function OrderTrackingScreen() {
           >
             {t('track.rate')}
           </Button>
+        </div>
+      ) : null}
+      {dispute.data?.dispute && dispute.data.dispute.status !== 'resolved' ? (
+        <section className="mx-page mt-3 rounded-card bg-destructive-soft px-4 py-3 text-caption text-destructive">
+          ⚖️ <strong>{t('track.disputeBanner', { ref: dispute.data.dispute.reference })}</strong> ·{' '}
+          {dispute.data.dispute.typeLabel}
+          {dispute.data.dispute.adminNote ? (
+            <span className="block text-ink">🛡️ {dispute.data.dispute.adminNote}</span>
+          ) : null}
+        </section>
+      ) : dispute.data?.dispute?.status === 'resolved' ? (
+        <section className="mx-page mt-3 rounded-card bg-primary-soft px-4 py-3 text-caption text-primary-dark">
+          ✓ {t('track.disputeResolved', { ref: dispute.data.dispute.reference })}{' '}
+          {dispute.data.dispute.resolution === 'rejected'
+            ? t('track.disputeNoRefund')
+            : t('track.disputeRefund', { amount: formatFcfa(dispute.data.dispute.refundFcfa) })}
+        </section>
+      ) : null}
+      {dispute.data?.canOpen ? (
+        <div className="mx-page mt-3">
+          <Button variant="secondary" icon="⚖️" onClick={() => setDisputing(true)}>
+            {t('track.report')}
+          </Button>
+        </div>
+      ) : null}
+      {disputing ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/40"
+          role="presentation"
+          onClick={() => setDisputing(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            className="w-full rounded-t-[28px] bg-surface px-page pt-5 safe-bottom"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-title2">{t('track.reportTitle')}</h2>
+            <p className="text-caption text-ink-secondary">{t('track.reportHint')}</p>
+            <div
+              className="mt-3 flex flex-wrap gap-2"
+              role="radiogroup"
+              aria-label={t('track.reportType')}
+            >
+              {(['quality', 'quantity', 'payment', 'other'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={dType === k}
+                  onClick={() => setDType(k)}
+                  className={`rounded-pill px-3 py-1.5 text-caption font-semibold ${dType === k ? 'bg-destructive text-white' : 'bg-bg text-ink'}`}
+                >
+                  {t(`track.disputeType.${k}`)}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={dText}
+              onChange={(e) => setDText(e.target.value.slice(0, 600))}
+              rows={3}
+              placeholder={t('track.reportPlaceholder')}
+              aria-label={t('track.reportDescription')}
+              className="mt-3 w-full rounded-card border border-black/10 bg-bg px-3 py-2 text-body"
+            />
+            <div className="mt-4 flex flex-col gap-2 pb-4">
+              <Button
+                variant="destructive"
+                icon="⚖️"
+                disabled={dText.trim().length < 10}
+                loading={open.isPending}
+                onClick={() => open.mutate()}
+              >
+                {t('track.reportSend')}
+              </Button>
+              <Button variant="ghost" onClick={() => setDisputing(false)}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </section>
         </div>
       ) : null}
       {o.status === 'confirmed' || o.status === 'pending_payment' ? (

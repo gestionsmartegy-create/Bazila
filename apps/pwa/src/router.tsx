@@ -64,7 +64,8 @@ import { AdminKycDetailScreen } from './admin/AdminKycDetailScreen.js';
 import { AdminUsersScreen } from './admin/AdminUsersScreen.js';
 import { AdminUserDetailScreen } from './admin/AdminUserDetailScreen.js';
 import { AdminSettingsScreen } from './admin/AdminSettingsScreen.js';
-import { AdminReportsPlaceholder } from './admin/AdminReportsPlaceholder.js';
+import { AdminReportsScreen } from './admin/AdminReportsScreen.js';
+import { AdminDisputesScreen } from './admin/AdminDisputesScreen.js';
 import { LabelScreen } from './producer/LabelScreen.js';
 import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
 import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
@@ -348,7 +349,7 @@ const adminSettingsRoute = createRoute({
 const adminReportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin/reports',
-  component: AdminReportsPlaceholder,
+  component: AdminReportsScreen,
 });
 const franchiseLabelRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -417,6 +418,11 @@ const franchiseSaleRoute = createRoute({
   path: '/franchise/sale',
   component: CounterSaleScreen,
 });
+const adminDisputesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/disputes',
+  component: AdminDisputesScreen,
+});
 const routeTree = rootRoute.addChildren([
   indexRoute,
   roleRoute,
@@ -469,6 +475,7 @@ const routeTree = rootRoute.addChildren([
   adminUserDetailRoute,
   adminSettingsRoute,
   adminReportsRoute,
+  adminDisputesRoute,
   franchiseLabelRoute,
   franchiseOrdersRoute,
   franchiseStockRoute,

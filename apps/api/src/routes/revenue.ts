@@ -20,6 +20,7 @@ export interface RevenueRoutesOptions {
   notify: Notifier;
   sms: SmsProvider;
   jwtSecret: string;
+  disputes?: import('../disputes/repo.js').DisputesRepo;
 }
 
 const SOLD = ['delivered', 'picked_up'];
@@ -52,6 +53,12 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     const withdrawn = withdrawals
       .filter((w) => w.status !== 'failed')
       .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
+    // US-ADM-004 : les remboursements décidés par l'Admin débitent le solde du producteur
+    const refunded = opts.disputes
+      ? (await opts.disputes.listForProducer(userId))
+          .filter((d) => d.status === 'resolved')
+          .reduce((n, d) => n + d.refundFcfa, 0)
+      : 0;
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const dateOf = (i: (typeof items)[number]) =>
@@ -62,7 +69,7 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
       withdrawals,
       net,
       sold,
-      balance: Math.max(0, earned - withdrawn),
+      balance: Math.max(0, earned - withdrawn - refunded),
       pending: pending.reduce((n, i) => n + net(i), 0),
       earned,
       month: sold.filter((i) => dateOf(i) >= monthStart).reduce((n, i) => n + net(i), 0),
