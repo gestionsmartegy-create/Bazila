@@ -9,6 +9,7 @@ import {
   bigint,
   index,
   primaryKey,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -609,4 +610,57 @@ export const withdrawals = pgTable(
     settledAt: timestamp('settled_at', { withTimezone: true }),
   },
   (t) => [index('withdrawals_user_idx').on(t.userId, t.createdAt)],
+);
+
+/** Stock du kiosque (US-FRA-003) : une ligne par produit de référence (clé = premier mot normalisé). */
+export const kioskStock = pgTable(
+  'kiosk_stock',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kioskId: uuid('kiosk_id')
+      .notNull()
+      .references(() => kiosks.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    productName: text('product_name').notNull(),
+    category: productCategoryEnum('category').notNull(),
+    stockKg: integer('stock_kg').notNull().default(0),
+    capacityKg: integer('capacity_kg').notNull().default(200),
+    lastPricePerKg: integer('last_price_per_kg'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('kiosk_stock_kiosk_key_idx').on(t.kioskId, t.key)],
+);
+export const stockMovements = pgTable(
+  'stock_movements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kioskId: uuid('kiosk_id')
+      .notNull()
+      .references(() => kiosks.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    deltaKg: integer('delta_kg').notNull(),
+    reason: text('reason').notNull(), // reception | counter_sale | adjustment
+    note: text('note'),
+    orderId: uuid('order_id'),
+    byUserId: uuid('by_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('stock_movements_kiosk_idx').on(t.kioskId, t.createdAt)],
+);
+/** Ventes au comptoir (US-FRA-007). */
+export const counterSales = pgTable(
+  'counter_sales',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kioskId: uuid('kiosk_id')
+      .notNull()
+      .references(() => kiosks.id, { onDelete: 'cascade' }),
+    byUserId: uuid('by_user_id').notNull(),
+    items: text('items').notNull(), // JSON [{ key, productName, category, qtyKg, pricePerKg, lineTotalFcfa }]
+    totalFcfa: integer('total_fcfa').notNull(),
+    method: text('method').notNull(), // cash | wave | orange_money
+    customerPhone: text('customer_phone'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('counter_sales_kiosk_idx').on(t.kioskId, t.createdAt)],
 );

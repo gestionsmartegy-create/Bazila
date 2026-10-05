@@ -16,6 +16,7 @@ import {
   timeOf,
 } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { canScan, QrScanner } from '../components/QrScanner.js';
 
 /** US-FRA-002 (socle) · File Click & Collect : reçu au kiosque → disponible ; validation du code de retrait. */
 export function FranchiseOrdersScreen() {
@@ -30,6 +31,7 @@ export function FranchiseOrdersScreen() {
   });
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const inv = () => {
     void qc.invalidateQueries({ queryKey: ['franchise'] });
   };
@@ -85,6 +87,16 @@ export function FranchiseOrdersScreen() {
           >
             {t('forders.confirm')}
           </Button>
+          {canScan() ? (
+            <button
+              type="button"
+              aria-label={t('scan.title')}
+              className="h-12 w-12 shrink-0 rounded-button bg-ink text-xl text-white"
+              onClick={() => setScanning(true)}
+            >
+              📷
+            </button>
+          ) : null}
         </div>
         {error ? (
           <p
@@ -124,7 +136,7 @@ export function FranchiseOrdersScreen() {
                   {o.status === 'in_transit'
                     ? `🚚 ${t('forders.enRoute')}`
                     : o.status === 'ready_for_pickup'
-                      ? `✓ ${t('forders.ready')}`
+                      ? `✓ ${t('forders.ready')}${o.readyAt ? ` · ${t('forders.waitingSince', { t: timeOf(o.readyAt) })}` : ''}${o.overdue ? ` · ⚠️ ${t('forders.overdue')}` : ''}`
                       : `📦 ${t('forders.producerSide')}`}
                 </p>
               </div>
@@ -173,6 +185,16 @@ export function FranchiseOrdersScreen() {
       ) : (
         <div className="pb-4" />
       )}
+      {scanning ? (
+        <QrScanner
+          onResult={(v) => {
+            setScanning(false);
+            setCode(v.toUpperCase());
+            pickup.mutate();
+          }}
+          onClose={() => setScanning(false)}
+        />
+      ) : null}
       <FranchiseTabBar />
     </main>
   );

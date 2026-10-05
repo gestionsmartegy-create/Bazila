@@ -334,7 +334,22 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     const list = (await opts.orders.listForKiosk(k.id)).filter(
       (o) => o.status !== 'pending_payment' && o.status !== 'cancelled',
     );
-    return { kiosk: kioskDto(k), items: await Promise.all(list.map((o) => dto(o, true))) };
+    const items = [];
+    for (const o of list) {
+      const d = await dto(o, true);
+      const readyAt =
+        (await opts.orders.listEvents(o.id)).find((e) => e.status === 'ready_for_pickup')
+          ?.createdAt ?? null;
+      items.push({
+        ...d,
+        readyAt: readyAt?.toISOString() ?? null,
+        overdue:
+          o.status === 'ready_for_pickup' &&
+          readyAt !== null &&
+          Date.now() - readyAt.getTime() > 48 * 3600_000,
+      });
+    }
+    return { kiosk: kioskDto(k), items };
   });
   app.post(
     '/me/franchise/orders/:id/ready',
