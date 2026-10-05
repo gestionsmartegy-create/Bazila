@@ -40,6 +40,9 @@ import { PaymentReturnScreen } from './orders/PaymentReturnScreen.js';
 import { OrderTrackingScreen } from './orders/OrderTrackingScreen.js';
 import { ProducerOrdersScreen } from './orders/ProducerOrdersScreen.js';
 import { FranchiseOrdersScreen } from './orders/FranchiseOrdersScreen.js';
+import { FranchiseStockScreen } from './kiosk/FranchiseStockScreen.js';
+import { FranchiseReportScreen } from './kiosk/FranchiseReportScreen.js';
+import { CounterSaleScreen } from './kiosk/CounterSaleScreen.js';
 import { RateOrderScreen } from './orders/RateOrderScreen.js';
 import { ProducerRevenueScreen } from './revenue/ProducerRevenueScreen.js';
 import { WithdrawScreen } from './revenue/WithdrawScreen.js';
@@ -361,12 +364,12 @@ const franchiseOrdersRoute = createRoute({
 const franchiseStockRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/franchise/stock',
-  component: () => <FranchisePlaceholder kind="stock" />,
+  component: FranchiseStockScreen,
 });
 const franchiseReportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/franchise/reports',
-  component: () => <FranchisePlaceholder kind="reports" />,
+  component: FranchiseReportScreen,
 });
 const checkoutRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -409,6 +412,11 @@ const orderReviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/orders/$id/review',
   component: RateOrderScreen,
+});
+const franchiseSaleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/franchise/sale',
+  component: CounterSaleScreen,
 });
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -466,6 +474,7 @@ const routeTree = rootRoute.addChildren([
   franchiseOrdersRoute,
   franchiseStockRoute,
   franchiseReportsRoute,
+  franchiseSaleRoute,
   producerLabelRoute,
   producerRevenueRoute,
   producerWithdrawRoute,

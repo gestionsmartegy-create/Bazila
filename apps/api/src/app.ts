@@ -32,6 +32,9 @@ import { OrderService } from './orders/service.js';
 import { MockPaymentProvider, WaveProvider, type PaymentProvider } from './payments/provider.js';
 import { MockPayoutProvider, WavePayoutProvider, type PayoutProvider } from './payments/payout.js';
 import { revenueRoutes } from './routes/revenue.js';
+import { kioskRoutes, stockKey } from './routes/kiosk.js';
+import { DrizzleKioskRepo } from './kiosk/repo.drizzle.js';
+import { MemoryKioskRepo, type KioskRepo } from './kiosk/repo.js';
 import { reviewsRoutes } from './routes/reviews.js';
 import { DrizzleWithdrawalsRepo } from './revenue/repo.drizzle.js';
 import { MemoryWithdrawalsRepo, type WithdrawalsRepo } from './revenue/repo.js';
@@ -89,6 +92,7 @@ export interface AppOptions {
   payoutProvider?: PayoutProvider;
   withdrawalsRepo?: WithdrawalsRepo;
   reviewsRepo?: ReviewsRepo;
+  kioskRepo?: KioskRepo;
 }
 
 declare module 'fastify' {
@@ -122,6 +126,7 @@ export async function buildApp({
   payoutProvider,
   withdrawalsRepo,
   reviewsRepo,
+  kioskRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -298,7 +303,32 @@ export async function buildApp({
     (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
       ? new WaveProvider(env.WAVE_API_KEY, env.WAVE_WEBHOOK_SECRET)
       : new MockPaymentProvider(env.PWA_PUBLIC_URL));
+  const kioskStore: KioskRepo =
+    kioskRepo ?? (db ? new DrizzleKioskRepo(db) : new MemoryKioskRepo());
   const orderService = new OrderService({
+    onFulfilled: async (order, items) => {
+      // Le franchisé qui reçoit sa propre commande producteur alimente le stock de son kiosque
+      const k = await franchiseStore.kioskOf(order.buyerId);
+      if (!k) return;
+      for (const it of items) {
+        await kioskStore.upsertStock(k.id, {
+          key: stockKey(it.productName),
+          productName: it.productName.split(' ')[0] ?? it.productName,
+          category: it.category,
+          deltaKg: it.qtyKg,
+          lastPricePerKg: it.unitPricePerKg,
+        });
+        await kioskStore.addMovement({
+          kioskId: k.id,
+          key: stockKey(it.productName),
+          deltaKg: it.qtyKg,
+          reason: 'reception',
+          note: `Commande ${order.reference}`,
+          orderId: order.id,
+          byUserId: null,
+        });
+      }
+    },
     orders: ordersStore,
     cart,
     cartDeps: {
@@ -352,6 +382,16 @@ export async function buildApp({
     producer,
     users,
     notify,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(kioskRoutes, {
+    prefix: '/v1',
+    kiosk: kioskStore,
+    franchise: franchiseStore,
+    orders: ordersStore,
+    users,
+    settings,
+    sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminRoutes, {

@@ -62,6 +62,8 @@ export interface OrderServiceDeps {
   sms: SmsProvider;
   pwaUrl: string;
   now?: () => Date;
+  /** Appelé quand une commande est livrée / récupérée (entrées de stock kiosque, US-FRA-003). */
+  onFulfilled?: (order: OrderRecord, items: import('./repo.js').OrderItemRecord[]) => Promise<void>;
 }
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -298,6 +300,8 @@ export class OrderService {
     }
     const updated = (await this.d.orders.update(o.id, patch))!;
     await this.d.orders.addEvent({ orderId: o.id, status: to, note, byUserId });
+    if ((to === 'delivered' || to === 'picked_up') && this.d.onFulfilled)
+      await this.d.onFulfilled(updated, await this.d.orders.listItems(o.id));
     if (byUserId !== o.buyerId) {
       const body: Partial<Record<OrderStatus, string>> = {
         preparing: `Votre commande ${o.reference} est en préparation chez le producteur.`,

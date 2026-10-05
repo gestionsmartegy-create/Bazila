@@ -827,12 +827,10 @@
     "pendingCount": "{{n}} en attente",
     "stockAlerts": "Alertes stock",
     "withOrders": "Disponible avec les commandes (prochaine livraison).",
-    "noPickups": "Aucune commande attendue au kiosque pour le moment."
-  },
-  "fplaceholder": {
-    "orders": "La file Click & Collect et les retraits arrivent avec les commandes (US-FRA-002).",
-    "stock": "Le suivi du stock et les commandes aux producteurs arrivent avec les commandes (US-FRA-003).",
-    "reports": "Le rapport du jour arrive avec les commandes (US-FRA-004)."
+    "noPickups": "Aucune commande attendue au kiosque pour le moment.",
+    "seeStock": "Voir le stock",
+    "noStockAlerts": "Aucune alerte : tous les produits sont au-dessus de 25 % de leur capacité.",
+    "newSale": "Nouvelle vente au comptoir"
   },
   "flabel": {
     "title": "Label BAZILA",
@@ -1032,7 +1030,9 @@
       "already_used": "Code déjà utilisé : commande déjà récupérée.",
       "not_ready": "Commande pas encore disponible au kiosque.",
       "no_kiosk": "Aucun kiosque rattaché à votre compte."
-    }
+    },
+    "waitingSince": "attendu depuis {{t}}",
+    "overdue": "À relancer (48 h)"
   },
   "revenue": {
     "title": "Mes revenus",
@@ -1110,5 +1110,79 @@
     "sent": "Merci ! Votre évaluation est enregistrée.",
     "error": "Impossible d'enregistrer l'évaluation.",
     "locked": "Évaluation modifiable pendant 7 jours après l'envoi."
+  },
+  "scan": {
+    "title": "Scanner le code",
+    "hint": "Placez le QR code du client dans le cadre.",
+    "denied": "Accès à la caméra refusé : saisissez le code manuellement.",
+    "unsupported": "Scanner non disponible sur cet appareil : saisissez le code manuellement."
+  },
+  "fstock": {
+    "title": "Stock du kiosque",
+    "add": "Ajouter",
+    "addTitle": "Ajouter un produit au stock",
+    "productName": "Produit (ex. Tomates)",
+    "initialStock": "Stock initial (kg)",
+    "capacity": "Capacité cible (kg)",
+    "added": "Produit ajouté au stock",
+    "alertBanner": "{{n}} produit(s) en rupture imminente",
+    "editCapacity": "Modifier la cible",
+    "capacityTitle": "Capacité cible · {{name}}",
+    "capacitySaved": "Capacité enregistrée",
+    "order": "Commander auprès des producteurs",
+    "adjust": "Ajuster",
+    "adjustTitle": "Ajuster le stock · {{name}}",
+    "adjustHint": "Stock actuel : {{n}} kg. Indiquez la variation (perte, casse, inventaire) et un motif obligatoire.",
+    "delta": "Variation (kg)",
+    "note": "Motif",
+    "notePlaceholder": "Motif (ex. casse, perte, inventaire)",
+    "confirmAdjust": "Enregistrer l'ajustement",
+    "adjusted": "Stock ajusté",
+    "error": "Opération impossible.",
+    "empty": "Aucun produit en stock. Vos réceptions de commandes producteurs alimentent ce stock automatiquement, ou ajoutez une ligne."
+  },
+  "fsale": {
+    "title": "Nouvelle vente",
+    "hint": "Choisissez les produits en stock, les quantités et le prix de vente au kilo.",
+    "inStock": "{{n}} kg en stock",
+    "qty": "Quantité",
+    "pricePerKg": "Prix / kg",
+    "noStock": "Aucun produit en stock à vendre.",
+    "payment": "Encaissement",
+    "method": {
+      "cash": "Espèces",
+      "wave": "Wave",
+      "orange_money": "Orange Money"
+    },
+    "customerPhone": "Téléphone du client (reçu SMS, facultatif)",
+    "cta": "Encaisser {{total}}",
+    "done": "Vente enregistrée",
+    "showQr": "Montrez ce QR au client pour le paiement mobile",
+    "qrAlt": "QR de paiement",
+    "another": "Nouvelle vente",
+    "backHome": "Retour à l'accueil",
+    "errors": {
+      "insufficient_stock": "Stock insuffisant pour un des produits.",
+      "unknown_product": "Produit inconnu dans le stock."
+    }
+  },
+  "freport": {
+    "title": "Rapport du jour",
+    "share": "Partager",
+    "shareLong": "Partager le rapport",
+    "copied": "Rapport copié dans le presse-papiers",
+    "pdfSoon": "Export PDF à venir ; le partage texte fonctionne dès maintenant.",
+    "prev": "Jour précédent",
+    "next": "Jour suivant",
+    "orders": "Commandes traitées",
+    "revenue": "Chiffre d'affaires (FCFA)",
+    "clients": "Clients servis",
+    "rating": "Note du jour",
+    "top": "Produits les plus vendus",
+    "noSales": "Aucune vente ce jour.",
+    "commission": "Commission du jour",
+    "commissionHint": "{{pct}} % sur {{base}} de CA au comptoir",
+    "sales": "Ventes du jour",
+    "adjustments": "Ajustements de stock"
   }
 }

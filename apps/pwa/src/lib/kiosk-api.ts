@@ -1,0 +1,93 @@
+import type { ProductCategory } from '@bazila/shared';
+import { api } from './api.js';
+import { getAccessToken } from './session.js';
+
+const auth = () => ({ Authorization: `Bearer ${getAccessToken() ?? ''}` });
+
+export type StockLevel = 'ok' | 'low' | 'critical' | 'out';
+export interface StockLineDto {
+  key: string;
+  productName: string;
+  category: ProductCategory;
+  stockKg: number;
+  capacityKg: number;
+  lastPricePerKg: number | null;
+  level: StockLevel;
+  missingKg: number;
+  updatedAt: string;
+}
+export interface SaleResult {
+  id: string;
+  totalFcfa: number;
+  items: {
+    key: string;
+    productName: string;
+    qtyKg: number;
+    pricePerKg: number;
+    lineTotalFcfa: number;
+  }[];
+  method: 'cash' | 'wave' | 'orange_money';
+  createdAt: string;
+  paymentQr: string | null;
+}
+export interface DayReport {
+  date: string;
+  kiosk: string;
+  ordersHandled: number;
+  revenueFcfa: number;
+  clientsServed: number;
+  ratingOfDay: number | null;
+  topProducts: { productName: string; category: ProductCategory; kg: number; fcfa: number }[];
+  commission: { percent: number; amountFcfa: number; baseFcfa: number };
+  pickupsFcfa: number;
+  adjustments: { key: string; deltaKg: number; note: string | null; at: string }[];
+  sales: { id: string; totalFcfa: number; method: string; items: string; at: string }[];
+}
+
+export const getStock = () =>
+  api<{ items: StockLineDto[]; alerts: number }>('/v1/me/franchise/stock', { headers: auth() });
+export const addStockLine = (body: {
+  productName: string;
+  category: ProductCategory;
+  stockKg: number;
+  capacityKg: number;
+}) => api<StockLineDto>('/v1/me/franchise/stock', { json: body, headers: auth() });
+export const setCapacity = (key: string, capacityKg: number) =>
+  api<StockLineDto>(`/v1/me/franchise/stock/${encodeURIComponent(key)}`, {
+    method: 'PATCH',
+    json: { capacityKg },
+    headers: auth(),
+  });
+export const adjustStock = (key: string, deltaKg: number, note: string) =>
+  api<StockLineDto>(`/v1/me/franchise/stock/${encodeURIComponent(key)}/adjust`, {
+    json: { deltaKg, note },
+    headers: auth(),
+  });
+export const createSale = (body: {
+  items: { key: string; qtyKg: number; pricePerKg: number }[];
+  method: 'cash' | 'wave' | 'orange_money';
+  customerPhone?: string;
+}) => api<SaleResult>('/v1/me/franchise/sales', { json: body, headers: auth() });
+export const getReport = (date?: string) =>
+  api<DayReport>(`/v1/me/franchise/report${date ? `?date=${date}` : ''}`, { headers: auth() });
+
+export const LEVEL_LABEL: Record<StockLevel, string> = {
+  ok: '',
+  low: 'Bas',
+  critical: 'Critique',
+  out: 'Rupture',
+};
+export const LEVEL_CLASS: Record<StockLevel, string> = {
+  ok: 'bg-primary',
+  low: 'bg-gold',
+  critical: 'bg-destructive',
+  out: 'bg-destructive',
+};
+export const LEVEL_BADGE: Record<StockLevel, string> = {
+  ok: '',
+  low: 'bg-gold-soft text-ink',
+  critical: 'bg-destructive-soft text-destructive',
+  out: 'bg-destructive text-white',
+};
+export const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

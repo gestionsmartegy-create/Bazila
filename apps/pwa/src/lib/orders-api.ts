@@ -104,7 +104,10 @@ export const setProducerOrderStatus = (
 ) => api<OrderDetail>(`/v1/me/producer/orders/${id}/status`, { json: body, headers: auth() });
 // Franchisé
 export const getKioskOrders = () =>
-  api<{ kiosk: KioskDto | null; items: OrderDetail[] }>('/v1/me/franchise/orders', {
+  api<{
+    kiosk: KioskDto | null;
+    items: (OrderDetail & { readyAt: string | null; overdue: boolean })[];
+  }>('/v1/me/franchise/orders', {
     headers: auth(),
   });
 export const markOrderReady = (id: string) =>

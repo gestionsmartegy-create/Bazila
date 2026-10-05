@@ -6,6 +6,8 @@ import { BellButton } from '../components/BellButton.js';
 import { FranchiseTabBar } from '../components/FranchiseTabBar.js';
 import { getKioskHome, getKioskLabel } from '../lib/franchise-api.js';
 import { getKioskOrders } from '../lib/orders-api.js';
+import { getReport, getStock, LEVEL_BADGE, LEVEL_CLASS, LEVEL_LABEL } from '../lib/kiosk-api.js';
+import { emojiFor } from '../lib/catalog-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /** US-FRA-001 (socle) · Tableau de bord du kiosque : KPI du jour, Click & Collect et stock arrivent avec les commandes. */
@@ -25,6 +27,17 @@ export function FranchiseHome() {
     refetchInterval: 60_000,
   });
   const pickups = (orders.data?.items ?? []).filter((o) => o.active);
+  const report = useQuery({
+    queryKey: ['franchise', 'report', 'today'],
+    queryFn: () => getReport(),
+    refetchInterval: 60_000,
+  });
+  const stock = useQuery({
+    queryKey: ['franchise', 'stock'],
+    queryFn: getStock,
+    refetchInterval: 60_000,
+  });
+  const alerts = (stock.data?.items ?? []).filter((s) => s.level !== 'ok').slice(0, 3);
   const d = q.data;
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-bg px-page safe-top">
@@ -51,13 +64,15 @@ export function FranchiseHome() {
         <div className="flex-1">
           <p className="text-caption text-white/80">{t('fhome.salesToday')}</p>
           <p className="mt-1 text-price leading-none">
-            {formatFcfa(d?.salesTodayFcfa ?? 0, false)}
+            {formatFcfa(report.data?.revenueFcfa ?? d?.salesTodayFcfa ?? 0, false)}
           </p>
           <p className="mt-1 text-caption text-white/80">FCFA</p>
         </div>
         <div className="flex flex-col justify-center rounded-card bg-white/15 px-4 py-2 text-center">
           <p className="text-caption text-white/80">{t('fhome.orders')}</p>
-          <p className="text-title1 leading-tight">{d?.ordersToday ?? 0}</p>
+          <p className="text-title1 leading-tight">
+            {report.data?.ordersHandled ?? d?.ordersToday ?? 0}
+          </p>
         </div>
       </section>
       {d && !d.kiosk ? (
@@ -98,9 +113,61 @@ export function FranchiseHome() {
         )}
       </section>
       <section className="mt-3 rounded-card bg-surface p-4 shadow-card">
-        <h2 className="text-body font-bold">{t('fhome.stockAlerts')}</h2>
-        <p className="mt-2 text-caption text-ink-secondary">{t('fhome.withOrders')}</p>
+        <button
+          type="button"
+          className="flex w-full items-center justify-between"
+          onClick={() => void navigate({ to: '/franchise/stock' })}
+        >
+          <h2 className="text-body font-bold">{t('fhome.stockAlerts')}</h2>
+          <span className="text-caption font-bold text-primary">{t('fhome.seeStock')} ›</span>
+        </button>
+        {alerts.length ? (
+          <ul className="mt-2 flex flex-col gap-2">
+            {alerts.map((s) => (
+              <li key={s.key} className="flex items-center gap-3 rounded-card bg-bg px-3 py-2">
+                <span className="text-xl" aria-hidden>
+                  {emojiFor({ name: s.productName, category: s.category })}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-body font-semibold">
+                    {s.productName}
+                    <span
+                      className={`rounded-pill px-2 py-0.5 text-[10px] font-bold ${LEVEL_BADGE[s.level]}`}
+                    >
+                      {LEVEL_LABEL[s.level]}
+                    </span>
+                  </span>
+                  <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-pill bg-black/10">
+                    <span
+                      className={`block h-full rounded-pill ${LEVEL_CLASS[s.level]}`}
+                      style={{
+                        width: `${Math.min(100, Math.round((s.stockKg / Math.max(1, s.capacityKg)) * 100))}%`,
+                      }}
+                    />
+                  </span>
+                </span>
+                <span className="text-caption font-bold tabular-nums">{s.stockKg} kg</span>
+                <button
+                  type="button"
+                  className="rounded-pill bg-destructive-soft px-3 py-1.5 text-caption font-bold text-destructive"
+                  onClick={() => void navigate({ to: '/franchise/stock' })}
+                >
+                  {t('fstock.order')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-caption text-ink-secondary">{t('fhome.noStockAlerts')}</p>
+        )}
       </section>
+      <button
+        type="button"
+        onClick={() => void navigate({ to: '/franchise/sale' })}
+        className="mt-3 flex min-h-cta w-full items-center justify-center gap-2 rounded-button bg-primary text-body font-bold text-white"
+      >
+        🧾 {t('fhome.newSale')}
+      </button>
 
       <div className="mt-4 grid grid-cols-2 gap-cardgap pb-4">
         <button
