@@ -59,7 +59,6 @@ import { NotificationsScreen } from './notifications/NotificationsScreen.js';
 import { AdminDashboard } from './admin/AdminDashboard.js';
 import { FranchiseHome } from './franchise/FranchiseHome.js';
 import { FranchiseLabelScreen } from './franchise/FranchiseLabelScreen.js';
-import { FranchisePlaceholder } from './franchise/FranchisePlaceholder.js';
 import { AdminKycScreen } from './admin/AdminKycScreen.js';
 import { AdminKycDetailScreen } from './admin/AdminKycDetailScreen.js';
 import { AdminUsersScreen } from './admin/AdminUsersScreen.js';
