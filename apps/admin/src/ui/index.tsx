@@ -90,6 +90,8 @@ const TONE_BG = {
   mint: 'bg-mint',
   green: 'bg-action text-white',
   night: 'bg-night text-white',
+  forest: 'bg-forest text-white',
+  plum: 'bg-plum text-white',
 } as const;
 export type Tone = keyof typeof TONE_BG;
 export function Banner({

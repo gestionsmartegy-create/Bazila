@@ -19,6 +19,8 @@ export default {
         coral: { DEFAULT: '#FFF0ED', ink: '#B24F59' },
         mint: { DEFAULT: '#E7F8F0', ink: '#17784A' },
         night: '#132019',
+        forest: '#254D36',
+        plum: '#42396E',
       },
       fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'] },
       fontSize: {

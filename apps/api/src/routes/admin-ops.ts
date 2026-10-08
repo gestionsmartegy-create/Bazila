@@ -12,6 +12,7 @@ import type { AdminRepo, AuditEntry } from '../admin/repo.js';
 import { clearFailures } from '../auth/pin.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { getStaff, staffGuard } from '../auth/staff-guard.js';
+import { normalize } from '../catalog/repo.js';
 import type { KioskRepo } from '../kiosk/repo.js';
 import { KIOSK_STEPS, type KioskNetworkRepo, type NetworkKiosk } from '../network/repo.js';
 import type { Notifier } from '../notifications/repo.js';
@@ -117,6 +118,20 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     };
   };
 
+  /** Couverture par région : les noms saisis (« dakar », « Thies ») sont rapprochés des régions officielles. */
+  const coverage = (all: NetworkKiosk[]) => {
+    const display = new Map(REGIONS.map((r) => [normalize(r), r]));
+    for (const k of all)
+      if (k.region && !display.has(normalize(k.region)))
+        display.set(normalize(k.region), k.region.charAt(0).toUpperCase() + k.region.slice(1));
+    return [...display.entries()].map(([key, region]) => ({
+      region,
+      active: all.filter((k) => normalize(k.region ?? '') === key && k.networkStatus === 'actif')
+        .length,
+      total: all.filter((k) => normalize(k.region ?? '') === key).length,
+    }));
+  };
+
   app.get(
     '/kiosks',
     {
@@ -134,7 +149,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       const { tab, region, q } = req.query;
       const list = all
         .filter((k) => !tab || k.networkStatus === tab)
-        .filter((k) => !region || (k.region ?? '').toLowerCase() === region.toLowerCase())
+        .filter((k) => !region || normalize(k.region ?? '') === normalize(region))
         .filter(
           (k) =>
             !q ||
@@ -175,16 +190,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           actif: count('actif'),
           sous_surveillance: count('sous_surveillance'),
         },
-        coverage: [
-          ...new Set([...REGIONS, ...all.map((k) => k.region).filter(Boolean)] as string[]),
-        ].map((r) => ({
-          region: r,
-          active: all.filter(
-            (k) =>
-              (k.region ?? '').toLowerCase() === r.toLowerCase() && k.networkStatus === 'actif',
-          ).length,
-          total: all.filter((k) => (k.region ?? '').toLowerCase() === r.toLowerCase()).length,
-        })),
+        coverage: coverage(all),
         blockers: blockers.slice(0, 8),
       };
     },

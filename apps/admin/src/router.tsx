@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { LoginScreen } from './auth/LoginScreen';
 import { Shell } from './layout/Shell';
 import { useToken } from './lib/auth';
-import { Coming } from './screens/Coming';
+import { Access } from './screens/Access';
+import { Kiosks } from './screens/Kiosks';
+import { Payouts } from './screens/Payouts';
+import { Reports } from './screens/Reports';
+import { Security } from './screens/Security';
+import { Support } from './screens/Support';
+import { Transactions } from './screens/Transactions';
 import { Disputes } from './screens/Disputes';
 import { Kyc } from './screens/Kyc';
 import { Overview } from './screens/Overview';
@@ -43,19 +49,18 @@ const settings = createRoute({
   path: '/parametres',
   component: Settings,
 });
-// Rubriques du milestone M11 (écran d'attente jusqu'à leur tâche backend)
-const coming = [
-  createRoute({ getParentRoute: () => shell, path: '/transactions', component: Coming }),
-  createRoute({ getParentRoute: () => shell, path: '/paiements', component: Coming }),
-  createRoute({ getParentRoute: () => shell, path: '/kiosques', component: Coming }),
-  createRoute({ getParentRoute: () => shell, path: '/support', component: Coming }),
-  createRoute({ getParentRoute: () => shell, path: '/acces', component: Coming }),
-  createRoute({ getParentRoute: () => shell, path: '/securite', component: Coming }),
-  createRoute({ getParentRoute: () => shell, path: '/rapports', component: Coming }),
+const m11 = [
+  createRoute({ getParentRoute: () => shell, path: '/transactions', component: Transactions }),
+  createRoute({ getParentRoute: () => shell, path: '/paiements', component: Payouts }),
+  createRoute({ getParentRoute: () => shell, path: '/kiosques', component: Kiosks }),
+  createRoute({ getParentRoute: () => shell, path: '/support', component: Support }),
+  createRoute({ getParentRoute: () => shell, path: '/acces', component: Access }),
+  createRoute({ getParentRoute: () => shell, path: '/securite', component: Security }),
+  createRoute({ getParentRoute: () => shell, path: '/rapports', component: Reports }),
 ] as const;
 
 const routeTree = rootRoute.addChildren([
-  shell.addChildren([overview, users, kyc, disputes, settings, ...coming]),
+  shell.addChildren([overview, users, kyc, disputes, settings, ...m11]),
 ]);
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });
 
