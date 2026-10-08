@@ -7,6 +7,8 @@ const Env = z.object({
   DATABASE_URL: z.string().url().optional(),
   API_PUBLIC_URL: z.string().url().default('http://localhost:3001'),
   PWA_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+  /** Origine de l'administration web (apps/admin, API-WEB-001). Absente : seule la PWA est autorisée. */
+  ADMIN_PUBLIC_URL: z.string().url().optional(),
   SMS_PROVIDER: z.enum(['console', 'orange']).default('console'),
   /** Secret HMAC pour hacher les codes OTP. Obligatoire hors développement/test. */
   OTP_PEPPER: z.string().min(32).default('dev-only-pepper-dev-only-pepper-dev-only'),

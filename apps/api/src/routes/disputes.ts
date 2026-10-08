@@ -66,10 +66,15 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
         : null,
       buyer: { id: d.openedBy, name: await nameOf(d.openedBy) },
       producer: { id: d.producerId, name: await nameOf(d.producerId) },
+      // API-WEB-008 : suivi par l'équipe
+      assignee: d.assignedTo ? { id: d.assignedTo, name: await nameOf(d.assignedTo) } : null,
+      firstResponseAt: d.firstResponseAt?.toISOString() ?? null,
       createdAt: d.createdAt.toISOString(),
       resolvedAt: d.resolvedAt?.toISOString() ?? null,
     };
   };
+  /** Première réponse de l'équipe : posée une seule fois (médiation, complément ou résolution). */
+  const firstResponse = (d: DisputeRecord) => d.firstResponseAt ?? new Date();
 
   // ---- Acheteur
   app.get(
@@ -154,12 +159,28 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
         (a, b) => Number(b.urgent) - Number(a.urgent) || a.createdAt.localeCompare(b.createdAt),
       );
       const all = await opts.disputes.list();
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const resolvedToday = all.filter((d) => d.resolvedAt && d.resolvedAt >= today);
       return {
         items,
         counts: {
           open: all.filter((d) => d.status === 'open').length,
           in_progress: all.filter((d) => d.status === 'in_progress').length,
           resolved: all.filter((d) => d.status === 'resolved').length,
+        },
+        stats: {
+          resolvedToday: resolvedToday.length,
+          avgResolutionMinutes: resolvedToday.length
+            ? Math.round(
+                resolvedToday.reduce(
+                  (n, d) => n + (d.resolvedAt!.getTime() - d.createdAt.getTime()),
+                  0,
+                ) /
+                  resolvedToday.length /
+                  60_000,
+              )
+            : null,
         },
       };
     },
@@ -180,6 +201,7 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
       const updated = (await opts.disputes.update(d.id, {
         status: 'in_progress',
         adminNote: req.body.note,
+        firstResponseAt: firstResponse(d),
       }))!;
       await opts.admin.log({
         adminId: getAuth(req).userId,
@@ -195,6 +217,81 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
             type: 'system',
             title: `Médiation BAZILA · ${o?.reference ?? ''}`,
             body: req.body.note,
+            link: uid === d.openedBy ? `/orders/${d.orderId}` : `/producer/orders/${d.orderId}`,
+          });
+      return dto(updated);
+    },
+  );
+  // ---- API-WEB-008 · Assigner un dossier à un membre de l'équipe (par défaut : soi-même)
+  app.post(
+    '/admin/disputes/:id/assign',
+    {
+      preHandler: admin,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ userId: z.string().nullable().optional() }),
+      },
+    },
+    async (req, reply) => {
+      const d = await opts.disputes.findById(req.params.id);
+      if (!d) return reply.code(404).send({ error: 'not_found' });
+      const to = req.body.userId === undefined ? getAuth(req).userId : req.body.userId;
+      if (to) {
+        const u = await opts.users.findById(to);
+        if (!u || !u.roles.some((r) => r === 'admin' || r === 'super_admin' || r === 'support'))
+          return reply.code(400).send({ error: 'not_staff' });
+      }
+      const updated = (await opts.disputes.update(d.id, { assignedTo: to ?? null }))!;
+      await opts.admin.log({
+        adminId: getAuth(req).userId,
+        action: 'dispute_assigned',
+        targetUserId: d.openedBy,
+        details: JSON.stringify({ dispute: d.id, assignedTo: to ?? null }),
+      });
+      return dto(updated);
+    },
+  );
+  // ---- API-WEB-008 · Demander un complément à l'acheteur, au producteur ou aux deux
+  app.post(
+    '/admin/disputes/:id/request-info',
+    {
+      preHandler: admin,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          to: z.enum(['buyer', 'producer', 'both']).default('buyer'),
+          message: z.string().trim().min(5).max(600),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const d = await opts.disputes.findById(req.params.id);
+      if (!d) return reply.code(404).send({ error: 'not_found' });
+      if (d.status === 'resolved') return reply.code(409).send({ error: 'resolved' });
+      const updated = (await opts.disputes.update(d.id, {
+        status: 'in_progress',
+        firstResponseAt: firstResponse(d),
+      }))!;
+      await opts.admin.log({
+        adminId: getAuth(req).userId,
+        action: 'dispute_info_requested',
+        targetUserId: d.openedBy,
+        details: JSON.stringify({ dispute: d.id, to: req.body.to, message: req.body.message }),
+      });
+      const o = await opts.orders.findById(d.orderId);
+      const targets =
+        req.body.to === 'both'
+          ? [d.openedBy, d.producerId]
+          : req.body.to === 'buyer'
+            ? [d.openedBy]
+            : [d.producerId];
+      for (const uid of targets)
+        if (uid)
+          await opts.notify({
+            userId: uid,
+            type: 'system',
+            title: `Litige ${o?.reference ?? ''} : complément demandé`,
+            body: req.body.message,
             link: uid === d.openedBy ? `/orders/${d.orderId}` : `/producer/orders/${d.orderId}`,
           });
       return dto(updated);
@@ -233,6 +330,7 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
         refundFcfa: refund,
         adminNote: req.body.note ?? d.adminNote,
         resolvedAt: new Date(),
+        firstResponseAt: firstResponse(d),
       }))!;
       if (o) {
         const back = o.mode === 'pickup' ? 'picked_up' : 'delivered';

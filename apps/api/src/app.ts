@@ -24,6 +24,7 @@ import { offersRoutes } from './routes/offers.js';
 import { marketRoutes } from './routes/market.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
+import { adminWebRoutes } from './routes/admin-web.js';
 import { franchiseRoutes } from './routes/franchise.js';
 import { ordersRoutes } from './routes/orders.js';
 import { DrizzleOrdersRepo } from './orders/repo.drizzle.js';
@@ -178,9 +179,13 @@ export async function buildApp({
 
   await app.register(sensible);
   // La PWA (app.) et l'API (api.) partagent le même site : les images s'affichent dans la PWA,
-  // mais aucun site tiers ne peut les embarquer. L'accès aux données reste régi par CORS (origine PWA seule).
+  // mais aucun site tiers ne peut les embarquer. L'accès aux données reste régi par CORS : la PWA et,
+  // si elle est configurée, l'administration web (API-WEB-001), aucune autre origine.
   await app.register(helmet, { crossOriginResourcePolicy: { policy: 'same-site' } });
-  await app.register(cors, { origin: [env.PWA_PUBLIC_URL], credentials: true });
+  await app.register(cors, {
+    origin: [env.PWA_PUBLIC_URL, ...(env.ADMIN_PUBLIC_URL ? [env.ADMIN_PUBLIC_URL] : [])],
+    credentials: true,
+  });
   // Toute réponse à une requête authentifiée est privée et non mise en cache (sauf en-tête posé par la route).
   app.addHook('onSend', async (req, reply) => {
     if (req.headers.authorization && !reply.getHeader('cache-control'))
@@ -426,6 +431,17 @@ export async function buildApp({
     notify,
     jwtSecret: env.JWT_SECRET,
   });
+  await app.register(adminWebRoutes, {
+    prefix: '/v1/admin',
+    admin: adminStore,
+    users,
+    sessions,
+    orders: ordersStore,
+    disputes: disputesStore,
+    settings,
+    notify,
+    jwtSecret: env.JWT_SECRET,
+  });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',
     users,
@@ -434,6 +450,7 @@ export async function buildApp({
     rememberDays: env.REMEMBER_DAYS,
     pwaOrigin: env.PWA_PUBLIC_URL,
     secureCookies: env.PWA_PUBLIC_URL.startsWith('https://'),
+    audit: adminStore,
   });
   await app.register(usersRoutes, {
     prefix: '/v1',

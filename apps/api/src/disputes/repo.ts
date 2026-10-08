@@ -13,6 +13,8 @@ export interface DisputeRecord {
   resolution: DisputeResolution | null;
   refundFcfa: number;
   adminNote: string | null;
+  assignedTo: string | null;
+  firstResponseAt: Date | null;
   createdAt: Date;
   resolvedAt: Date | null;
 }
@@ -28,6 +30,8 @@ export interface DisputesRepo {
       | 'resolution'
       | 'refundFcfa'
       | 'adminNote'
+      | 'assignedTo'
+      | 'firstResponseAt'
     >,
   ): Promise<DisputeRecord>;
   findById(id: string): Promise<DisputeRecord | null>;
@@ -37,7 +41,16 @@ export interface DisputesRepo {
   update(
     id: string,
     patch: Partial<
-      Pick<DisputeRecord, 'status' | 'resolution' | 'refundFcfa' | 'adminNote' | 'resolvedAt'>
+      Pick<
+        DisputeRecord,
+        | 'status'
+        | 'resolution'
+        | 'refundFcfa'
+        | 'adminNote'
+        | 'resolvedAt'
+        | 'assignedTo'
+        | 'firstResponseAt'
+      >
     >,
   ): Promise<DisputeRecord | null>;
 }
@@ -54,6 +67,8 @@ export class MemoryDisputesRepo implements DisputesRepo {
       | 'resolution'
       | 'refundFcfa'
       | 'adminNote'
+      | 'assignedTo'
+      | 'firstResponseAt'
     >,
   ) {
     const row: DisputeRecord = {
@@ -64,6 +79,8 @@ export class MemoryDisputesRepo implements DisputesRepo {
       resolution: null,
       refundFcfa: 0,
       adminNote: null,
+      assignedTo: null,
+      firstResponseAt: null,
       createdAt: new Date(),
       resolvedAt: null,
     };

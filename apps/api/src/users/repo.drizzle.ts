@@ -1,7 +1,7 @@
 import type { Role } from '@bazila/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { kycDocuments, userRoles, users } from '../db/schema.js';
+import { kycDocuments, staffPermissions, userRoles, users } from '../db/schema.js';
 import type { CreateUserInput, KycDocument, ProfilePatch, UserRecord, UsersRepo } from './repo.js';
 
 export class DrizzleUsersRepo implements UsersRepo {
@@ -123,5 +123,23 @@ export class DrizzleUsersRepo implements UsersRepo {
   }
   async removeRole(id: string, role: Role) {
     await this.db.delete(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.role, role)));
+  }
+  async listGrants(id: string) {
+    const rows = await this.db
+      .select({ permission: staffPermissions.permission })
+      .from(staffPermissions)
+      .where(eq(staffPermissions.userId, id));
+    return rows.map((r) => r.permission).sort();
+  }
+  async setGrant(id: string, permission: string, on: boolean, grantedBy: string | null) {
+    if (on)
+      await this.db
+        .insert(staffPermissions)
+        .values({ userId: id, permission, grantedBy })
+        .onConflictDoNothing();
+    else
+      await this.db
+        .delete(staffPermissions)
+        .where(and(eq(staffPermissions.userId, id), eq(staffPermissions.permission, permission)));
   }
 }

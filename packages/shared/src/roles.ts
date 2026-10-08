@@ -1,7 +1,16 @@
 import { z } from 'zod';
 
 /** Rôles applicatifs. Un compte peut cumuler producteur et acheteur (US-AUTH-006). */
-export const Role = z.enum(['producteur', 'acheteur', 'franchise', 'admin', 'agent']);
+export const Role = z.enum([
+  'producteur',
+  'acheteur',
+  'franchise',
+  'admin',
+  'agent',
+  // Équipe interne (API-WEB-002) : voir staff.ts
+  'super_admin',
+  'support',
+]);
 export type Role = z.infer<typeof Role>;
 
 /** Rôles proposés à l'inscription (US-ONB-002). */

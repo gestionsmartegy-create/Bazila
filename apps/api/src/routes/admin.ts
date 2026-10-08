@@ -6,6 +6,7 @@ import { getAuth } from '../auth/guards.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { normalize } from '../catalog/repo.js';
 import type { AdminRepo } from '../admin/repo.js';
+import { kycRisk, pendingFirstApproval } from '../admin/kyc-risk.js';
 import type { SettingsService } from '../admin/settings.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OffersRepo } from '../offers/repo.js';
@@ -353,11 +354,25 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       if (!u) return reply.code(404).send({ error: 'not_found' });
       if (u.kycStatus !== 'pending' && u.kycStatus !== 'rejected')
         return reply.code(409).send({ error: 'not_pending' });
+      // API-WEB-005 · Second contrôle des dossiers à risque élevé, si activé (A16) : la première
+      // validation est notée, un autre membre de l'équipe confirme. Appliqué ici pour que ni la
+      // PWA ni l'administration web ne puissent le contourner.
+      const history = await opts.admin.listAudit(u.id);
+      const risk = kycRisk(u, await opts.users.listKycDocuments(u.id), history);
+      const first = pendingFirstApproval(u, history);
+      if ((await opts.settings.get()).kycDualControlHighRisk && risk.level === 'eleve') {
+        if (!first) {
+          await log(req, 'kyc_first_approval', u.id, { risk: risk.reasons });
+          return reply.code(202).send({ ...userSummary(u), secondReview: true as const });
+        }
+        if (first.adminId === getAuth(req).userId)
+          return reply.code(409).send({ error: 'same_approver' });
+      }
       const updated = await opts.users.update(u.id, {
         kycStatus: 'approved',
         kycRejectionReason: null,
       });
-      await log(req, 'kyc_approved', u.id);
+      await log(req, 'kyc_approved', u.id, first ? { firstApprover: first.adminId } : undefined);
       await opts.notify({
         userId: u.id,
         type: 'kyc',

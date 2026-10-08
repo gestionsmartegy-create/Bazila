@@ -1,4 +1,4 @@
-import { maskPhone, SenegalMobile } from '@bazila/shared';
+import { maskPhone, SenegalMobile, staffRoleOf } from '@bazila/shared';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -11,6 +11,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
+import type { AdminRepo } from '../admin/repo.js';
 import { accessGuard, getAuth, getOnboarding, onboardingGuard } from '../auth/guards.js';
 import {
   clearFailures,
@@ -34,6 +35,8 @@ export interface SessionRoutesOptions {
   /** Origine de la PWA : relying party WebAuthn. */
   pwaOrigin: string;
   secureCookies: boolean;
+  /** Journal d'audit : nouvelles sessions de l'équipe interne (API-WEB-001). */
+  audit?: AdminRepo;
 }
 
 const Pin = z.string().regex(PIN_RULES.pattern, 'PIN à 6 chiffres');
@@ -262,6 +265,56 @@ export const sessionRoutes: FastifyPluginAsyncZod<SessionRoutesOptions> = async 
       }
       await clearFailures(opts.sessions, u.phone);
       return openSession(req, reply, u);
+    },
+  );
+
+  // ---- API-WEB-001 · Connexion de l'équipe à l'administration web : OTP vérifié (jeton d'onboarding)
+  // ET PIN, à chaque connexion. Réservée aux rôles internes. N'ouvre pas de compte mémorisé :
+  // l'administration web peut tourner sur un poste partagé.
+  app.post(
+    '/staff/login',
+    {
+      preHandler: onboardingGuard(opts.jwtSecret),
+      config: { rateLimit: { max: 20, timeWindow: '15 minutes' } },
+      schema: {
+        body: z.object({ pin: Pin }),
+        response: {
+          200: SessionResponse,
+          // invalid_pin | no_account | no_pin, ou unauthorized / invalid_token (garde d'onboarding)
+          401: z.object({ error: z.string(), attemptsLeft: z.number().optional() }),
+          403: z.object({ error: z.enum(['staff_only', 'suspended']) }),
+          423: z.object({ error: z.literal('locked'), retryInSec: z.number() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const u = await opts.users.findByPhone(getOnboarding(req).phone);
+      if (!u) return reply.code(401).send({ error: 'no_account' });
+      if (!u.pinHash) return reply.code(401).send({ error: 'no_pin' });
+      const state = await lockState(opts.sessions, u.phone);
+      if (state.locked)
+        return reply.code(423).send({ error: 'locked', retryInSec: state.retryInSec });
+      if (!(await verifyPin(u.pinHash, req.body.pin))) {
+        const after = await recordFailure(opts.sessions, u.phone);
+        if (after.locked)
+          return reply.code(423).send({ error: 'locked', retryInSec: after.retryInSec });
+        return reply.code(401).send({ error: 'invalid_pin', attemptsLeft: after.attemptsLeft });
+      }
+      await clearFailures(opts.sessions, u.phone);
+      // Le PIN est vérifié avant le rôle : la réponse ne révèle pas qui fait partie de l'équipe.
+      if (u.isSuspended) return reply.code(403).send({ error: 'suspended' });
+      const role = staffRoleOf(u.roles);
+      if (!role) return reply.code(403).send({ error: 'staff_only' });
+      await opts.audit?.log({
+        adminId: u.id,
+        action: 'staff_login',
+        targetUserId: null,
+        details: JSON.stringify({ role, device: deviceNameFrom(req.headers['user-agent']) }),
+      });
+      return {
+        accessToken: await signAccessToken({ userId: u.id, roles: u.roles }, opts.jwtSecret),
+        userId: u.id,
+      };
     },
   );
 

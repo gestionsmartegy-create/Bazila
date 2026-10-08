@@ -16,7 +16,15 @@ import {
  * Schéma initial (M0). Les tables métier (produits, offres, commandes, kiosques…)
  * arrivent avec leurs milestones. Les enums reflètent packages/shared.
  */
-export const roleEnum = pgEnum('role', ['producteur', 'acheteur', 'franchise', 'admin', 'agent']);
+export const roleEnum = pgEnum('role', [
+  'producteur',
+  'acheteur',
+  'franchise',
+  'admin',
+  'agent',
+  'super_admin',
+  'support',
+]);
 export const languageEnum = pgEnum('language', ['wo', 'fr', 'ff', 'srr']);
 export const kycStatusEnum = pgEnum('kyc_status', ['none', 'pending', 'approved', 'rejected']);
 export const kycDocTypeEnum = pgEnum('kyc_doc_type', [
@@ -67,6 +75,20 @@ export const userRoles = pgTable('user_roles', {
   grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Habilitations individuelles de l'équipe interne (API-WEB-002) : « admin habilité », « admin sécurité ». */
+export const staffPermissions = pgTable(
+  'staff_permissions',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    permission: text('permission').notNull(),
+    grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.permission] })],
+);
+
 /** Codes OTP (US-ONB-003/004). Haché, expirant, compteur d'essais. */
 export const otpCodes = pgTable('otp_codes', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -85,6 +107,20 @@ export const platformSettings = pgTable('platform_settings', {
   updatedBy: uuid('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Historique des paramètres (API-WEB-014) : une ligne par clé modifiée, jamais réécrite. */
+export const platformSettingsHistory = pgTable(
+  'platform_settings_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    key: text('key').notNull(),
+    oldValue: text('old_value'), // JSON, null si la valeur par défaut s'appliquait
+    newValue: text('new_value').notNull(), // JSON
+    changedBy: uuid('changed_by').references(() => users.id, { onDelete: 'set null' }),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('platform_settings_history_key_idx').on(t.key, t.changedAt)],
+);
 
 /**
  * Compte mémorisé sur un appareil (US-AUTH-001 / US-AUTH-007). Le cookie HttpOnly `bz_device`
@@ -684,6 +720,9 @@ export const disputes = pgTable(
     resolution: text('resolution'), // refund_full | refund_partial | rejected
     refundFcfa: integer('refund_fcfa').notNull().default(0),
     adminNote: text('admin_note'),
+    /** API-WEB-008 : agent de l'équipe qui suit le dossier, première réponse (délai cible). */
+    assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
+    firstResponseAt: timestamp('first_response_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   },
