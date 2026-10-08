@@ -36,7 +36,8 @@ export class DrizzleUsersRepo implements UsersRepo {
       pinHash: row.pinHash,
       isSuspended: row.isSuspended,
       isCertified: row.isCertified,
-      roles: roles.map((r) => r.role as Role),
+      // user_roles n'a pas de contrainte d'unicité : un rôle inséré deux fois ne doit apparaître qu'une fois.
+      roles: [...new Set(roles.map((r) => r.role as Role))],
       createdAt: row.createdAt,
     };
   }

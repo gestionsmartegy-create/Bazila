@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-label="BAZILA">
+  <defs>
+    <g id="pair" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round">
+      <polygon points="466,753 854,753 814,683 506,683"/>
+      <polygon points="511,647 785,647 745,577 551,577"/>
+    </g>
+  </defs>
+  <g color="#00A550">
+    <use href="#pair"/>
+    <use href="#pair" transform="rotate(-120 500 540)"/>
+    <use href="#pair" transform="rotate(-240 500 540)"/>
+  </g>
+</svg>

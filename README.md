@@ -9,6 +9,7 @@ Ce dépôt porte **le produit** : cadrage, maquettes, user stories, puis le code
 | Dossier | Contenu |
 |---|---|
 | `apps/pwa` | Application PWA (React + Vite + Tailwind). Un seul code pour acheteur, producteur, franchisé et admin |
+| `apps/admin` | Administration web pour ordinateur (« BAZILA Control Room », Figma admin web). Un site, pas une PWA ; connexion de l'équipe par téléphone + OTP + PIN |
 | `apps/api` | API Fastify + PostgreSQL (Drizzle). Migrations dans `apps/api/drizzle` |
 | `packages/shared` | Schémas Zod et règles métier partagés (rôles, FCFA, téléphone, statuts, paramètres) |
 | `packages/ui` | Tokens Tailwind du design system et composants de base |
@@ -36,14 +37,14 @@ pnpm db:up                 # Postgres + Garage (S3) en conteneurs
 pnpm s3:init               # bucket et clé S3 de dev (une fois)
 cp .env.example apps/api/.env
 pnpm --filter @bazila/api db:migrate
-pnpm dev                   # API sur :3001, PWA sur :5173 (proxy /api → API)
+pnpm dev                   # API sur :3001, PWA sur :5173, administration web sur :5174 (proxy /api → API)
 ```
 
 Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. La CI rejoue les mêmes commandes et vérifie le budget JS (< 300 Ko gzip au premier chargement).
 
 ## Déploiement
 
-- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io et https://api-bazila.2-24-110-184.sslip.io.
+- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA et l'administration web par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io (PWA), https://admin-bazila.2-24-110-184.sslip.io (administration web) et https://api-bazila.2-24-110-184.sslip.io (API).
 - **Production** : VPS dédié, même stack, domaine définitif. À venir.
 
 ## Workflow produit

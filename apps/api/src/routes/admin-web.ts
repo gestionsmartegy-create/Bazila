@@ -426,7 +426,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
           place: u.commune ?? u.region,
           profile: profileOf(u),
           submittedAt: (u.kycSubmittedAt ?? u.createdAt).toISOString(),
-          docsReceived: docs.length,
+          docsReceived: expectedDocs(u).filter((t) => docs.some((d) => d.type === t)).length,
           docsExpected: expectedDocs(u).length,
           risk: risk.level,
           riskReasons: risk.reasons,

@@ -11,3 +11,4 @@ coverage/
 *.tsbuildinfo
 infra/.env.staging
 apps/pwa/dev-dist/
+!.env.example

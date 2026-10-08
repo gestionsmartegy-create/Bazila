@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  body {
+    font-size: 14px;
+  }
+  :focus-visible {
+    outline: 2px solid #007f40;
+    outline-offset: 2px;
+  }
+}
