@@ -1097,9 +1097,13 @@
     "kiosk": "Kiosque",
     "withdrawals": "Mes retraits",
     "wstatus": {
+      "pending_review": "En vérification",
+      "second_review": "En vérification",
+      "approved": "Validé",
       "pending": "En cours",
       "done": "Effectué",
-      "failed": "Échoué"
+      "failed": "Échoué",
+      "rejected": "Refusé"
     },
     "filterProduct": "Produit",
     "filterBuyer": "Acheteur",
@@ -1128,7 +1132,7 @@
     "confirmHint": "Entrez votre code PIN pour retirer {{amount}} vers Wave {{phone}}.",
     "wrongPin": "Code PIN incorrect",
     "done": "Retrait de {{amount}} effectué ✓ (SMS de confirmation envoyé)",
-    "pending": "Retrait en cours : vous serez prévenu par SMS.",
+    "pending": "Demande envoyée : l'équipe BAZILA la vérifie, vous serez prévenu par SMS.",
     "errors": {
       "invalid_amount": "Montant invalide (pas de 5 000 FCFA).",
       "insufficient_balance": "Solde insuffisant.",

@@ -16,6 +16,9 @@ import type { DisputesRepo } from '../disputes/repo.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
+import type { WithdrawalsRepo } from '../revenue/repo.js';
+import type { KioskNetworkRepo } from '../network/repo.js';
+import type { SupportRepo } from '../support/repo.js';
 
 export interface AdminWebRoutesOptions {
   admin: AdminRepo;
@@ -25,6 +28,9 @@ export interface AdminWebRoutesOptions {
   disputes: DisputesRepo;
   settings: SettingsService;
   notify: Notifier;
+  withdrawals: WithdrawalsRepo;
+  network: KioskNetworkRepo;
+  support: SupportRepo;
   jwtSecret: string;
 }
 
@@ -85,6 +91,20 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
     (await opts.orders.listAll()).filter(
       (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
     );
+  /** Retraits qui attendent une décision de l'équipe, et ceux qui exigent une attention particulière. */
+  const payoutQueue = async () => {
+    const threshold = (await opts.settings.get()).payoutDualApprovalThresholdFcfa;
+    const all = await opts.withdrawals.listAll();
+    const review = all.filter((w) => w.status === 'pending_review' || w.status === 'second_review');
+    const unusual = review.filter(
+      (w) =>
+        w.amountFcfa > threshold ||
+        !all.some(
+          (x) => x.id !== w.id && x.status === 'done' && x.destinationPhone === w.destinationPhone,
+        ),
+    );
+    return { review: review.length, unusual: unusual.length };
+  };
   const riskOf = async (u: UserRecord) =>
     kycRisk(u, await opts.users.listKycDocuments(u.id), await opts.admin.listAudit(u.id));
 
@@ -110,7 +130,17 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
     for (const u of pendingKyc) if ((await riskOf(u)).level === 'eleve') highRisk++;
     const disputes = (await opts.disputes.list()).filter((d) => d.status !== 'resolved');
     const franchise = await opts.sessions.listFranchiseRequests('pending');
+    const payouts = await payoutQueue();
     const alerts = [
+      ...(payouts.unusual
+        ? [
+            {
+              kind: 'payouts',
+              label: `${payouts.unusual} paiement${payouts.unusual > 1 ? 's' : ''} demande${payouts.unusual > 1 ? 'nt' : ''} un contrôle`,
+              to: '/paiements',
+            },
+          ]
+        : []),
       ...(highRisk
         ? [
             {
@@ -142,11 +172,14 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
     return {
       counts: {
         kyc: pendingKyc.length,
-        payouts: 0, // API-WEB-007
+        payouts: payouts.review,
         disputes: disputes.length,
-        kiosks: 0, // API-WEB-009
-        support: 0, // API-WEB-010
-        security: 0, // API-WEB-012
+        kiosks: (await opts.network.list()).filter(
+          (k) => k.networkStatus === 'a_valider' || k.networkStatus === 'en_audit',
+        ).length,
+        support: (await opts.support.listTickets()).filter((t) => t.status !== 'resolu').length,
+        security: (await opts.support.listRecoveries()).filter((r) => r.status === 'en_attente')
+          .length,
       },
       alerts,
     };
@@ -188,6 +221,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
           urgentDisputes++;
       }
       const franchise = await opts.sessions.listFranchiseRequests('pending');
+      const payoutsQ = await payoutQueue();
       // Série 12 mois (mois calendaires, le dernier = le mois en cours)
       const series = [];
       const d0 = new Date();
@@ -214,12 +248,13 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
           activeProducers: producers.length,
           producersNewMonth: producers.filter((u) => u.createdAt.getTime() > now - 30 * DAY).length,
           deliveredOrders30d: delivered30,
-          casesToHandle: pendingKyc.length + openDisputes.length + franchise.length,
+          casesToHandle:
+            pendingKyc.length + openDisputes.length + franchise.length + payoutsQ.review,
           urgentCases: highRisk + urgentDisputes,
         },
         series,
         watch: {
-          unusualPayments: null as number | null, // arrive avec API-WEB-007
+          unusualPayments: payoutsQ.unusual as number | null,
           highRiskKyc: highRisk,
           kiosksUnderStock: null as number | null, // arrive avec API-WEB-009
         },

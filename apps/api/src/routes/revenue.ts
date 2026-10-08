@@ -7,7 +7,7 @@ import { verifyPin } from '../auth/pin.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
 import type { PayoutProvider } from '../payments/payout.js';
-import type { WithdrawalsRepo } from '../revenue/repo.js';
+import { RELEASED, type WithdrawalsRepo } from '../revenue/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
 
@@ -51,7 +51,7 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     const pending = items.filter((i) => PENDING.includes(byOrder.get(i.orderId)?.status ?? ''));
     const earned = sold.reduce((n, i) => n + net(i), 0);
     const withdrawn = withdrawals
-      .filter((w) => w.status !== 'failed')
+      .filter((w) => !RELEASED.includes(w.status))
       .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
     // US-ADM-004 : les remboursements décidés par l'Admin débitent le solde du producteur
     const refunded = opts.disputes
@@ -210,7 +210,7 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     const s = await opts.settings.get();
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const withdrawnMonth = L.withdrawals
-      .filter((w) => w.status !== 'failed' && w.createdAt >= monthStart)
+      .filter((w) => !RELEASED.includes(w.status) && w.createdAt >= monthStart)
       .reduce((n, w) => n + w.amountFcfa, 0);
     const kycApproved = u.kycStatus === 'approved';
     const capLeft = kycApproved
@@ -266,7 +266,7 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
       if (u.kycStatus !== 'approved') {
         const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         const withdrawnMonth = L.withdrawals
-          .filter((w) => w.status !== 'failed' && w.createdAt >= monthStart)
+          .filter((w) => !RELEASED.includes(w.status) && w.createdAt >= monthStart)
           .reduce((n, w) => n + w.amountFcfa, 0);
         if (withdrawnMonth + amount > s.withdrawalCapWithoutKycFcfa)
           return reply.code(400).send({
@@ -276,41 +276,34 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
           });
       }
       const phone = req.body.destinationPhone ?? u.phone;
+      // API-WEB-007 : la demande attend la validation de l'équipe BAZILA ; rien ne part avant.
       const w = await opts.withdrawals.create({
         userId: u.id,
         amountFcfa: amount,
         feeFcfa: 0,
         destinationKind: 'wave',
         destinationPhone: phone,
-        status: 'pending',
+        status: 'pending_review',
         providerRef: null,
       });
-      let settled = w;
-      try {
-        const r = await opts.payout.send({ withdrawalId: w.id, amountFcfa: amount, phone });
-        settled = (await opts.withdrawals.settle(w.id, r.status, r.providerRef)) ?? w;
-      } catch {
-        settled = (await opts.withdrawals.settle(w.id, 'failed', null)) ?? w;
-      }
-      if (settled.status !== 'failed') {
-        await opts.notify({
-          userId: u.id,
-          type: 'payment',
-          title: settled.status === 'done' ? 'Retrait effectué ✓' : 'Retrait en cours',
-          body: `${amount.toLocaleString('fr-FR')} FCFA vers Wave ${phone.slice(-2).padStart(4, '•')}.`,
-          link: '/producer/revenue',
-        });
-        await opts.sms.send(
-          u.phone,
-          `BAZILA : retrait de ${amount.toLocaleString('fr-FR')} FCFA vers Wave ${settled.status === 'done' ? 'effectué' : 'en cours'}.`,
-        );
-      }
+      await opts.notify({
+        userId: u.id,
+        type: 'payment',
+        title: 'Demande de retrait reçue',
+        body: `${amount.toLocaleString('fr-FR')} FCFA vers Wave ${phone.slice(-2).padStart(4, '•')}. L'équipe BAZILA la vérifie avant l'envoi.`,
+        link: '/producer/revenue',
+      });
+      await opts.sms.send(
+        u.phone,
+        `BAZILA : demande de retrait de ${amount.toLocaleString('fr-FR')} FCFA reçue. Vous serez prévenu dès l'envoi.`,
+      );
+      const settled = w;
       return reply.code(201).send({
         id: settled.id,
         amountFcfa: settled.amountFcfa,
         status: settled.status,
         destinationPhone: phone.replace(/(\+221\d{2})\d{5}(\d{2})/, '$1 ••• •• $2'),
-        balanceFcfa: Math.max(0, L.balance - (settled.status === 'failed' ? 0 : amount)),
+        balanceFcfa: Math.max(0, L.balance - amount),
       });
     },
   );

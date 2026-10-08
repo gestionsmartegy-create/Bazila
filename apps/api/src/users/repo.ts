@@ -89,6 +89,8 @@ export interface UsersRepo {
   removeRole(id: string, role: Role): Promise<void>;
   /** Habilitations individuelles de l'équipe interne (API-WEB-002). */
   listGrants(id: string): Promise<string[]>;
+  /** Récupération de compte confirmée (API-WEB-010) : nouveau numéro, jamais par le seul support. */
+  setPhone(id: string, phone: string): Promise<void>;
   setGrant(id: string, permission: string, on: boolean, grantedBy: string | null): Promise<void>;
 }
 
@@ -173,6 +175,10 @@ export class MemoryUsersRepo implements UsersRepo {
     if (u) u.isCertified = certified;
   }
   grants = new Map<string, Set<string>>();
+  async setPhone(id: string, phone: string) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u) u.phone = phone;
+  }
   async listGrants(id: string) {
     return [...(this.grants.get(id) ?? [])].sort();
   }

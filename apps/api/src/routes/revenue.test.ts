@@ -281,12 +281,21 @@ describe('revenus, retraits et évaluations (US-PROD-009..011, US-ACH-012)', () 
       payload: { amountFcfa: 20000, pin: '482913' },
     });
     expect(ok.statusCode, ok.body).toBe(201);
-    expect(ok.json()).toMatchObject({ status: 'done', balanceFcfa: 27500 });
+    // API-WEB-007 : la demande attend la validation de l'équipe, le montant est réservé
+    expect(ok.json()).toMatchObject({ status: 'pending_review', balanceFcfa: 27500 });
     expect(
       (
         await app.inject({ method: 'GET', url: '/v1/me/producer/revenue', headers: producer })
       ).json().balanceFcfa,
     ).toBe(27500);
+    // un admin habilité approuve (sous le seuil de double approbation) : le retrait part
+    await users.setGrant(ar.json().user.id, 'payouts.approve', true, null);
+    const approved = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payouts/${ok.json().id}/approve`,
+      headers: admin,
+    });
+    expect(approved.json().status, approved.body).toBe('done');
     expect(
       (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
         .title,

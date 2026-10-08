@@ -270,8 +270,30 @@ export const kiosks = pgTable('kiosks', {
   phone: text('phone'),
   franchiseeId: uuid('franchisee_id').references(() => users.id, { onDelete: 'set null' }),
   isActive: boolean('is_active').notNull().default(true),
+  /** API-WEB-009 : a_valider | en_audit | actif | sous_surveillance. Seul « actif » encaisse. */
+  networkStatus: text('network_status').notNull().default('actif'),
+  activatedAt: timestamp('activated_at', { withTimezone: true }),
+  /** Fin du suivi renforcé (30 jours après l'ouverture). */
+  followUpUntil: timestamp('follow_up_until', { withTimezone: true }),
+  surveillanceReason: text('surveillance_reason'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Contrôles d'ouverture d'un kiosque (API-WEB-009) : un état par étape, avec auteur et note. */
+export const kioskChecks = pgTable(
+  'kiosk_checks',
+  {
+    kioskId: uuid('kiosk_id')
+      .notNull()
+      .references(() => kiosks.id, { onDelete: 'cascade' }),
+    step: text('step').notNull(), // pre_dossier | audit_terrain | test_encaissement | activation
+    state: text('state').notNull(), // ok | manquant | en_cours
+    note: text('note'),
+    byUserId: uuid('by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.kioskId, t.step] })],
+);
 
 /** Adresses de livraison de l'acheteur (US-ACH-006). */
 export const addressTypeEnum = pgEnum('address_type', ['home', 'office', 'warehouse', 'other']);
@@ -640,12 +662,24 @@ export const withdrawals = pgTable(
     feeFcfa: integer('fee_fcfa').notNull().default(0),
     destinationKind: text('destination_kind').notNull().default('wave'), // wave | orange_money | bank
     destinationPhone: text('destination_phone').notNull(),
-    status: text('status').notNull().default('pending'), // pending | done | failed
+    // pending_review → (second_review au-delà du seuil) → pending (envoyé) → done | failed ; rejected (API-WEB-007)
+    status: text('status').notNull().default('pending_review'),
     providerRef: text('provider_ref'),
+    /** Référence lisible PAY-AAAA-nnnn. */
+    number: integer('number'),
+    firstApprovedBy: uuid('first_approved_by').references(() => users.id, { onDelete: 'set null' }),
+    firstApprovedAt: timestamp('first_approved_at', { withTimezone: true }),
+    approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    rejectedBy: uuid('rejected_by').references(() => users.id, { onDelete: 'set null' }),
+    rejectedReason: text('rejected_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     settledAt: timestamp('settled_at', { withTimezone: true }),
   },
-  (t) => [index('withdrawals_user_idx').on(t.userId, t.createdAt)],
+  (t) => [
+    index('withdrawals_user_idx').on(t.userId, t.createdAt),
+    index('withdrawals_status_idx').on(t.status, t.createdAt),
+  ],
 );
 
 /** Stock du kiosque (US-FRA-003) : une ligne par produit de référence (clé = premier mot normalisé). */
@@ -731,3 +765,40 @@ export const disputes = pgTable(
     index('disputes_order_idx').on(t.orderId),
   ],
 );
+
+/** Support (API-WEB-010) : demandes traitées par l'équipe, sans jamais exposer de secret. */
+export const supportTickets = pgTable(
+  'support_tickets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: integer('number').notNull(), // SUP-9042
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    contactPhone: text('contact_phone'),
+    request: text('request').notNull(),
+    control: text('control').notNull().default('info'), // identite | double_verification | info
+    priority: text('priority').notNull().default('normale'), // haute | moyenne | normale
+    status: text('status').notNull().default('ouvert'), // ouvert | en_cours | resolu
+    assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    firstResponseAt: timestamp('first_response_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('support_tickets_status_idx').on(t.status, t.createdAt)],
+);
+
+/** Récupération de compte (changement de téléphone) : préparée par le support, confirmée par un autre membre. */
+export const accountRecoveries = pgTable('account_recoveries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  newPhone: text('new_phone').notNull(),
+  ticketId: uuid('ticket_id').references(() => supportTickets.id, { onDelete: 'set null' }),
+  reason: text('reason').notNull(),
+  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  status: text('status').notNull().default('en_attente'), // en_attente | approuvee | refusee
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+});
