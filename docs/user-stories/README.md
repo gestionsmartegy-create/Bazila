@@ -20,6 +20,7 @@ figma: 11:4058 330:19237
 ```
 
 - **Identifiant** stable : `US-<PÉRIMÈTRE>-<n°>`. Ne jamais renuméroter ; une story abandonnée reste dans le fichier avec la mention « Abandonnée ».
+- **Tâches techniques** : même format avec un identifiant `API-<PÉRIMÈTRE>-<n°>` ; elles reçoivent le label `type:tech`.
 - **labels** : un `role:*`, un `epic:*`, une priorité `P0` (MVP), `P1`, `P2`. Les labels sont créés à la volée par le script.
 - **milestone** : nom exact, créé à la volée si absent.
 - **figma** : un ou plusieurs nœuds (`section:id`). Le script génère les liens.
@@ -34,6 +35,7 @@ figma: 11:4058 330:19237
 | `producteur.md` | Tableau de bord, produits, offres, revenus, retrait, label, prix du marché | `US-PROD` |
 | `franchise.md` | Kiosque : Click & Collect, stock, rapport, prix, label, vente au comptoir | `US-FRA` |
 | `admin.md` | Back-office : KPI, analytiques, KYC, litiges, utilisateurs, paramètres | `US-ADM` |
+| `admin-web.md` | Administration web (ordinateur) : 12 rubriques du Figma admin et tâches API | `US-WEB`, `API-WEB` |
 
 ## Milestones
 
@@ -48,6 +50,8 @@ figma: 11:4058 330:19237
 | M6 · Producteur : Revenus & Label | Historique, revenus, retrait, label, prix du marché |
 | M7 · Franchisé : Kiosque | Dashboard kiosque, Click & Collect, stock, rapport, vente comptoir |
 | M8 · Admin : Back-office | KPI, analytiques, validation KYC, litiges, utilisateurs, paramètres |
+| M10 · Admin web : socle et rubriques existantes | App web `apps/admin`, connexion, menu, vue d'ensemble, utilisateurs, KYC, litiges, paramètres, rôles internes |
+| M11 · Admin web : trésorerie, réseau et gouvernance | Transactions, validation des retraits (double approbation), kiosques, support, accès & rôles, sécurité, rapports |
 
 ## Synchronisation
 
