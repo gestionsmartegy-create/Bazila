@@ -25,6 +25,12 @@ import { marketRoutes } from './routes/market.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminWebRoutes } from './routes/admin-web.js';
+import { adminTreasuryRoutes } from './routes/admin-treasury.js';
+import { adminOpsRoutes } from './routes/admin-ops.js';
+import { MemoryKioskNetworkRepo, type KioskNetworkRepo } from './network/repo.js';
+import { DrizzleKioskNetworkRepo } from './network/repo.drizzle.js';
+import { MemorySupportRepo, type SupportRepo } from './support/repo.js';
+import { DrizzleSupportRepo } from './support/repo.drizzle.js';
 import { franchiseRoutes } from './routes/franchise.js';
 import { ordersRoutes } from './routes/orders.js';
 import { DrizzleOrdersRepo } from './orders/repo.drizzle.js';
@@ -98,6 +104,8 @@ export interface AppOptions {
   reviewsRepo?: ReviewsRepo;
   kioskRepo?: KioskRepo;
   disputesRepo?: DisputesRepo;
+  networkRepo?: KioskNetworkRepo;
+  supportRepo?: SupportRepo;
 }
 
 declare module 'fastify' {
@@ -133,6 +141,8 @@ export async function buildApp({
   reviewsRepo,
   kioskRepo,
   disputesRepo,
+  networkRepo,
+  supportRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -431,6 +441,10 @@ export async function buildApp({
     notify,
     jwtSecret: env.JWT_SECRET,
   });
+  const networkStore: KioskNetworkRepo =
+    networkRepo ?? (db ? new DrizzleKioskNetworkRepo(db) : new MemoryKioskNetworkRepo());
+  const supportStore: SupportRepo =
+    supportRepo ?? (db ? new DrizzleSupportRepo(db) : new MemorySupportRepo());
   await app.register(adminWebRoutes, {
     prefix: '/v1/admin',
     admin: adminStore,
@@ -440,6 +454,37 @@ export async function buildApp({
     disputes: disputesStore,
     settings,
     notify,
+    withdrawals: withdrawalsStore,
+    network: networkStore,
+    support: supportStore,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(adminTreasuryRoutes, {
+    prefix: '/v1/admin',
+    admin: adminStore,
+    users,
+    orders: ordersStore,
+    disputes: disputesStore,
+    withdrawals: withdrawalsStore,
+    settings,
+    payout,
+    notify,
+    sms: smsProvider,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(adminOpsRoutes, {
+    prefix: '/v1/admin',
+    admin: adminStore,
+    users,
+    sessions,
+    orders: ordersStore,
+    withdrawals: withdrawalsStore,
+    network: networkStore,
+    kiosk: kioskStore,
+    support: supportStore,
+    notify,
+    sms: smsProvider,
+    adminUrl: env.ADMIN_PUBLIC_URL ?? null,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(sessionRoutes, {

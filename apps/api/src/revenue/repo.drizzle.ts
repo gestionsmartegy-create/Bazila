@@ -1,7 +1,13 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { withdrawals } from '../db/schema.js';
-import type { WithdrawalRecord, WithdrawalStatus, WithdrawalsRepo } from './repo.js';
+import type {
+  NewWithdrawal,
+  WithdrawalPatch,
+  WithdrawalRecord,
+  WithdrawalStatus,
+  WithdrawalsRepo,
+} from './repo.js';
 
 const toRec = (r: typeof withdrawals.$inferSelect): WithdrawalRecord => ({
   ...r,
@@ -19,16 +25,34 @@ export class DrizzleWithdrawalsRepo implements WithdrawalsRepo {
         .orderBy(desc(withdrawals.createdAt))
     ).map(toRec);
   }
-  async create(w: Omit<WithdrawalRecord, 'id' | 'createdAt' | 'settledAt'>) {
-    const [row] = await this.db.insert(withdrawals).values(w).returning();
+  async listAll() {
+    return (
+      await this.db.select().from(withdrawals).orderBy(desc(withdrawals.createdAt)).limit(1000)
+    ).map(toRec);
+  }
+  async findById(id: string) {
+    const [r] = await this.db.select().from(withdrawals).where(eq(withdrawals.id, id)).limit(1);
+    return r ? toRec(r) : null;
+  }
+  async create(w: NewWithdrawal) {
+    const [agg] = await this.db
+      .select({ n: sql<number>`coalesce(max(${withdrawals.number}), 0)::int + 1` })
+      .from(withdrawals);
+    const [row] = await this.db
+      .insert(withdrawals)
+      .values({ ...w, number: agg?.n ?? 1 })
+      .returning();
     return toRec(row!);
   }
-  async settle(id: string, status: WithdrawalStatus, providerRef: string | null) {
+  async update(id: string, patch: WithdrawalPatch) {
     const [row] = await this.db
       .update(withdrawals)
-      .set({ status, providerRef, settledAt: new Date() })
+      .set(patch)
       .where(eq(withdrawals.id, id))
       .returning();
     return row ? toRec(row) : null;
+  }
+  async settle(id: string, status: WithdrawalStatus, providerRef: string | null) {
+    return this.update(id, { status, providerRef, settledAt: new Date() });
   }
 }

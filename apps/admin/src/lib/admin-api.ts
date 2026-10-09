@@ -293,3 +293,283 @@ export interface SettingChange {
 }
 export const getSettingsHistory = () =>
   api<{ items: SettingChange[] }>(`${A}/settings/history?limit=30`);
+
+// ---------- Trésorerie : retraits (A07 / A08) et transactions (A05 / A06)
+
+export type PayoutStatus =
+  'pending_review' | 'second_review' | 'pending' | 'done' | 'failed' | 'rejected';
+export interface Payout {
+  id: string;
+  reference: string;
+  createdAt: string;
+  beneficiary: { id: string; name: string; kycStatus: string };
+  channel: string;
+  destination: string;
+  amountFcfa: number;
+  status: PayoutStatus;
+  checks: { balanceOk: boolean; newBeneficiary: boolean; highAmount: boolean; historyOk: boolean };
+  control: string;
+  dualApproval: boolean;
+  firstApproval: { id: string; name: string; at: string | null } | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectedReason: string | null;
+  settledAt: string | null;
+}
+export interface PayoutList {
+  items: Payout[];
+  threshold: number;
+  totals: {
+    toReviewFcfa: number;
+    toReviewCount: number;
+    attention: number;
+    secondReview: number;
+    slaMinutes: number | null;
+  };
+}
+export const getPayouts = (tab: 'a_traiter' | 'approuves' | 'historique') =>
+  api<PayoutList>(`${A}/payouts?tab=${tab}`);
+export const approvePayout = (id: string) =>
+  api<Payout>(`${A}/payouts/${id}/approve`, { json: {} });
+export const rejectPayout = (id: string, reason: string) =>
+  api<Payout>(`${A}/payouts/${id}/reject`, { json: { reason } });
+
+export type TxFlux = 'encaissement' | 'commission' | 'remboursement' | 'exception';
+export type TxState = 'reussie' | 'a_verifier' | 'echec' | 'remboursee';
+export interface Tx {
+  id: string;
+  reference: string;
+  orderRef: string | null;
+  flux: TxFlux;
+  label: string;
+  from: string;
+  to: string;
+  amountFcfa: number;
+  channel: string;
+  state: TxState;
+  sentToControl: boolean;
+  at: string;
+}
+export interface TxList {
+  items: Tx[];
+  total: number;
+  kpis: { collectedTodayFcfa: number; commissionTodayFcfa: number; successRatePct: number | null };
+  byFlux: Record<'tous' | TxFlux, { count: number; amountFcfa: number }>;
+}
+export const getTransactions = (p: {
+  state: string;
+  flux?: string;
+  period: string;
+  q?: string;
+}) => {
+  const qs = new URLSearchParams({ state: p.state, period: p.period });
+  if (p.flux) qs.set('flux', p.flux);
+  if (p.q) qs.set('q', p.q);
+  return api<TxList>(`${A}/transactions?${qs}`);
+};
+export interface TxDetail extends Tx {
+  proofs: { uniqueReference: boolean; amountMatches: boolean; providerRef: string | null };
+  events: { at: string; label: string }[];
+}
+export const getTransaction = (id: string) =>
+  api<TxDetail>(`${A}/transactions/${encodeURIComponent(id)}`);
+export const sendTxToControl = (id: string) =>
+  api<{ sentToControl: boolean }>(`${A}/transactions/${encodeURIComponent(id)}/review`, {
+    json: {},
+  });
+
+// ---------- Réseau de kiosques (A10 / A11)
+
+export type KioskStatus = 'a_valider' | 'en_audit' | 'actif' | 'sous_surveillance';
+export interface KioskCheck {
+  step: 'pre_dossier' | 'audit_terrain' | 'test_encaissement' | 'activation';
+  label: string;
+  state: 'ok' | 'manquant' | 'en_cours';
+  note: string | null;
+  at: string | null;
+}
+export interface NetworkKiosk {
+  id: string;
+  name: string;
+  address: string;
+  commune: string | null;
+  region: string | null;
+  phone: string | null;
+  operator: { id: string; name: string } | null;
+  status: KioskStatus;
+  activatedAt: string | null;
+  followUpUntil: string | null;
+  surveillanceReason: string | null;
+  checks: KioskCheck[];
+  currentControl: string;
+  canActivate: boolean;
+  updatedAt: string;
+}
+export interface KioskList {
+  items: NetworkKiosk[];
+  counts: Record<KioskStatus, number>;
+  coverage: { region: string; active: number; total: number }[];
+  blockers: { kioskId: string; label: string; detail: string }[];
+}
+export const getKiosks = (tab?: KioskStatus, q?: string) => {
+  const qs = new URLSearchParams();
+  if (tab) qs.set('tab', tab);
+  if (q) qs.set('q', q);
+  return api<KioskList>(`${A}/kiosks?${qs}`);
+};
+export const createKiosk = (b: {
+  name: string;
+  address: string;
+  region: string;
+  commune?: string;
+  operatorPhone?: string;
+}) => api<NetworkKiosk>(`${A}/kiosks`, { json: b });
+export const setKioskCheck = (id: string, step: string, state: string, note?: string) =>
+  api<NetworkKiosk>(`${A}/kiosks/${id}/checks/${step}`, {
+    json: note ? { state, note } : { state },
+  });
+export const activateKiosk = (id: string) =>
+  api<NetworkKiosk>(`${A}/kiosks/${id}/activate`, { json: {} });
+export const watchKiosk = (id: string, on: boolean, reason?: string) =>
+  api<NetworkKiosk>(`${A}/kiosks/${id}/surveillance`, { json: reason ? { on, reason } : { on } });
+
+// ---------- Support (A12)
+
+export interface TicketDto {
+  id: string;
+  reference: string;
+  user: { id: string; name: string; phone: string } | null;
+  contactPhone: string | null;
+  request: string;
+  control: 'identite' | 'double_verification' | 'info';
+  priority: 'haute' | 'moyenne' | 'normale';
+  status: 'ouvert' | 'en_cours' | 'resolu';
+  assignee: string | null;
+  createdAt: string;
+  firstResponseAt: string | null;
+}
+export interface RecoveryDto {
+  id: string;
+  user: { id: string; name: string };
+  newPhone: string;
+  reason: string;
+  requestedBy: string;
+  requestedById: string | null;
+  status: string;
+  createdAt: string;
+}
+export interface SupportData {
+  tickets: TicketDto[];
+  recoveries: RecoveryDto[];
+  quality: { avgFirstResponseMinutes: number | null; within30Pct: number | null };
+}
+export const getSupport = () => api<SupportData>(`${A}/support`);
+export const createTicket = (b: {
+  phone: string;
+  request: string;
+  control: string;
+  priority: string;
+}) => api<TicketDto>(`${A}/support/tickets`, { json: b });
+export const ticketAction = (id: string, action: 'take' | 'resolve') =>
+  api<TicketDto>(`${A}/support/tickets/${id}/${action}`, { json: {} });
+export const resetAccess = (userId: string, ticketId?: string) =>
+  api<{ done: boolean }>(`${A}/support/users/${userId}/reset-access`, {
+    json: { identityChecked: true, ...(ticketId ? { ticketId } : {}) },
+  });
+export const closeSessions = (userId: string, ticketId?: string) =>
+  api<{ devices: number }>(`${A}/support/users/${userId}/close-sessions`, {
+    json: ticketId ? { ticketId } : {},
+  });
+export const requestRecovery = (b: {
+  userId: string;
+  newPhone: string;
+  reason: string;
+  ticketId?: string;
+}) => api<RecoveryDto>(`${A}/support/recoveries`, { json: b });
+export const decideRecovery = (id: string, decision: 'approve' | 'reject') =>
+  api<RecoveryDto>(`${A}/support/recoveries/${id}/${decision}`, { json: {} });
+
+// ---------- Équipe interne (A13)
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  phone: string;
+  role: StaffRole;
+  roleLabel: string;
+  grants: string[];
+  protection: string;
+  lastActivityAt: string | null;
+  lastReviewAt: string | null;
+  reviewDue: boolean;
+  suspended: boolean;
+}
+export const getTeam = () =>
+  api<{
+    members: TeamMember[];
+    counts: Record<'super_admin' | 'admin' | 'support' | 'temporary', number>;
+  }>(`${A}/team`);
+export const inviteMember = (b: {
+  phone: string;
+  role: StaffRole;
+  firstName?: string;
+  lastName?: string;
+}) => api<TeamMember>(`${A}/team/invite`, { json: b });
+export const setMemberRole = (id: string, role: StaffRole) =>
+  api<TeamMember>(`${A}/team/${id}/role`, { json: { role } });
+export const setMemberGrant = (id: string, permission: string, on: boolean) =>
+  api<TeamMember>(`${A}/team/${id}/grants`, { json: { permission, on } });
+export const reviewMember = (id: string) => api<TeamMember>(`${A}/team/${id}/review`, { json: {} });
+export const removeMember = (id: string) =>
+  api<null>(`${A}/team/${id}`, { method: 'DELETE', json: {} });
+
+// ---------- Sécurité (A14)
+
+export interface SecurityOverview {
+  kpis: {
+    protectedPct: number | null;
+    passkeys: number;
+    staff: number;
+    recoveries: number;
+    loginAlerts: number;
+  };
+  decisions: {
+    kind: string;
+    level: 'eleve' | 'moyen' | 'info';
+    title: string;
+    detail: string;
+    at: string;
+    id: string;
+  }[];
+  policies: { title: string; text: string; active: boolean }[];
+}
+export const getSecurity = () => api<SecurityOverview>(`${A}/security/overview`);
+export interface AuditRow {
+  id: string;
+  at: string;
+  action: string;
+  actor: string;
+  target: string | null;
+  details: Record<string, unknown>;
+}
+export const getAudit = (page: number, action?: string) =>
+  api<{ items: AuditRow[]; total: number; page: number; pageSize: number }>(
+    `${A}/audit?page=${page}${action ? `&action=${encodeURIComponent(action)}` : ''}`,
+  );
+
+// ---------- Rapports (A15)
+
+export type ReportType = 'operationnel' | 'paiements' | 'kiosques' | 'conformite';
+export const getReports = () =>
+  api<{ items: { type: ReportType; title: string; period: string; text: string }[] }>(
+    `${A}/reports`,
+  );
+export const getReport = (type: ReportType) =>
+  api<{
+    title: string;
+    period: string;
+    text: string;
+    summary: { label: string; value: string }[];
+    columns: string[];
+    rows: string[][];
+  }>(`${A}/reports/${type}`);

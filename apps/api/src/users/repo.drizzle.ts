@@ -125,6 +125,9 @@ export class DrizzleUsersRepo implements UsersRepo {
   async removeRole(id: string, role: Role) {
     await this.db.delete(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.role, role)));
   }
+  async setPhone(id: string, phone: string) {
+    await this.db.update(users).set({ phone, updatedAt: new Date() }).where(eq(users.id, id));
+  }
   async listGrants(id: string) {
     const rows = await this.db
       .select({ permission: staffPermissions.permission })
