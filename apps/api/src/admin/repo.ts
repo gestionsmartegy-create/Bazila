@@ -10,6 +10,14 @@ export interface AuditEntry {
   createdAt: Date;
 }
 
+export interface SettingChange {
+  key: string;
+  oldValue: unknown;
+  newValue: unknown;
+  changedBy: string | null;
+  changedAt: Date;
+}
+
 export interface MarketPriceInput {
   productName: string;
   searchName: string;
@@ -21,8 +29,12 @@ export interface MarketPriceInput {
 export interface AdminRepo {
   log(e: Omit<AuditEntry, 'id' | 'createdAt'>): Promise<AuditEntry>;
   listAudit(targetUserId: string): Promise<AuditEntry[]>;
+  /** Dernières entrées, toutes cibles confondues (activité de la plateforme, registre d'audit). */
+  listRecentAudit(limit: number): Promise<AuditEntry[]>;
   getSettings(): Promise<Record<string, unknown>>;
+  /** Écrit les valeurs et ajoute une ligne d'historique par clé réellement modifiée (API-WEB-014). */
   setSettings(values: Record<string, unknown>, adminId: string): Promise<void>;
+  listSettingsHistory(limit: number): Promise<SettingChange[]>;
   upsertMarketPrice(p: MarketPriceInput, adminId: string): Promise<MarketPrice>;
   countKiosks(): Promise<number>;
 }
@@ -45,11 +57,29 @@ export class MemoryAdminRepo implements AdminRepo {
       .filter((a) => a.targetUserId === targetUserId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
+  async listRecentAudit(limit: number) {
+    return [...this.audit].reverse().slice(0, limit);
+  }
   async getSettings() {
     return { ...this.settings };
   }
-  async setSettings(values: Record<string, unknown>) {
-    Object.assign(this.settings, values);
+  settingsHistory: SettingChange[] = [];
+  async setSettings(values: Record<string, unknown>, adminId: string) {
+    for (const [key, v] of Object.entries(values)) {
+      const old = key in this.settings ? this.settings[key] : null;
+      if (JSON.stringify(old) === JSON.stringify(v)) continue;
+      this.settingsHistory.push({
+        key,
+        oldValue: old,
+        newValue: v,
+        changedBy: adminId,
+        changedAt: new Date(),
+      });
+      this.settings[key] = v;
+    }
+  }
+  async listSettingsHistory(limit: number) {
+    return [...this.settingsHistory].reverse().slice(0, limit);
   }
   async upsertMarketPrice(p: MarketPriceInput) {
     const prev = this.prices.find((x) => x.searchName === p.searchName);

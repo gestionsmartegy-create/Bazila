@@ -17,6 +17,16 @@ export const PlatformSettings = z.object({
   oversupplyThresholdKg: z.number().int().positive().default(5000),
   /** Numéro du support BAZILA (appel / WhatsApp). Placeholder tant que le propriétaire ne l'a pas fourni. */
   supportPhone: z.string().default('+221770000000'),
+  /** Admin web A16 (API-WEB-014) : second contrôle des dossiers KYC à risque élevé. */
+  kycDualControlHighRisk: z.boolean().default(false),
+  /** Au-delà de ce montant, un retrait exige deux approbateurs distincts (décision du 2026-10-07). */
+  payoutDualApprovalThresholdFcfa: z.number().int().nonnegative().default(500_000),
+  /** Résumé opérationnel envoyé chaque matin à l'équipe. */
+  dailySummaryEnabled: z.boolean().default(true),
+  /** Alerte automatique quand le stock d'un kiosque passe sous le seuil. */
+  kioskStockAlertEnabled: z.boolean().default(true),
+  /** Délai cible de première réponse à un litige. */
+  disputeFirstResponseHours: z.number().int().positive().default(4),
 });
 export type PlatformSettings = z.infer<typeof PlatformSettings>;
 export const DEFAULT_SETTINGS: PlatformSettings = PlatformSettings.parse({});

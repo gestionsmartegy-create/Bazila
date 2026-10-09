@@ -193,7 +193,7 @@ export function ProducerRevenueScreen() {
                       </span>
                     </span>
                     <span
-                      className={`rounded-pill px-2 py-0.5 font-bold ${w.status === 'done' ? 'bg-primary-soft text-primary-dark' : w.status === 'failed' ? 'bg-destructive-soft text-destructive' : 'bg-gold-soft text-ink'}`}
+                      className={`rounded-pill px-2 py-0.5 font-bold ${w.status === 'done' ? 'bg-primary-soft text-primary-dark' : w.status === 'failed' || w.status === 'rejected' ? 'bg-destructive-soft text-destructive' : 'bg-gold-soft text-ink'}`}
                     >
                       {t(`revenue.wstatus.${w.status}`)}
                     </span>

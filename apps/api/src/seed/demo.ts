@@ -74,8 +74,15 @@ for (const p of DEMO_PRODUCERS) {
       .returning({ id: users.id });
     adminId = row!.id;
   }
-  await db.insert(userRoles).values({ userId: adminId, role: 'admin' }).onConflictDoNothing();
-  console.log('seed démo : admin +221770000100 (PIN 482913)');
+  // Admin et Super Admin (administration web, API-WEB-002) ; user_roles n'a pas de contrainte d'unicité.
+  const have = await db
+    .select({ role: userRoles.role })
+    .from(userRoles)
+    .where(eq(userRoles.userId, adminId));
+  for (const role of ['admin', 'super_admin'] as const)
+    if (!have.some((r) => r.role === role))
+      await db.insert(userRoles).values({ userId: adminId, role });
+  console.log('seed démo : admin et super admin +221770000100 (PIN 482913)');
 }
 
 // Franchisée de démonstration : +221770000110, PIN 482913, rattachée au premier kiosque

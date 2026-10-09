@@ -29,6 +29,8 @@ export class DrizzleDisputesRepo implements DisputesRepo {
       | 'resolution'
       | 'refundFcfa'
       | 'adminNote'
+      | 'assignedTo'
+      | 'firstResponseAt'
     >,
   ) {
     const [agg] = await this.db
@@ -70,7 +72,16 @@ export class DrizzleDisputesRepo implements DisputesRepo {
   async update(
     id: string,
     patch: Partial<
-      Pick<DisputeRecord, 'status' | 'resolution' | 'refundFcfa' | 'adminNote' | 'resolvedAt'>
+      Pick<
+        DisputeRecord,
+        | 'status'
+        | 'resolution'
+        | 'refundFcfa'
+        | 'adminNote'
+        | 'resolvedAt'
+        | 'assignedTo'
+        | 'firstResponseAt'
+      >
     >,
   ) {
     const [r] = await this.db.update(disputes).set(patch).where(eq(disputes.id, id)).returning();

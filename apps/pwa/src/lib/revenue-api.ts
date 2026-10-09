@@ -23,7 +23,8 @@ export interface WithdrawalDto {
   feeFcfa: number;
   destinationKind: string;
   destinationPhone: string;
-  status: 'pending' | 'done' | 'failed';
+  // API-WEB-007 : la demande est vérifiée par l'équipe avant l'envoi
+  status: 'pending_review' | 'second_review' | 'pending' | 'done' | 'failed' | 'rejected';
   createdAt: string;
   settledAt: string | null;
 }

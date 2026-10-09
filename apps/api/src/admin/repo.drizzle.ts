@@ -6,9 +6,10 @@ import {
   marketPriceHistory,
   marketPrices,
   platformSettings,
+  platformSettingsHistory,
 } from '../db/schema.js';
 import type { MarketPrice } from '../producer/repo.js';
-import type { AdminRepo, AuditEntry, MarketPriceInput } from './repo.js';
+import type { AdminRepo, AuditEntry, MarketPriceInput, SettingChange } from './repo.js';
 
 export class DrizzleAdminRepo implements AdminRepo {
   constructor(private readonly db: Db) {}
@@ -24,21 +25,48 @@ export class DrizzleAdminRepo implements AdminRepo {
       .orderBy(desc(adminAuditLog.createdAt))
       .limit(50);
   }
+  async listRecentAudit(limit: number) {
+    return this.db.select().from(adminAuditLog).orderBy(desc(adminAuditLog.createdAt)).limit(limit);
+  }
   async getSettings() {
     const rows = await this.db.select().from(platformSettings);
     return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value) as unknown]));
   }
   async setSettings(values: Record<string, unknown>, adminId: string) {
-    for (const [key, v] of Object.entries(values)) {
-      const value = JSON.stringify(v);
-      await this.db
-        .insert(platformSettings)
-        .values({ key, value, updatedBy: adminId })
-        .onConflictDoUpdate({
-          target: platformSettings.key,
-          set: { value, updatedBy: adminId, updatedAt: new Date() },
-        });
-    }
+    await this.db.transaction(async (tx) => {
+      for (const [key, v] of Object.entries(values)) {
+        const value = JSON.stringify(v);
+        const [prev] = await tx
+          .select()
+          .from(platformSettings)
+          .where(eq(platformSettings.key, key));
+        if (prev?.value === value) continue;
+        await tx
+          .insert(platformSettings)
+          .values({ key, value, updatedBy: adminId })
+          .onConflictDoUpdate({
+            target: platformSettings.key,
+            set: { value, updatedBy: adminId, updatedAt: new Date() },
+          });
+        await tx
+          .insert(platformSettingsHistory)
+          .values({ key, oldValue: prev?.value ?? null, newValue: value, changedBy: adminId });
+      }
+    });
+  }
+  async listSettingsHistory(limit: number): Promise<SettingChange[]> {
+    const rows = await this.db
+      .select()
+      .from(platformSettingsHistory)
+      .orderBy(desc(platformSettingsHistory.changedAt))
+      .limit(limit);
+    return rows.map((r) => ({
+      key: r.key,
+      oldValue: r.oldValue === null ? null : (JSON.parse(r.oldValue) as unknown),
+      newValue: JSON.parse(r.newValue) as unknown,
+      changedBy: r.changedBy,
+      changedAt: r.changedAt,
+    }));
   }
   async upsertMarketPrice(p: MarketPriceInput, adminId: string): Promise<MarketPrice> {
     const [prev] = await this.db

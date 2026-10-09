@@ -113,6 +113,20 @@
       "when": 1791172273579,
       "tag": "0015_lovely_professor_monster",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1791430141630,
+      "tag": "0016_vengeful_bushwacker",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791432403266,
+      "tag": "0017_groovy_red_hulk",
+      "breakpoints": true
     }
   ]
 }

@@ -87,6 +87,11 @@ export interface UsersRepo {
   setSuspended(id: string, suspended: boolean): Promise<void>;
   setCertified(id: string, certified: boolean): Promise<void>;
   removeRole(id: string, role: Role): Promise<void>;
+  /** Habilitations individuelles de l'équipe interne (API-WEB-002). */
+  listGrants(id: string): Promise<string[]>;
+  /** Récupération de compte confirmée (API-WEB-010) : nouveau numéro, jamais par le seul support. */
+  setPhone(id: string, phone: string): Promise<void>;
+  setGrant(id: string, permission: string, on: boolean, grantedBy: string | null): Promise<void>;
 }
 
 export class MemoryUsersRepo implements UsersRepo {
@@ -168,6 +173,20 @@ export class MemoryUsersRepo implements UsersRepo {
   async setCertified(id: string, certified: boolean) {
     const u = this.rows.find((x) => x.id === id);
     if (u) u.isCertified = certified;
+  }
+  grants = new Map<string, Set<string>>();
+  async setPhone(id: string, phone: string) {
+    const u = this.rows.find((x) => x.id === id);
+    if (u) u.phone = phone;
+  }
+  async listGrants(id: string) {
+    return [...(this.grants.get(id) ?? [])].sort();
+  }
+  async setGrant(id: string, permission: string, on: boolean) {
+    const set = this.grants.get(id) ?? new Set<string>();
+    if (on) set.add(permission);
+    else set.delete(permission);
+    this.grants.set(id, set);
   }
   async removeRole(id: string, role: Role) {
     const u = this.rows.find((x) => x.id === id);

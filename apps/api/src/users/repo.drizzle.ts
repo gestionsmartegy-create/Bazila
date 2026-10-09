@@ -1,7 +1,7 @@
 import type { Role } from '@bazila/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { kycDocuments, userRoles, users } from '../db/schema.js';
+import { kycDocuments, staffPermissions, userRoles, users } from '../db/schema.js';
 import type { CreateUserInput, KycDocument, ProfilePatch, UserRecord, UsersRepo } from './repo.js';
 
 export class DrizzleUsersRepo implements UsersRepo {
@@ -36,7 +36,8 @@ export class DrizzleUsersRepo implements UsersRepo {
       pinHash: row.pinHash,
       isSuspended: row.isSuspended,
       isCertified: row.isCertified,
-      roles: roles.map((r) => r.role as Role),
+      // user_roles n'a pas de contrainte d'unicité : un rôle inséré deux fois ne doit apparaître qu'une fois.
+      roles: [...new Set(roles.map((r) => r.role as Role))],
       createdAt: row.createdAt,
     };
   }
@@ -123,5 +124,26 @@ export class DrizzleUsersRepo implements UsersRepo {
   }
   async removeRole(id: string, role: Role) {
     await this.db.delete(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.role, role)));
+  }
+  async setPhone(id: string, phone: string) {
+    await this.db.update(users).set({ phone, updatedAt: new Date() }).where(eq(users.id, id));
+  }
+  async listGrants(id: string) {
+    const rows = await this.db
+      .select({ permission: staffPermissions.permission })
+      .from(staffPermissions)
+      .where(eq(staffPermissions.userId, id));
+    return rows.map((r) => r.permission).sort();
+  }
+  async setGrant(id: string, permission: string, on: boolean, grantedBy: string | null) {
+    if (on)
+      await this.db
+        .insert(staffPermissions)
+        .values({ userId: id, permission, grantedBy })
+        .onConflictDoNothing();
+    else
+      await this.db
+        .delete(staffPermissions)
+        .where(and(eq(staffPermissions.userId, id), eq(staffPermissions.permission, permission)));
   }
 }
