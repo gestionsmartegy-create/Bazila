@@ -53,8 +53,10 @@ export class MemoryAdminRepo implements AdminRepo {
     return row;
   }
   async listAudit(targetUserId: string) {
+    // Plus récent d'abord ; à la même milliseconde, le dernier enregistré d'abord (tri stable).
     return this.audit
       .filter((a) => a.targetUserId === targetUserId)
+      .reverse()
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
   async listRecentAudit(limit: number) {
