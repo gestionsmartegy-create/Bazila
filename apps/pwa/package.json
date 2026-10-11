@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:native": "tsc -p tsconfig.json --noEmit && VITE_TARGET=native vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

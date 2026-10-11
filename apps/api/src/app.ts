@@ -190,10 +190,14 @@ export async function buildApp({
   await app.register(sensible);
   // La PWA (app.) et l'API (api.) partagent le même site : les images s'affichent dans la PWA,
   // mais aucun site tiers ne peut les embarquer. L'accès aux données reste régi par CORS : la PWA et,
-  // si elle est configurée, l'administration web (API-WEB-001), aucune autre origine.
+  // si elle est configurée, l'administration web (API-WEB-001), et les apps natives (API-MOB-002).
   await app.register(helmet, { crossOriginResourcePolicy: { policy: 'same-site' } });
   await app.register(cors, {
-    origin: [env.PWA_PUBLIC_URL, ...(env.ADMIN_PUBLIC_URL ? [env.ADMIN_PUBLIC_URL] : [])],
+    origin: [
+      env.PWA_PUBLIC_URL,
+      ...(env.ADMIN_PUBLIC_URL ? [env.ADMIN_PUBLIC_URL] : []),
+      ...(env.NATIVE_APP_ORIGINS ?? []),
+    ],
     credentials: true,
   });
   // Toute réponse à une requête authentifiée est privée et non mise en cache (sauf en-tête posé par la route).

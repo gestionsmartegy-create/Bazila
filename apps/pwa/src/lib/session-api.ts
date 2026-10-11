@@ -1,5 +1,6 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { api } from './api.js';
+import { isNative } from './platform.js';
 import { getAccessToken } from './session.js';
 import type { UserDto } from './users-api.js';
 
@@ -86,6 +87,8 @@ export async function loginWithPasskey(): Promise<SessionResponse> {
 }
 
 export async function platformAuthenticatorAvailable(): Promise<boolean> {
+  // WebAuthn n'est pas fiable dans la WebView : biométrie native avec US-MOB-005.
+  if (isNative()) return false;
   try {
     return (
       'PublicKeyCredential' in window &&

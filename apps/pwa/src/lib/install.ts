@@ -4,6 +4,8 @@
  *   le rendu React) et rejoué plus tard par notre propre bannière.
  * - iOS/Safari : aucun prompt natif n'existe ; on affiche un tutoriel « Partager → Sur l'écran d'accueil ».
  */
+import { isNative } from './platform.js';
+
 export interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -73,7 +75,8 @@ export function snooze(days = 7) {
 
 export type InstallMode = 'android' | 'ios' | 'ios-other-browser' | 'unavailable';
 export function installMode(): InstallMode {
-  if (isStandalone()) return 'unavailable';
+  // L'app des stores est déjà installée (ADR 003).
+  if (isNative() || isStandalone()) return 'unavailable';
   if (deferred) return 'android';
   if (isIosSafari()) return 'ios';
   if (isIos()) return 'ios-other-browser';

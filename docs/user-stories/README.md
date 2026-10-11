@@ -36,6 +36,7 @@ figma: 11:4058 330:19237
 | `franchise.md` | Kiosque : Click & Collect, stock, rapport, prix, label, vente au comptoir | `US-FRA` |
 | `admin.md` | Back-office : KPI, analytiques, KYC, litiges, utilisateurs, paramètres | `US-ADM` |
 | `admin-web.md` | Administration web (ordinateur) : 12 rubriques du Figma admin et tâches API | `US-WEB`, `API-WEB` |
+| `mobile.md` | Applications Android et iOS (Capacitor, ADR 003) et tâches API | `US-MOB`, `API-MOB` |
 
 ## Milestones
 
@@ -52,6 +53,9 @@ figma: 11:4058 330:19237
 | M8 · Admin : Back-office | KPI, analytiques, validation KYC, litiges, utilisateurs, paramètres |
 | M10 · Admin web : socle et rubriques existantes | App web `apps/admin`, connexion, menu, vue d'ensemble, utilisateurs, KYC, litiges, paramètres, rôles internes |
 | M11 · Admin web : trésorerie, réseau et gouvernance | Transactions, validation des retraits (double approbation), kiosques, support, accès & rôles, sécurité, rapports |
+| M12 · Mobile : préparation du code | Cible de build native, appareil identifié sans cookie, origines natives |
+| M13 · Mobile : applications Android et iOS | Capacitor, stockage sécurisé, push natif, biométrie, liens profonds, mise à jour imposée |
+| M14 · Mobile : publication | Compte de démonstration, fiches store, signature et CI, Play Store puis App Store |
 
 ## Synchronisation
 
