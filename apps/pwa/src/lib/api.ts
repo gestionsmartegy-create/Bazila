@@ -1,3 +1,5 @@
+import { nativeDeviceToken } from './platform.js';
+
 /** Client HTTP minimal. En dev, Vite proxifie /api vers l'API ; en staging/prod, VITE_API_URL est défini. */
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
 /** Base de l'API (préfixe proxy en dev, URL absolue en staging/prod). */
@@ -14,11 +16,13 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};
+  const device = nativeDeviceToken();
   const req: RequestInit = {
     ...rest,
     method: rest.method ?? (json !== undefined ? 'POST' : 'GET'),
     headers: {
       ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(device ? { 'X-Bazila-Device': device } : {}),
       ...(rest.headers ?? {}),
     },
     credentials: 'include',

@@ -148,7 +148,9 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       if (!obj) return reply.code(404).send();
       reply
         .header('Content-Type', obj.contentType)
-        .header('Cache-Control', 'public, max-age=86400');
+        .header('Cache-Control', 'public, max-age=86400')
+        // Image publique : affichée aussi par l'app native, servie depuis localhost (ADR 003).
+        .header('Cross-Origin-Resource-Policy', 'cross-origin');
       return reply.send(obj.body);
     },
   );

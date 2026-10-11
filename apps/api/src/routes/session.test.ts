@@ -20,6 +20,7 @@ const env = {
   S3_REGION: 'garage',
   S3_BUCKET: 'bazila',
   REMEMBER_DAYS: 30,
+  NATIVE_APP_ORIGINS: ['capacitor://localhost', 'https://localhost'],
 };
 const PHONE = '+221771234567';
 
@@ -216,5 +217,64 @@ describe('PIN et appareil mémorisé (US-AUTH-001/002)', () => {
     expect(res.json().options.rpId).toBe('localhost');
     expect(res.json().options.userVerification).toBe('required');
     expect(typeof res.json().challengeToken).toBe('string');
+  });
+
+  it('reconnaît l’app native par l’en-tête d’appareil, sans cookie (API-MOB-001)', async () => {
+    const app = await appP;
+    const phone = '+221779998877';
+    const onb = await signOnboardingToken({ phone, isNewUser: true }, env.JWT_SECRET);
+    await app.inject({
+      method: 'POST',
+      url: '/v1/register',
+      headers: { authorization: `Bearer ${onb}` },
+      payload: { firstName: 'Awa', lastName: 'Ndiaye', language: 'fr', role: 'acheteur' },
+    });
+    const native = { 'x-bazila-device': 'n'.repeat(43) };
+    const set = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/pin/set',
+      headers: { authorization: `Bearer ${onb}`, ...native },
+      payload: { pin: '482913' },
+    });
+    expect(set.statusCode).toBe(200);
+    expect(set.cookies.find((c) => c.name === 'bz_device')).toBeUndefined();
+
+    const session = await app.inject({ method: 'GET', url: '/v1/auth/session', headers: native });
+    expect(session.json().accounts[0]).toMatchObject({ firstName: 'Awa', hasPin: true });
+    const login = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/pin/login',
+      headers: native,
+      payload: { pin: '482913' },
+    });
+    expect(login.statusCode).toBe(200);
+
+    // Un en-tête trop court ou mal formé n'identifie aucun appareil
+    for (const bad of ['court', `${'n'.repeat(42)}!`]) {
+      const r = await app.inject({
+        method: 'GET',
+        url: '/v1/auth/session',
+        headers: { 'x-bazila-device': bad },
+      });
+      expect(r.json().accounts).toEqual([]);
+    }
+  });
+
+  it('autorise les origines de l’app native en CORS (API-MOB-002)', async () => {
+    const app = await appP;
+    for (const origin of ['capacitor://localhost', 'https://localhost']) {
+      const r = await app.inject({
+        method: 'OPTIONS',
+        url: '/v1/auth/session',
+        headers: { origin, 'access-control-request-method': 'GET' },
+      });
+      expect(r.headers['access-control-allow-origin']).toBe(origin);
+    }
+    const other = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/auth/session',
+      headers: { origin: 'https://evil.example', 'access-control-request-method': 'GET' },
+    });
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
   });
 });

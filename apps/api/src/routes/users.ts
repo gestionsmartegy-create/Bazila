@@ -310,7 +310,9 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
       if (!obj) return reply.code(404).send();
       reply
         .header('Content-Type', obj.contentType)
-        .header('Cache-Control', 'private, max-age=3600');
+        .header('Cache-Control', 'private, max-age=3600')
+        // Image publique : affichée aussi par l'app native, servie depuis localhost (ADR 003).
+        .header('Cross-Origin-Resource-Policy', 'cross-origin');
       if (obj.etag) reply.header('ETag', obj.etag);
       return reply.send(obj.body);
     },

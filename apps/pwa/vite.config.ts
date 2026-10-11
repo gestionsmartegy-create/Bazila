@@ -2,11 +2,18 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Build des apps Android et iOS (ADR 003, US-MOB-001) : sans service worker, API absolue. */
+const native = process.env.VITE_TARGET === 'native';
+if (native && !/^https?:\/\//.test(process.env.VITE_API_URL ?? ''))
+  throw new Error('Build natif : VITE_API_URL doit être une URL absolue (https://…)');
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify((process.env.VITE_APP_VERSION ?? 'dev').slice(0, 7)) },
   plugins: [
     react(),
     VitePWA({
+      // L'app native n'a ni service worker ni manifeste : registerSW devient un module vide.
+      disable: native,
       registerType: 'prompt',
       includeAssets: ['icons/*.png'],
       manifest: {
@@ -78,6 +85,7 @@ export default defineConfig({
     },
   },
   build: {
+    outDir: native ? 'dist-native' : 'dist',
     target: 'es2020',
     sourcemap: true,
     rollupOptions: {
