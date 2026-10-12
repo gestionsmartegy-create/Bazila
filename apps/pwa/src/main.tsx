@@ -5,6 +5,7 @@ import { App } from './App.js';
 import { ToastHost } from './components/Toast.js';
 import { UpdateBanner } from './components/UpdateBanner.js';
 import { captureInstallPrompt } from './lib/install.js';
+import { isNative } from './lib/platform.js';
 import { queryClient } from './lib/query-client.js';
 import './i18n/index.js';
 import './styles.css';
@@ -23,3 +24,5 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+if (isNative()) void import('./lib/native.js').then((m) => m.startNative());
