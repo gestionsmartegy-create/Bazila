@@ -627,7 +627,12 @@
           <h1>Comment pouvons-nous vous aider ?</h1>
           <p>Inscription, accès au compte ou question sur Bazila : décrivez votre demande.</p>
           <form
-            onsubmit="event.preventDefault();toast('Démonstration : aucune demande transmise. Le service d’assistance reste à connecter.')"
+            onsubmit="
+              event.preventDefault();
+              toast(
+                'Démonstration : aucune demande transmise. Le service d’assistance reste à connecter.',
+              );
+            "
           >
             <label class="field"
               >Votre adresse e-mail<input
@@ -730,7 +735,10 @@
             formulaire ne transmet aucune demande.
           </div>
           <form
-            onsubmit="event.preventDefault();toast('Démonstration : aucune suppression ni transmission effectuée.')"
+            onsubmit="
+              event.preventDefault();
+              toast('Démonstration : aucune suppression ni transmission effectuée.');
+            "
           >
             <label class="field"
               >Numéro associé au compte<input
@@ -760,7 +768,12 @@
           <div class="eyebrow">Administration Bazila</div>
           <h1>Bienvenue dans votre espace.</h1>
           <p>Accès réservé à l’équipe habilitée.</p>
-          <form onsubmit="event.preventDefault();location.hash='admin'">
+          <form
+            onsubmit="
+              event.preventDefault();
+              location.hash = 'admin';
+            "
+          >
             <label class="field"
               >Adresse professionnelle<input
                 required
@@ -841,13 +854,15 @@
             chaque modification.
           </p>
           <form
-            onsubmit="event.preventDefault();toast('Brouillon simulé : aucun contenu enregistré ni publié.')"
+            onsubmit="
+              event.preventDefault();
+              toast('Brouillon simulé : aucun contenu enregistré ni publié.');
+            "
           >
             <label class="field">Titre<input value="Politique de confidentialité" /></label
             ><label class="field"
               >Contenu<textarea style="height: 260px">
-Texte à compléter : éditeur, données collectées, finalités, prestataires, conservation, droits et suppression.</textarea
-              >
+Texte à compléter : éditeur, données collectées, finalités, prestataires, conservation, droits et suppression.</textarea>
             </label>
             <div style="display: flex; gap: 10px; flex-wrap: wrap">
               <button class="btn">Enregistrer le brouillon</button
@@ -862,7 +877,10 @@ Texte à compléter : éditeur, données collectées, finalités, prestataires, 
           <h1>Liens des stores</h1>
           <p>Activer les boutons lorsque les fiches officielles sont publiées.</p>
           <form
-            onsubmit="event.preventDefault();toast('Configuration simulée : aucun lien enregistré.')"
+            onsubmit="
+              event.preventDefault();
+              toast('Configuration simulée : aucun lien enregistré.');
+            "
           >
             <label class="field"
               >URL App Store<input type="url" placeholder="https://apps.apple.com/…" /></label
