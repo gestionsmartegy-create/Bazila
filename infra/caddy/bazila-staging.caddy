@@ -68,3 +68,21 @@ vitrine-bazila.2-24-110-184.sslip.io {
     }
     file_server
 }
+
+# Domaine public de la vitrine Bazila.
+bazila.sn {
+    root * /opt/bazila/vitrine
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Robots-Tag "noindex, nofollow"
+        Cache-Control "no-cache"
+        -Server
+    }
+    file_server
+}
+
+www.bazila.sn {
+    redir https://bazila.sn{uri} permanent
+}
