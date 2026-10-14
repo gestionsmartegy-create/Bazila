@@ -3,15 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bazila — Site vitrine — proposition 19</title>
-    <link rel="stylesheet" href="bazila.css?v=19" />
+    <title>Bazila — Votre place au marché</title>
+    <link rel="stylesheet" href="bazila.css?v=20" />
   </head>
   <body>
     <a class="skip-link" href="#headline">Aller au contenu</a>
-    <div class="notice">
-      Proposition de site Bazila
-      <span>— Démonstration, sans téléchargement ni envoi de données</span>
-    </div>
+
     <div class="wrap">
       <nav aria-label="Navigation principale">
         <a class="brand" href="#home" aria-label="Bazila, accueil"
@@ -90,7 +87,7 @@
               ></a>
             </div>
           </div>
-          <div class="hero-app" aria-label="Aperçus des maquettes mobile Bazila">
+          <div class="hero-app" aria-label="Aperçus de l’application Bazila">
             <img
               src="assets/app-catalogue.png"
               alt="Catalogue Bazila : catégories, produits et prix"
@@ -103,7 +100,6 @@
               width="375"
               height="812"
             />
-            <p>Captures des maquettes Bazila. Données de démonstration.</p>
           </div>
           <div class="sheet-end">
             <span>Quel est votre quotidien ?</span>
@@ -301,7 +297,7 @@
                 >
                   <img
                     src="assets/app-producteur.png"
-                    alt="Maquette Bazila : tableau de bord du producteur avec produits, offres et revenus"
+                    alt="Bazila : tableau de bord du producteur avec produits, offres et revenus"
                     width="375"
                     height="812"
                     loading="lazy"
@@ -330,7 +326,7 @@
                 >
                   <img
                     src="assets/app-photo-produit.png"
-                    alt="Maquette Bazila : création de produit avec prise de photo et choix de catégorie"
+                    alt="Bazila : création de produit avec prise de photo et choix de catégorie"
                     width="375"
                     height="812"
                     loading="lazy"
@@ -394,7 +390,7 @@
                 >
                   <img
                     src="assets/app-catalogue.png"
-                    alt="Maquette Bazila : catalogue avec tomates, oignons, mangues et mil"
+                    alt="Bazila : catalogue avec tomates, oignons, mangues et mil"
                     width="375"
                     height="812"
                     loading="lazy"
@@ -423,7 +419,7 @@
                 >
                   <img
                     src="assets/app-fiche-produit.png"
-                    alt="Maquette Bazila : fiche produit avec prix, producteur, quantité et ajout au panier"
+                    alt="Bazila : fiche produit avec prix, producteur, quantité et ajout au panier"
                     width="375"
                     height="812"
                     loading="lazy"
@@ -487,7 +483,7 @@
                 >
                   <img
                     src="assets/app-kiosque.png"
-                    alt="Maquette Bazila : tableau de bord kiosque avec commandes à préparer et alertes de stock"
+                    alt="Bazila : tableau de bord kiosque avec commandes à préparer et alertes de stock"
                     width="375"
                     height="812"
                     loading="lazy"
@@ -516,7 +512,7 @@
                 >
                   <img
                     src="assets/app-prix-marche.png"
-                    alt="Maquette Bazila : prix de tomates, oignons, mangues, mil et poivrons"
+                    alt="Bazila : prix de tomates, oignons, mangues, mil et poivrons"
                     width="375"
                     height="812"
                     loading="lazy"
@@ -577,8 +573,8 @@
             <details>
               <summary>Comment contacter l’assistance ?</summary>
               <p>
-                La page d’assistance rassemble le parcours de contact. Dans cette maquette, le
-                formulaire est une démonstration et n’envoie aucune demande.
+                La page d’assistance rassemble le parcours de contact. Le formulaire de contact est
+                en cours de configuration et ne transmet pas encore de demande.
               </p>
               <a href="#support">Ouvrir l’assistance</a>
             </details>
@@ -630,7 +626,7 @@
             onsubmit="
               event.preventDefault();
               toast(
-                'Démonstration : aucune demande transmise. Le service d’assistance reste à connecter.',
+                'Le service d’assistance est en cours de configuration. Aucune demande transmise.',
               );
             "
           >
@@ -647,7 +643,7 @@
               ></textarea></label
             ><button class="btn">Envoyer la demande</button>
           </form>
-          <p class="fine">Maquette : adresse de contact et service d’envoi à configurer.</p>
+          <p class="fine">Le service d’assistance en ligne est en cours de configuration.</p>
         </div>
       </main>
       <main id="privacy" class="page">
@@ -731,13 +727,15 @@
             associées. Une vérification de votre identité devra précéder le traitement.
           </p>
           <div class="draft">
-            Maquette : procédure, délais et éventuelles obligations de conservation à définir. Ce
-            formulaire ne transmet aucune demande.
+            Procédure, délais et éventuelles obligations de conservation à définir. Ce formulaire ne
+            transmet aucune demande.
           </div>
           <form
             onsubmit="
               event.preventDefault();
-              toast('Démonstration : aucune suppression ni transmission effectuée.');
+              toast(
+                'Le service de suppression est en cours de configuration. Aucune demande transmise.',
+              );
             "
           >
             <label class="field"
@@ -786,9 +784,11 @@
                 type="password"
                 autocomplete="current-password"
                 placeholder="Saisie fictive uniquement" /></label
-            ><button class="btn" style="width: 100%">Ouvrir la démonstration</button>
+            ><button class="btn" style="width: 100%">Voir l’aperçu de l’administration</button>
           </form>
-          <p class="fine">Prototype sans authentification. Ne saisissez aucun identifiant réel.</p>
+          <p class="fine">
+            Accès de présentation sans authentification. Ne saisissez aucun identifiant réel.
+          </p>
           <a class="fine" href="#support">Contacter l’assistance</a>
         </div>
       </main>
@@ -799,14 +799,14 @@
             <h3>Administration</h3>
             <a class="sel" href="#admin">Vue d’ensemble</a><a href="#editor">Pages & politiques</a
             ><a href="#settings">Liens des stores</a><a href="#requests">Demandes de suppression</a
-            ><a href="#home">Voir le site </a><a href="#login">Quitter la démo</a>
+            ><a href="#home">Voir le site </a><a href="#login">Quitter l’aperçu</a>
           </aside>
           <section class="adminmain">
-            <div class="eyebrow">Site vitrine · Démonstration</div>
+            <div class="eyebrow">Site vitrine · Aperçu</div>
             <h1>Préparer la mise en ligne</h1>
             <p>Vos pages publiques et les ressources à communiquer aux stores.</p>
             <div class="stats">
-              <div class="card">Pages publiques<strong>5 maquettes</strong></div>
+              <div class="card">Pages publiques<strong>5 pages</strong></div>
               <div class="card">Liens des stores<strong>À renseigner</strong></div>
               <div class="card">Textes juridiques<strong>À valider</strong></div>
             </div>
@@ -896,7 +896,7 @@ Texte à compléter : éditeur, données collectées, finalités, prestataires, 
         <div class="paper">
           <a class="fine" href="#admin"> Administration</a>
           <h1>Demandes de suppression</h1>
-          <p>Aucune demande dans cette démonstration.</p>
+          <p>Aucune demande à afficher.</p>
           <div class="draft">
             À implémenter : vérification d’identité, suivi du statut, traitement dans les systèmes
             concernés, justification des données conservées et confirmation à l’utilisateur. Ne pas
@@ -923,7 +923,7 @@ Texte à compléter : éditeur, données collectées, finalités, prestataires, 
           </div>
         </div>
         <div class="copyright">
-          Bazila Market — Maquette de présentation
+          Bazila Market
           <span class="made-by">Made by Love by Smartegy</span
           ><span><a href="#login">Accès administrateur </a></span>
         </div>
@@ -937,6 +937,6 @@ Texte à compléter : éditeur, données collectées, finalités, prestataires, 
       <img id="screen-dialog-image" alt="" />
     </dialog>
     <div class="toast" role="status" id="toast"></div>
-    <script src="bazila.js?v=19" defer></script>
+    <script src="bazila.js?v=20" defer></script>
   </body>
 </html>
