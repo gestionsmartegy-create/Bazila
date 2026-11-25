@@ -71,18 +71,6 @@
     "changeNumber": "Changer de numéro",
     "nextReset": "Choisissez un nouveau code PIN."
   },
-  "install": {
-    "title": "Installer BAZILA",
-    "subtitle": "Ouvrez-la comme une app, même hors ligne.",
-    "cta": "Ajouter à l'écran d'accueil",
-    "later": "Plus tard",
-    "open": "Installer l'application",
-    "ios": {
-      "openSafari": "Ouvrez cette page dans Safari pour pouvoir l'installer.",
-      "step1": "Touchez le bouton Partager en bas de Safari",
-      "step2": "Choisissez « Sur l'écran d'accueil » puis Ajouter"
-    }
-  },
   "profile": {
     "title": "Créer mon profil",
     "photoTitle": "Votre photo",

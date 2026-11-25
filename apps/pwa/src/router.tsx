@@ -105,7 +105,7 @@ const otpRoute = createRoute({
   component: OtpScreen,
 });
 
-/** Numéro vérifié + proposition d'installation (US-ONB-006). */
+/** Numéro vérifié (US-ONB-004). */
 const verifiedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/onboarding/verified',

@@ -7,8 +7,10 @@ android {
         applicationId "sn.bazila.market"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Play Store (US-MOB-008) : chaque envoi exige un versionCode strictement croissant ;
+        // la CI le fournit (numéro de run), 1 en local.
+        versionCode((System.getenv("BAZILA_VERSION_CODE") ?: "1") as Integer)
+        versionName(System.getenv("BAZILA_VERSION_NAME") ?: "1.0.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +18,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Clé d'importation Play Store (US-MOB-008), jamais versionnée : la CI la reconstitue depuis
+    // les secrets GitHub. Sans ces variables, le build release reste non signé.
+    def uploadKeystore = System.getenv("BAZILA_UPLOAD_KEYSTORE")
+    signingConfigs {
+        if (uploadKeystore) {
+            upload {
+                storeFile file(uploadKeystore)
+                storeType "pkcs12"
+                storePassword System.getenv("BAZILA_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("BAZILA_UPLOAD_KEY_ALIAS") ?: "upload"
+                keyPassword System.getenv("BAZILA_UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKeystore) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

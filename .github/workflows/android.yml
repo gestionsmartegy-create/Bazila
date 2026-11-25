@@ -1,6 +1,9 @@
 name: Android
-# APK de test de l'app native (US-MOB-002), pointé sur l'API de staging. À installer sur un
-# téléphone Android depuis les artefacts du run. La signature store arrive avec US-MOB-008.
+# - apk : APK de test de l'app native (US-MOB-002), pointé sur l'API de staging, à installer sur un
+#   téléphone Android depuis les artefacts du run.
+# - aab : bundle signé pour le Play Store (US-MOB-008), lancé à la main (Actions → Android → Run
+#   workflow). À importer dans la Play Console. Signé avec la clé d'importation des secrets
+#   ANDROID_UPLOAD_KEYSTORE_BASE64 / ANDROID_UPLOAD_KEYSTORE_PASSWORD / ANDROID_UPLOAD_KEY_ALIAS.
 on:
   pull_request:
     paths: ['apps/pwa/**', 'packages/**', '.github/workflows/android.yml']
@@ -8,6 +11,15 @@ on:
     branches: [main]
     paths: ['apps/pwa/**', 'packages/**', '.github/workflows/android.yml']
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version affichée dans le store (ex. 1.0.0)'
+        required: true
+        default: '1.0.0'
+      api_url:
+        description: "API utilisée par l'app"
+        required: true
+        default: 'https://api-bazila.2-24-110-184.sslip.io'
 concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   apk:
@@ -35,3 +47,50 @@ jobs:
           name: bazila-staging-debug-apk
           path: apps/pwa/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+  aab:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @bazila/shared --filter @bazila/ui build
+      - name: Build natif et synchronisation Capacitor
+        working-directory: apps/pwa
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+          VITE_APP_VERSION: ${{ inputs.version_name }}
+        run: pnpm build:native && pnpm exec cap sync android
+      - name: Clé d'importation
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Secret ANDROID_UPLOAD_KEYSTORE_BASE64 absent"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+      - name: Bundle signé (AAB)
+        working-directory: apps/pwa/android
+        env:
+          BAZILA_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.p12
+          BAZILA_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          BAZILA_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          # versionCode strictement croissant exigé par le Play Store
+          BAZILA_VERSION_CODE: ${{ github.run_number }}
+          BAZILA_VERSION_NAME: ${{ inputs.version_name }}
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Vérifier la signature
+        run: |
+          jarsigner -verify -verbose:summary apps/pwa/android/app/build/outputs/bundle/release/app-release.aab | tail -3
+          jarsigner -verify apps/pwa/android/app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified"
+      - name: Supprimer la clé du runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.p12"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bazila-${{ inputs.version_name }}-${{ github.run_number }}-aab
+          path: apps/pwa/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
