@@ -76,10 +76,14 @@ export const payAgain = (id: string) =>
     headers: auth(),
   });
 export const getMockPayment = (paymentId: string) =>
-  api<{ id: string; amountFcfa: number; reference: string; status: string; orderId: string }>(
-    `/v1/payments/mock/${paymentId}`,
-    { headers: auth() },
-  );
+  api<{
+    id: string;
+    amountFcfa: number;
+    reference: string;
+    status: string;
+    orderId: string;
+    method?: PaymentMethod;
+  }>(`/v1/payments/mock/${paymentId}`, { headers: auth() });
 export const settleMockPayment = (
   paymentId: string,
   outcome: 'succeeded' | 'failed' | 'cancelled',

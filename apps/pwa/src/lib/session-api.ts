@@ -1,3 +1,4 @@
+import type { PaymentMethod } from '@bazila/shared';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { api } from './api.js';
 import { isNative } from './platform.js';
@@ -129,5 +130,7 @@ export const getPublicSettings = () =>
     deliveryFeeFcfa: number;
     withdrawalCapWithoutKycFcfa: number;
     cashOnDeliveryCapFcfa: number;
-    paymentProvider: 'mock' | 'wave';
+    paymentProvider: 'mock' | 'wave' | 'orange_money';
+    /** Moyens sélectionnables ; absent sur une API antérieure à US-ACH-013. */
+    paymentMethods?: PaymentMethod[];
   }>('/v1/settings/public');

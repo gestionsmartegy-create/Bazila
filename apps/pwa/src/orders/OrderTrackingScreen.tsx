@@ -19,6 +19,7 @@ import {
 } from '../lib/orders-api.js';
 import { getMyDispute, openDispute } from '../lib/admin-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { brandOf } from './payment-brand.js';
 
 const DELIVERY_STEPS: OrderStatus[] = ['confirmed', 'preparing', 'in_transit', 'delivered'];
 const PICKUP_STEPS: OrderStatus[] = [
@@ -155,11 +156,11 @@ export function OrderTrackingScreen() {
       {o.status === 'pending_payment' ? (
         <div className="mx-page mt-3">
           <Button
-            icon="🌊"
-            className="!bg-info"
+            icon={brandOf(o.paymentMethod).icon}
+            className={brandOf(o.paymentMethod).ctaClass}
             onClick={() => void navigate({ to: '/orders/$id/payment', params: { id } })}
           >
-            {t('track.payNow')}
+            {t('track.payNow', { name: brandOf(o.paymentMethod).label })}
           </Button>
         </div>
       ) : null}

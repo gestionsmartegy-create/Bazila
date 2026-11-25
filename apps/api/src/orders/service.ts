@@ -8,7 +8,7 @@ import type { SettingsService } from '../admin/settings.js';
 import { buildCart, type BuiltCart, type CartDeps } from '../cart/build.js';
 import type { CartRepo } from '../cart/repo.js';
 import type { Notifier } from '../notifications/repo.js';
-import type { PaymentProvider } from '../payments/provider.js';
+import { isOnlineMethod, type PaymentProviders } from '../payments/provider.js';
 import type { ProducerRepo } from '../producer/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
@@ -57,7 +57,7 @@ export interface OrderServiceDeps {
   users: UsersRepo;
   settings: SettingsService | null;
   defaults: PlatformSettings;
-  payments: PaymentProvider;
+  payments: PaymentProviders;
   notify: Notifier;
   sms: SmsProvider;
   pwaUrl: string;
@@ -65,6 +65,13 @@ export interface OrderServiceDeps {
   /** Appelé quand une commande est livrée / récupérée (entrées de stock kiosque, US-FRA-003). */
   onFulfilled?: (order: OrderRecord, items: import('./repo.js').OrderItemRecord[]) => Promise<void>;
 }
+
+const METHOD_LABEL: Record<PaymentMethod, string> = {
+  wave: 'Wave',
+  orange_money: 'Orange Money',
+  free_money: 'Free Money',
+  cash_on_delivery: 'à la livraison',
+};
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: 'En attente de paiement',
@@ -99,7 +106,7 @@ export class OrderService {
     return `BZ-${Date.now()}`;
   }
 
-  /** US-ACH-007 · Crée la commande depuis le panier ; Wave → session de paiement, espèces → confirmée. */
+  /** US-ACH-007/013 · Crée la commande depuis le panier ; Wave / Orange Money → session de paiement, espèces → confirmée. */
   async checkout(
     buyerId: string,
     method: PaymentMethod,
@@ -112,7 +119,7 @@ export class OrderService {
     if (cart.mode === 'delivery' && !cart.address) return 'address_required';
     if (cart.mode === 'pickup' && !cart.kiosk) return 'kiosk_required';
     const s = await this.settings();
-    if (method === 'orange_money' || method === 'free_money') return 'method_unavailable';
+    if (isOnlineMethod(method) && !this.d.payments[method]) return 'method_unavailable';
     if (method === 'cash_on_delivery') {
       if (cart.mode !== 'delivery') return 'cod_delivery_only';
       if (cart.summary.total > s.cashOnDeliveryCapFcfa) return 'cod_over_cap';
@@ -181,15 +188,22 @@ export class OrderService {
       (p) => p.status === 'pending' && p.launchUrl,
     );
     if (pending) return pending;
+    const method = isOnlineMethod(order.paymentMethod) ? order.paymentMethod : 'wave';
+    const provider = this.d.payments[method];
+    if (!provider)
+      throw Object.assign(new Error(`aucun encaisseur pour ${method}`), {
+        statusCode: 400,
+        code: 'method_unavailable',
+      });
     const payment = await this.d.orders.createPayment({
       orderId: order.id,
-      provider: this.d.payments.name,
+      provider: provider.name,
       providerRef: null,
       status: 'pending',
       amountFcfa: order.totalFcfa,
       launchUrl: null,
     });
-    const session = await this.d.payments.createCheckout({
+    const session = await provider.createCheckout({
       paymentId: payment.id,
       reference: order.reference,
       amountFcfa: order.totalFcfa,
@@ -261,7 +275,8 @@ export class OrderService {
     await this.d.orders.updatePayment(payment.id, { status });
     const order = await this.d.orders.findById(payment.orderId);
     if (!order) return null;
-    if (status === 'succeeded') return this.confirm(order, null, 'Paiement Wave reçu');
+    if (status === 'succeeded')
+      return this.confirm(order, null, `Paiement ${METHOD_LABEL[order.paymentMethod]} reçu`);
     return order;
   }
 

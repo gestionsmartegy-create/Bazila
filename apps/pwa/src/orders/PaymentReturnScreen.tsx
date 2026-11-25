@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getOrder, payAgain } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { brandOf, confirmsOnPhone } from './payment-brand.js';
 
 const MAX_WAIT_MS = 3 * 60_000;
 
@@ -40,6 +41,7 @@ export function PaymentReturnScreen() {
     onSuccess: (r) => r.launchUrl && window.location.assign(r.launchUrl),
   });
   if (!o) return <main className="h-full bg-surface" />;
+  const brand = brandOf(o.paymentMethod);
   const failed =
     o.payment?.status === 'failed' ||
     o.payment?.status === 'cancelled' ||
@@ -83,12 +85,12 @@ export function PaymentReturnScreen() {
           <p className="mt-2 text-body text-ink-secondary">{t('payreturn.failedHint')}</p>
           <div className="mt-8 flex w-full flex-col gap-2">
             <Button
-              icon="🌊"
-              className="!bg-info"
+              icon={brand.icon}
+              className={brand.ctaClass}
               loading={retry.isPending}
               onClick={() => retry.mutate()}
             >
-              {t('payreturn.retry')}
+              {t('payreturn.retry', { name: brand.label })}
             </Button>
             <Button variant="secondary" onClick={() => void navigate({ to: '/cart' })}>
               {t('payreturn.backToCart')}
@@ -102,7 +104,7 @@ export function PaymentReturnScreen() {
           </p>
           <h1 className="mt-5 text-title1">{t('payreturn.slow')}</h1>
           <p className="mt-2 text-body text-ink-secondary">
-            {t('payreturn.slowHint', { ref: o.reference })}
+            {t('payreturn.slowHint', { ref: o.reference, name: brand.label })}
           </p>
           <div className="mt-8 w-full">
             <Button variant="secondary" onClick={() => void navigate({ to: '/orders' })}>
@@ -116,9 +118,11 @@ export function PaymentReturnScreen() {
             className="h-12 w-12 animate-spin rounded-pill border-4 border-info/30 border-t-info"
             aria-hidden
           />
-          <h1 className="mt-6 text-title1">{t('payreturn.checking')}</h1>
+          <h1 className="mt-6 text-title1">
+            {confirmsOnPhone(o.paymentMethod) ? t('payreturn.onPhone') : t('payreturn.checking')}
+          </h1>
           <p className="mt-2 text-body text-ink-secondary">
-            {t('payreturn.checkingHint', { ref: o.reference })}
+            {t('payreturn.checkingHint', { ref: o.reference, name: brand.label })}
           </p>
         </>
       )}

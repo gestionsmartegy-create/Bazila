@@ -142,7 +142,17 @@ figma: 330:18161
 - Même contrat que Wave côté serveur (abstraction `PaymentProvider`, confirmation par webhook, idempotence).
 
 #### Notes
-Hors MVP par décision ADR 002. Intégration via l'API Orange Money ou un agrégateur, à choisir au moment de la mise en œuvre.
+Hors MVP par décision ADR 002. Intégration directe retenue : API Orange Money de Sonatel (« OM Merchant Payment » : QR code et deep link Max it, commission 1 %), dans la continuité de Wave en direct. Le propriétaire dispose d'un compte marchand OM ; les accès API Sonatel sont à demander.
+
+#### État (2026-11-24)
+Référence : spécification OpenAPI « Orange Money API v1.1.0 » du portail Sonatel (téléchargeable depuis https://developer.orange-sonatel.com/dev/docs/orange-money).
+
+- Un encaisseur par moyen de paiement (`PaymentProviders`) ; moyens actifs exposés par `GET /v1/settings/public` (`paymentMethods`) ; écrans adaptés (« Validez le paiement sur votre téléphone »).
+- `ORANGE_MONEY_PROVIDER` : `off`, `mock` (simulateur, interdit en prod) ou `sonatel` (`SonatelOrangeMoneyProvider`).
+- Paiement : jeton `POST /oauth/v1/token` mis en cache ; `POST /api/eWallet/v4/qrcode` avec `reference` = identifiant de paiement BAZILA, `restrictions.isSingleUse`, en-tête `X-Callback-Url` = `{API_PUBLIC_URL}/v1/payments/orange-money/webhook` (HTTPS uniquement) ; l'acheteur est envoyé sur `deepLinks.MAXIT`.
+- Confirmation : `POST /v1/payments/orange-money/webhook`. L'algorithme de `X-Sonatel-Signature` n'est pas documenté : le corps n'est jamais cru, la transaction est relue via `GET /api/eWallet/v1/transactions?transactionId=…` et doit être un `MERCHANT_PAYMENT` sur notre code marchand, avec notre référence et le bon montant. Réponses : `202` reçu, `401` rejet définitif, `503` à renvoyer (transaction pas encore finale, API indisponible). Idempotent (livraison « au moins une fois »).
+- Option : `ORANGE_MONEY_CALLBACK_API_KEY` si un callback marchand est enregistré (`Authorization: Basic …`).
+- Reste : test de bout en bout avec un vrai paiement sandbox (numéros de test via `GET /api/assignments/v1/partner/sim-cards`) sur un staging en HTTPS ; vérification de `X-Sonatel-Signature` quand Sonatel en publiera l'algorithme ; clés de production après validation des documents.
 
 ### US-ACH-008 · Suivre ma commande livrée à domicile
 labels: role:acheteur, epic:commande, P0

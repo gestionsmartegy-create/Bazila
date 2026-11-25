@@ -36,7 +36,13 @@ import { ordersRoutes } from './routes/orders.js';
 import { DrizzleOrdersRepo } from './orders/repo.drizzle.js';
 import { MemoryOrdersRepo, type OrdersRepo } from './orders/repo.js';
 import { OrderService } from './orders/service.js';
-import { MockPaymentProvider, WaveProvider, type PaymentProvider } from './payments/provider.js';
+import {
+  MockPaymentProvider,
+  WaveProvider,
+  type PaymentProvider,
+  type PaymentProviders,
+} from './payments/provider.js';
+import { SONATEL_BASE_URL, SonatelOrangeMoneyProvider } from './payments/orange-money.js';
 import { MockPayoutProvider, WavePayoutProvider, type PayoutProvider } from './payments/payout.js';
 import { revenueRoutes } from './routes/revenue.js';
 import { kioskRoutes, stockKey } from './routes/kiosk.js';
@@ -99,6 +105,8 @@ export interface AppOptions {
   franchiseRepo?: FranchiseRepo;
   ordersRepo?: OrdersRepo;
   paymentProvider?: PaymentProvider;
+  /** Encaisseur Orange Money (US-ACH-013) ; à défaut, déduit de `ORANGE_MONEY_PROVIDER`. */
+  orangeMoneyProvider?: PaymentProvider;
   payoutProvider?: PayoutProvider;
   withdrawalsRepo?: WithdrawalsRepo;
   reviewsRepo?: ReviewsRepo;
@@ -136,6 +144,7 @@ export async function buildApp({
   franchiseRepo,
   ordersRepo,
   paymentProvider,
+  orangeMoneyProvider,
   payoutProvider,
   withdrawalsRepo,
   reviewsRepo,
@@ -322,11 +331,36 @@ export async function buildApp({
     notify,
     jwtSecret: env.JWT_SECRET,
   });
-  const payments: PaymentProvider =
-    paymentProvider ??
-    (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
-      ? new WaveProvider(env.WAVE_API_KEY, env.WAVE_WEBHOOK_SECRET)
-      : new MockPaymentProvider(env.PWA_PUBLIC_URL));
+  const payments: PaymentProviders = {
+    wave:
+      paymentProvider ??
+      (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
+        ? new WaveProvider(env.WAVE_API_KEY, env.WAVE_WEBHOOK_SECRET)
+        : new MockPaymentProvider(env.PWA_PUBLIC_URL)),
+  };
+  const om =
+    orangeMoneyProvider ??
+    (env.ORANGE_MONEY_PROVIDER === 'mock'
+      ? new MockPaymentProvider(env.PWA_PUBLIC_URL)
+      : env.ORANGE_MONEY_PROVIDER === 'sonatel' &&
+          env.ORANGE_MONEY_API_KEY &&
+          env.ORANGE_MONEY_API_SECRET &&
+          env.ORANGE_MONEY_MERCHANT_CODE
+        ? new SonatelOrangeMoneyProvider({
+            apiKey: env.ORANGE_MONEY_API_KEY,
+            apiSecret: env.ORANGE_MONEY_API_SECRET,
+            merchantCode: env.ORANGE_MONEY_MERCHANT_CODE,
+            baseUrl: SONATEL_BASE_URL[env.ORANGE_MONEY_ENV ?? 'sandbox'],
+            // Sonatel n'appelle que du HTTPS : en local (http://localhost), pas de confirmation automatique
+            ...(env.API_PUBLIC_URL.startsWith('https://')
+              ? { callbackUrl: `${env.API_PUBLIC_URL}/v1/payments/orange-money/webhook` }
+              : {}),
+            ...(env.ORANGE_MONEY_CALLBACK_API_KEY
+              ? { callbackApiKey: env.ORANGE_MONEY_CALLBACK_API_KEY }
+              : {}),
+          })
+        : null);
+  if (om) payments.orange_money = om;
   const disputesStore: DisputesRepo =
     disputesRepo ?? (db ? new DrizzleDisputesRepo(db) : new MemoryDisputesRepo());
   const kioskStore: KioskRepo =
@@ -508,7 +542,10 @@ export async function buildApp({
     sessions,
     jwtSecret: env.JWT_SECRET,
     settings,
-    paymentProvider: payments.name,
+    paymentProvider: payments.wave.name,
+    paymentMethods: (['wave', 'orange_money', 'free_money', 'cash_on_delivery'] as const).filter(
+      (m) => m === 'cash_on_delivery' || Boolean(payments[m]),
+    ),
   });
   await app.register(authRoutes, {
     prefix: '/v1/auth',

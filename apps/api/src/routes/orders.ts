@@ -7,7 +7,7 @@ import type { CartRepo } from '../cart/repo.js';
 import type { FranchiseRepo } from '../franchise/repo.js';
 import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
 import { ACTIVE_STATUSES, OrderService, type CheckoutError } from '../orders/service.js';
-import type { PaymentProvider } from '../payments/provider.js';
+import type { PaymentProvider, PaymentProviders } from '../payments/provider.js';
 import type { UsersRepo } from '../users/repo.js';
 
 export interface OrdersRoutesOptions {
@@ -15,7 +15,7 @@ export interface OrdersRoutesOptions {
   cart: CartRepo;
   users: UsersRepo;
   franchise: FranchiseRepo;
-  payments: PaymentProvider;
+  payments: PaymentProviders;
   service: OrderService;
   jwtSecret: string;
 }
@@ -196,7 +196,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
   );
 
   // ---- Simulateur de paiement (dev / staging) : l'écran « portefeuille » confirme ou refuse
-  if (opts.payments.name === 'mock') {
+  if (Object.values(opts.payments).some((p) => p?.name === 'mock')) {
     app.get(
       '/payments/mock/:paymentId',
       { preHandler: guard, schema: { params: z.object({ paymentId: z.string() }) } },
@@ -211,6 +211,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           reference: o.reference,
           status: p.status,
           orderId: o.id,
+          method: o.paymentMethod,
         };
       },
     );
@@ -237,22 +238,62 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       },
     );
   }
-  // ---- Webhook Wave (public, signé HMAC ; le statut final vient toujours d'ici)
+  // ---- Webhooks des encaisseurs (publics ; le statut final vient toujours d'ici, jamais de l'URL de retour)
+  const settleFromWebhook = async (
+    provider: PaymentProvider,
+    req: { headers: unknown; body: unknown; log: { warn: (o: object, m: string) => void } },
+  ): Promise<'ok' | 'rejected' | 'retry'> => {
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+    let ev;
+    try {
+      ev = await provider.parseWebhook(
+        req.headers as Record<string, string | string[] | undefined>,
+        raw,
+      );
+    } catch (e) {
+      req.log.warn({ err: e, provider: provider.name }, 'webhook: vérification impossible');
+      return 'retry';
+    }
+    if (!ev) return 'rejected';
+    const p = ev.paymentId
+      ? await opts.orders.findPayment(ev.paymentId)
+      : ev.providerRef
+        ? await opts.orders.findPaymentByRef(ev.providerRef)
+        : null;
+    if (!p || p.provider !== provider.name) return 'ok'; // inconnu : rien à faire, pas de nouvel envoi
+    if (ev.amountFcfa !== undefined && ev.amountFcfa !== p.amountFcfa) {
+      req.log.warn(
+        { paymentId: p.id, expected: p.amountFcfa, received: ev.amountFcfa },
+        'webhook: montant différent, paiement ignoré',
+      );
+      return 'ok';
+    }
+    await svc.settlePayment(p, ev.status);
+    return 'ok';
+  };
   app.post(
     '/payments/wave/webhook',
     { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
     async (req, reply) => {
-      const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
-      const ev = opts.payments.parseWebhook(
-        req.headers as Record<string, string | string[] | undefined>,
-        raw,
-      );
-      if (!ev) return reply.code(401).send({ error: 'invalid_signature' });
-      const p = await opts.orders.findPaymentByRef(ev.providerRef);
-      if (p) await svc.settlePayment(p, ev.status);
+      const r = await settleFromWebhook(opts.payments.wave, req);
+      if (r === 'rejected') return reply.code(401).send({ error: 'invalid_signature' });
+      if (r === 'retry') return reply.code(503).send({ error: 'retry_later' });
       return { received: true };
     },
   );
+  // Orange Money (US-ACH-013) : 202 vide = reçu ; 4xx = rejet définitif ; 5xx = Sonatel renvoie plus tard
+  const om = opts.payments.orange_money;
+  if (om && om.name === 'orange_money')
+    app.post(
+      '/payments/orange-money/webhook',
+      { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+      async (req, reply) => {
+        const r = await settleFromWebhook(om, req);
+        if (r === 'rejected') return reply.code(401).send({ error: 'invalid_notification' });
+        if (r === 'retry') return reply.code(503).send({ error: 'retry_later' });
+        return reply.code(202).send();
+      },
+    );
 
   // ---- US-PROD-009 (socle) · Ventes du producteur et avancement
   const requireRole = async (
