@@ -15,6 +15,7 @@ import {
   loginWithPin,
   type RememberedAccount,
 } from '../lib/session-api.js';
+import { isNative } from '../lib/platform.js';
 import { setAccessToken } from '../lib/session.js';
 import { avatarSrc } from '../lib/users-api.js';
 import { resetOnboarding, setOnboarding, useOnboarding } from '../onboarding/store.js';
@@ -38,7 +39,9 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
   );
   const account = accounts.find((a) => a.userId === selectedId) ?? accounts[0]!;
   const others = accounts.filter((a) => a.userId !== account.userId);
-  const [mode, setMode] = useState<'choice' | 'pin'>(account.hasPasskey ? 'choice' : 'pin');
+  // La passkey est liée au site web : WebAuthn ne fonctionne pas dans l'app (Face ID natif : US-MOB-005).
+  const canPasskey = (a: RememberedAccount) => a.hasPasskey && !isNative();
+  const [mode, setMode] = useState<'choice' | 'pin'>(canPasskey(account) ? 'choice' : 'pin');
   const [showOthers, setShowOthers] = useState(false);
   const [message, setMessage] = useState<{ key: string; params?: Record<string, unknown> } | null>(
     null,
@@ -174,7 +177,7 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
                       onClick={() => {
                         setSelectedId(o.userId);
                         setOnboarding({ targetUserId: o.userId });
-                        setMode(o.hasPasskey ? 'choice' : 'pin');
+                        setMode(canPasskey(o) ? 'choice' : 'pin');
                         setMessage(null);
                         setShowOthers(false);
                       }}

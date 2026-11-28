@@ -10,8 +10,15 @@ const config: CapacitorConfig = {
   appName: 'BAZILA',
   webDir: 'dist-native',
   backgroundColor: '#0B6B3A',
-  android: { allowMixedContent: false },
-  ios: { contentInset: 'never' },
+  android: {
+    allowMixedContent: false,
+    webContentsDebuggingEnabled: process.env.BAZILA_INSPECTABLE === '1',
+  },
+  // Builds de test seulement : permet d'ouvrir la console de la WebView depuis Safari (Mac) ou Chrome.
+  ios: {
+    contentInset: 'never',
+    webContentsDebuggingEnabled: process.env.BAZILA_INSPECTABLE === '1',
+  },
   plugins: {
     SplashScreen: {
       launchShowDuration: 0,
