@@ -18,6 +18,13 @@ import {
 } from '../lib/profile-api.js';
 import { queryClient } from '../lib/query-client.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import {
+  biometricEnabled,
+  biometricKind,
+  disableBiometric,
+  setDeclined,
+} from '../lib/biometric.js';
+import { isNative } from '../lib/platform.js';
 import { platformAuthenticatorAvailable, registerPasskey } from '../lib/session-api.js';
 import { setAccessToken } from '../lib/session.js';
 import { getMe } from '../lib/users-api.js';
@@ -44,6 +51,25 @@ export function PrivacyScreen() {
     queryKey: ['platform-auth'],
     queryFn: platformAuthenticatorAvailable,
     staleTime: Infinity,
+  });
+  // US-MOB-005 · Dans l'app : biométrie native du téléphone à la place de la passkey.
+  const native = useQuery({
+    queryKey: ['biometric', 'settings', me.data?.id],
+    queryFn: async () => {
+      const kind = await biometricKind();
+      return { kind, on: kind ? await biometricEnabled(me.data!.id) : false };
+    },
+    enabled: isNative() && Boolean(me.data),
+  });
+  const nativeOff = useMutation({
+    mutationFn: async () => {
+      await disableBiometric(me.data!.id);
+      setDeclined(me.data!.id, true); // ne plus la proposer à chaque connexion
+    },
+    onSuccess: () => {
+      toast(t('biometric.off'));
+      void native.refetch();
+    },
   });
   const [showDevices, setShowDevices] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<0 | 1 | 2>(0);
@@ -109,25 +135,51 @@ export function PrivacyScreen() {
       />
 
       <Section title={t('privacy.security')}>
-        <ListRow
-          icon="🔐"
-          title={t('privacy.biometric')}
-          subtitle={
-            bio.data === false
-              ? t('privacy.noSensor')
-              : hasPasskey
-                ? t('privacy.enabled', { n: passkeys.data?.length ?? 0 })
-                : t('privacy.disabled')
-          }
-          right={
-            <Toggle
-              label={t('privacy.biometric')}
-              checked={hasPasskey}
-              disabled={bio.data === false || enroll.isPending || unenroll.isPending}
-              onChange={(v) => (v ? enroll.mutate() : unenroll.mutate())}
-            />
-          }
-        />
+        {isNative() ? (
+          <ListRow
+            icon={native.data?.kind === 'face-id' ? '🙂' : '👆'}
+            title={
+              native.data?.kind ? t(`biometric.name.${native.data.kind}`) : t('privacy.biometric')
+            }
+            subtitle={
+              native.data && !native.data.kind
+                ? t('privacy.noSensor')
+                : native.data?.on
+                  ? t('biometric.on')
+                  : t('privacy.disabled')
+            }
+            right={
+              <Toggle
+                label={t('privacy.biometric')}
+                checked={Boolean(native.data?.on)}
+                disabled={!native.data?.kind || nativeOff.isPending}
+                onChange={(v) =>
+                  v ? void navigate({ to: '/profile/biometric' }) : nativeOff.mutate()
+                }
+              />
+            }
+          />
+        ) : (
+          <ListRow
+            icon="🔐"
+            title={t('privacy.biometric')}
+            subtitle={
+              bio.data === false
+                ? t('privacy.noSensor')
+                : hasPasskey
+                  ? t('privacy.enabled', { n: passkeys.data?.length ?? 0 })
+                  : t('privacy.disabled')
+            }
+            right={
+              <Toggle
+                label={t('privacy.biometric')}
+                checked={hasPasskey}
+                disabled={bio.data === false || enroll.isPending || unenroll.isPending}
+                onChange={(v) => (v ? enroll.mutate() : unenroll.mutate())}
+              />
+            }
+          />
+        )}
         <ListRow
           icon="🔢"
           title={t('privacy.pin')}

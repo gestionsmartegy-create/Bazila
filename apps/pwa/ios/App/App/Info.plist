@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>BAZILA utilise l’appareil photo pour vos pièces d’identité, les photos de vos produits et le scan des QR codes de retrait.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>BAZILA utilise Face ID pour vous connecter sans taper votre code PIN.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>BAZILA utilise votre position pour remplir votre adresse, situer votre exploitation et trouver le kiosque le plus proche.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

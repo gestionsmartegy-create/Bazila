@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,9 @@ import { PinPad } from '../components/PinPad.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
 import { ApiError } from '../lib/api.js';
+import { biometricEnabled, disableBiometric, enableBiometric } from '../lib/biometric.js';
 import { changePin } from '../lib/profile-api.js';
+import { getMe } from '../lib/users-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 const isWeak = (p: string) =>
@@ -20,9 +22,14 @@ export function ChangePinScreen() {
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
   const save = useMutation({
     mutationFn: changePin,
-    onSuccess: () => {
+    onSuccess: async (_r, pin) => {
+      // US-MOB-005 · Le PIN rangé derrière la biométrie doit suivre, sinon on le retire.
+      const id = me.data?.id;
+      if (id && (await biometricEnabled(id)))
+        await enableBiometric(id, pin).catch(() => disableBiometric(id));
       toast(t('pin.changed'));
       void navigate({ to: '/profile/privacy' });
     },

@@ -8,6 +8,8 @@ import { ScreenHeader } from '../components/ScreenHeader.js';
 import { ApiError } from '../lib/api.js';
 import { setLockedUntil } from '../lib/lock.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { routeAfterPin } from '../lib/biometric.js';
+import { isNative } from '../lib/platform.js';
 import { loginWithPin, passkeyEnrolledHere } from '../lib/session-api.js';
 import { setAccessToken } from '../lib/session.js';
 import { setOnboarding, useOnboarding } from './store.js';
@@ -25,9 +27,14 @@ export function PinLoginScreen() {
 
   const login = useMutation({
     mutationFn: (pin: string) => loginWithPin(pin, { phone: phone! }),
-    onSuccess: (r) => {
+    onSuccess: async (r, pin) => {
       setAccessToken(r.accessToken);
-      void navigate({ to: passkeyEnrolledHere() ? '/home' : '/onboarding/passkey', replace: true });
+      const to = isNative()
+        ? await routeAfterPin(r.userId, pin)
+        : passkeyEnrolledHere()
+          ? '/home'
+          : '/onboarding/passkey';
+      void navigate({ to, replace: true });
     },
     onError: (e) => {
       if (e instanceof ApiError && e.status === 423) {

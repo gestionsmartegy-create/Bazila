@@ -25,6 +25,7 @@
     "@capacitor/ios": "^8.5.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
+    "@capgo/capacitor-native-biometric": "8.9.3",
     "@simplewebauthn/browser": "^13.1.0",
     "@tanstack/query-sync-storage-persister": "^5.64.1",
     "@tanstack/react-query": "^5.64.1",

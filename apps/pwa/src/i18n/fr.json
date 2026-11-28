@@ -1254,5 +1254,40 @@
     "error": "Opération impossible.",
     "noRefund": "Clos sans remboursement",
     "refunded": "Remboursé : {{amount}}"
+  },
+  "biometric": {
+    "title": "Connexion rapide",
+    "heading": {
+      "face-id": "Se connecter avec Face ID",
+      "touch-id": "Se connecter avec Touch ID",
+      "fingerprint": "Se connecter avec votre empreinte",
+      "biometric": "Se connecter avec la biométrie"
+    },
+    "subtitle": "Plus besoin de taper votre code PIN à chaque fois. Votre visage et vos empreintes ne quittent jamais le téléphone ; le code PIN reste toujours possible.",
+    "cta": {
+      "face-id": "Activer Face ID",
+      "touch-id": "Activer Touch ID",
+      "fingerprint": "Activer l'empreinte",
+      "biometric": "Activer la biométrie"
+    },
+    "use": {
+      "face-id": "Utiliser Face ID",
+      "touch-id": "Utiliser Touch ID",
+      "fingerprint": "Utiliser mon empreinte",
+      "biometric": "Utiliser la biométrie"
+    },
+    "name": {
+      "face-id": "Face ID",
+      "touch-id": "Touch ID",
+      "fingerprint": "Empreinte digitale",
+      "biometric": "Biométrie"
+    },
+    "skip": "Plus tard",
+    "reason": "Déverrouiller BAZILA",
+    "on": "Connexion rapide activée",
+    "off": "Connexion rapide désactivée",
+    "failed": "L'activation n'a pas abouti. Vous pourrez réessayer depuis Confidentialité & Sécurité.",
+    "invalidated": "La biométrie du téléphone a changé : entrez votre code PIN pour continuer.",
+    "enterPin": "Entrez votre code PIN pour activer la connexion rapide"
   }
 }

@@ -2,9 +2,9 @@ import { setActiveRole } from '../lib/active-role.js';
 import { setLockedUntil } from '../lib/lock.js';
 import type { Role } from '@bazila/shared';
 import { Button } from '@bazila/ui';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PinPad } from '../components/PinPad.js';
 import { ApiError } from '../lib/api.js';
@@ -15,6 +15,14 @@ import {
   loginWithPin,
   type RememberedAccount,
 } from '../lib/session-api.js';
+import {
+  BiometricCancelled,
+  biometricEnabled,
+  biometricKind,
+  disableBiometric,
+  routeAfterPin,
+  unlockWithBiometric,
+} from '../lib/biometric.js';
 import { isNative } from '../lib/platform.js';
 import { setAccessToken } from '../lib/session.js';
 import { avatarSrc } from '../lib/users-api.js';
@@ -42,6 +50,16 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
   // La passkey est liée au site web : WebAuthn ne fonctionne pas dans l'app (Face ID natif : US-MOB-005).
   const canPasskey = (a: RememberedAccount) => a.hasPasskey && !isNative();
   const [mode, setMode] = useState<'choice' | 'pin'>(canPasskey(account) ? 'choice' : 'pin');
+  // US-MOB-005 · Biométrie native activée pour ce compte sur ce téléphone : type affiché, sinon null.
+  const bio = useQuery({
+    queryKey: ['biometric', account.userId],
+    queryFn: async () => {
+      const kind = await biometricKind();
+      return kind && (await biometricEnabled(account.userId)) ? kind : null;
+    },
+    enabled: isNative(),
+    staleTime: 0,
+  });
   const [showOthers, setShowOthers] = useState(false);
   const [message, setMessage] = useState<{ key: string; params?: Record<string, unknown> } | null>(
     null,
@@ -72,12 +90,41 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
 
   const pin = useMutation({
     mutationFn: (p: string) => loginWithPin(p, { userId: account.userId }),
+    onSuccess: async (r, p) => {
+      setAccessToken(r.accessToken);
+      if (!isNative()) return home();
+      setActiveRole((account.roles[0] ?? 'acheteur') as Role);
+      void navigate({ to: await routeAfterPin(r.userId, p), replace: true });
+    },
+    onError: onAuthError,
+  });
+  const unlock = useMutation({
+    mutationFn: async () => {
+      const p = await unlockWithBiometric(account.userId, t('biometric.reason'));
+      return loginWithPin(p, { userId: account.userId });
+    },
     onSuccess: (r) => {
       setAccessToken(r.accessToken);
       home();
     },
-    onError: onAuthError,
+    onError: (e) => {
+      if (e instanceof BiometricCancelled) return; // annulé : le bouton et le PIN restent là
+      if (e instanceof ApiError && e.status === 423) return onAuthError(e);
+      // PIN rangé périmé (changé ailleurs) ou biométrie du téléphone modifiée : retour au PIN.
+      void disableBiometric(account.userId).then(() => bio.refetch());
+      setMode('pin');
+      setMessage({ key: 'biometric.invalidated' });
+    },
   });
+  // Biométrie active : on la propose d'emblée, une seule fois par compte affiché.
+  const prompted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!bio.data || prompted.current === account.userId) return;
+    prompted.current = account.userId;
+    setMode('choice');
+    unlock.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bio.data, account.userId]);
   const passkey = useMutation({
     mutationFn: loginWithPasskey,
     onSuccess: (r) => {
@@ -128,9 +175,19 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
 
       {mode === 'choice' ? (
         <div className="mt-10 flex flex-col gap-3">
-          <Button icon="🔐" loading={passkey.isPending} onClick={() => passkey.mutate()}>
-            {t('welcome.usePasskey')}
-          </Button>
+          {bio.data ? (
+            <Button
+              icon={bio.data === 'face-id' ? '🙂' : '👆'}
+              loading={unlock.isPending}
+              onClick={() => unlock.mutate()}
+            >
+              {t(`biometric.use.${bio.data}`)}
+            </Button>
+          ) : (
+            <Button icon="🔐" loading={passkey.isPending} onClick={() => passkey.mutate()}>
+              {t('welcome.usePasskey')}
+            </Button>
+          )}
           <p className="text-center text-caption text-ink-secondary">{t('common.or')}</p>
           <Button variant="secondary" icon="🔢" onClick={() => setMode('pin')}>
             {t('welcome.usePin')}
@@ -147,6 +204,19 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
           >
             {t('pin.forgot')}
           </button>
+          {bio.data ? (
+            <button
+              type="button"
+              className="mt-3 w-full text-center text-body font-semibold text-primary"
+              onClick={() => {
+                setMessage(null);
+                setMode('choice');
+                unlock.mutate();
+              }}
+            >
+              {t(`biometric.use.${bio.data}`)}
+            </button>
+          ) : null}
         </div>
       )}
 

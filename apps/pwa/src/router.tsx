@@ -28,6 +28,7 @@ import { FarmScreen } from './profile/FarmScreen.js';
 import { NotificationSettingsScreen } from './profile/NotificationSettingsScreen.js';
 import { PrivacyScreen } from './profile/PrivacyScreen.js';
 import { ChangePinScreen } from './profile/ChangePinScreen.js';
+import { BiometricEnableScreen } from './profile/BiometricEnableScreen.js';
 import { CatalogScreen } from './catalog/CatalogScreen.js';
 import { SearchScreen } from './catalog/SearchScreen.js';
 import { ProductScreen } from './catalog/ProductScreen.js';
@@ -198,6 +199,12 @@ const changePinRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile/pin',
   component: ChangePinScreen,
+});
+/** US-MOB-005 · Activer Face ID / l'empreinte (apps natives). */
+const biometricEnableRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/biometric',
+  component: BiometricEnableScreen,
 });
 
 /** Accueil : catalogue pour les acheteurs (US-ACH-001) ; placeholder pour les autres rôles en attendant leurs tableaux de bord. */
@@ -490,6 +497,7 @@ const routeTree = rootRoute.addChildren([
   notifRoute,
   privacyRoute,
   changePinRoute,
+  biometricEnableRoute,
   homeRoute,
   searchRoute,
   productRoute,
