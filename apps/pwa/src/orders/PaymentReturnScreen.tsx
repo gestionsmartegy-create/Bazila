@@ -5,6 +5,8 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getOrder, payAgain } from '../lib/orders-api.js';
+import { isNative } from '../lib/platform.js';
+import { getAccessToken } from '../lib/session.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { brandOf, confirmsOnPhone } from './payment-brand.js';
 
@@ -20,7 +22,14 @@ export function PaymentReturnScreen() {
   const search = useSearch({ strict: false }) as { result?: string };
   const started = useRef(Date.now());
   const [timedOut, setTimedOut] = useState(false);
+  // Ouverte dans le navigateur sans session : on vient de l'app (Wave / Max it renvoient vers le web).
+  const bridge = !isNative() && !getAccessToken();
+  const appUrl = `bazila://orders/${id}/payment${search.result ? `?result=${search.result}` : ''}`;
+  useEffect(() => {
+    if (bridge) window.location.href = appUrl;
+  }, [bridge, appUrl]);
   const q = useQuery({
+    enabled: !bridge,
     queryKey: ['orders', 'detail', id],
     queryFn: () => getOrder(id),
     refetchInterval: (query) =>
@@ -40,7 +49,36 @@ export function PaymentReturnScreen() {
     mutationFn: () => payAgain(id),
     onSuccess: (r) => r.launchUrl && window.location.assign(r.launchUrl),
   });
-  if (!o) return <main className="h-full bg-surface" />;
+  if (bridge)
+    return (
+      <main className="flex h-full flex-col items-center justify-center bg-surface px-page text-center safe-top safe-bottom">
+        <p className="text-5xl" aria-hidden>
+          {search.result === 'error' ? '✕' : '✓'}
+        </p>
+        <h1 className="mt-5 text-title1">
+          {search.result === 'error' ? t('payreturn.failed') : t('payreturn.done')}
+        </h1>
+        <p className="mt-2 text-body text-ink-secondary">{t('payreturn.backToAppHint')}</p>
+        <div className="mt-8 w-full">
+          <Button onClick={() => (window.location.href = appUrl)}>
+            {t('payreturn.backToApp')}
+          </Button>
+        </div>
+      </main>
+    );
+  if (!o)
+    return q.isError ? (
+      <main className="flex h-full flex-col items-center justify-center bg-surface px-page text-center safe-top safe-bottom">
+        <h1 className="text-title1">{t('payreturn.slow')}</h1>
+        <div className="mt-8 w-full">
+          <Button variant="secondary" onClick={() => void navigate({ to: '/orders' })}>
+            {t('payreturn.myOrders')}
+          </Button>
+        </div>
+      </main>
+    ) : (
+      <main className="h-full bg-surface" />
+    );
   const brand = brandOf(o.paymentMethod);
   const failed =
     o.payment?.status === 'failed' ||

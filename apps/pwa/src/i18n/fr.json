@@ -939,7 +939,10 @@
     "backToCart": "Revenir au panier",
     "slow": "Confirmation en attente",
     "slowHint": "Commande {{ref}} : la confirmation de {{name}} tarde. Nous vous confirmerons par SMS dès réception.",
-    "myOrders": "Voir mes commandes"
+    "myOrders": "Voir mes commandes",
+    "done": "Paiement terminé",
+    "backToApp": "Retourner dans BAZILA",
+    "backToAppHint": "Revenez dans l'application BAZILA pour voir la confirmation de votre commande."
   },
   "track": {
     "title": "Commande #{{ref}}",
