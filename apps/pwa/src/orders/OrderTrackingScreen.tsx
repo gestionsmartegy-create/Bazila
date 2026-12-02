@@ -11,6 +11,7 @@ import { toast } from '../components/Toast.js';
 import { emojiFor } from '../lib/catalog-api.js';
 import {
   cancelOrder,
+  requestCancel,
   getOrder,
   METHOD_LABEL,
   STATUS_LABEL,
@@ -80,6 +81,17 @@ export function OrderTrackingScreen() {
       void qc.invalidateQueries({ queryKey: ['orders'] });
       toast(t('track.cancelled'));
     },
+  });
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const ask = useMutation({
+    mutationFn: () => requestCancel(id, reason.trim()),
+    onSuccess: (d) => {
+      qc.setQueryData(['orders', 'detail', id], d);
+      setAsking(false);
+      toast(t('track.cancelRequested'));
+    },
+    onError: () => toast(t('track.cancelRequestError')),
   });
   const dispute = useQuery({
     queryKey: ['orders', 'dispute', id],
@@ -443,7 +455,22 @@ export function OrderTrackingScreen() {
           </section>
         </div>
       ) : null}
-      {o.status === 'confirmed' || o.status === 'pending_payment' ? (
+      {o.refund ? (
+        <section className="mx-page mt-3 rounded-card bg-primary-soft px-4 py-3 text-caption text-primary-dark">
+          {o.refund.status === 'refunded'
+            ? t('track.refunded', {
+                amount: formatFcfa(o.totalFcfa),
+                ref: o.refund.ref ?? '',
+              })
+            : t('track.refundPending', { amount: formatFcfa(o.totalFcfa) })}
+        </section>
+      ) : null}
+      {o.cancelRequest ? (
+        <section className="mx-page mt-3 rounded-card bg-bg px-4 py-3 text-caption text-ink-secondary">
+          ⏳ {t('track.cancelRequestPending')}
+        </section>
+      ) : null}
+      {o.status === 'pending_payment' || (o.status === 'confirmed' && !o.paidOnline) ? (
         <div className="mx-page mt-4 pb-4">
           <Button
             variant="destructive"
@@ -454,9 +481,57 @@ export function OrderTrackingScreen() {
             {t('track.cancel')}
           </Button>
         </div>
+      ) : o.paidOnline &&
+        !o.cancelRequest &&
+        (o.status === 'confirmed' || o.status === 'preparing') ? (
+        <div className="mx-page mt-4 pb-4">
+          <Button variant="secondary" icon="✕" onClick={() => setAsking(true)}>
+            {t('track.askCancel')}
+          </Button>
+        </div>
       ) : (
         <div className="pb-4" />
       )}
+      {asking ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/40"
+          role="presentation"
+          onClick={() => setAsking(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            className="w-full rounded-t-[28px] bg-surface px-page pt-5 safe-bottom"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-title2">{t('track.askCancelTitle')}</h2>
+            <p className="text-caption text-ink-secondary">
+              {t('track.askCancelHint', { amount: formatFcfa(o.totalFcfa) })}
+            </p>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value.slice(0, 500))}
+              rows={3}
+              placeholder={t('track.askCancelPlaceholder')}
+              aria-label={t('track.askCancelTitle')}
+              className="mt-3 w-full rounded-card border border-black/10 bg-bg px-3 py-2 text-body"
+            />
+            <div className="mt-4 flex flex-col gap-2 pb-4">
+              <Button
+                variant="destructive"
+                disabled={reason.trim().length < 3}
+                loading={ask.isPending}
+                onClick={() => ask.mutate()}
+              >
+                {t('track.askCancelSend')}
+              </Button>
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

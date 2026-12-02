@@ -25,7 +25,9 @@ export type CheckoutError =
   | 'not_found'
   | 'forbidden'
   | 'bad_transition'
-  | 'already_paid';
+  | 'already_paid'
+  | 'paid_cancel_request'
+  | 'already_requested';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
 const TRANSITIONS: Record<string, OrderStatus[]> = {
@@ -359,7 +361,83 @@ export class OrderService {
     if (!o) return 'not_found';
     if (o.buyerId !== buyerId) return 'forbidden';
     if (o.status !== 'pending_payment' && o.status !== 'confirmed') return 'bad_transition';
+    // Payée en ligne : l'annulation passe par une demande à l'équipe, qui rembourse.
+    if (o.status === 'confirmed' && (await this.paidOnline(o.id))) return 'paid_cancel_request';
     return this.transition(o, 'cancelled', buyerId, "Annulée par l'acheteur");
+  }
+
+  /** Un paiement en ligne (Wave, Orange Money…) a abouti pour cette commande. */
+  async paidOnline(orderId: string): Promise<boolean> {
+    return (await this.d.orders.listPayments(orderId)).some(
+      (p) => p.status === 'succeeded' && p.provider !== 'cash',
+    );
+  }
+
+  /** Commande payée en ligne : l'acheteur demande l'annulation (avant le départ de la commande). */
+  async requestCancel(
+    orderId: string,
+    buyerId: string,
+    reason: string,
+  ): Promise<OrderRecord | CheckoutError> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    if (o.buyerId !== buyerId) return 'forbidden';
+    if (o.status !== 'confirmed' && o.status !== 'preparing') return 'bad_transition';
+    if (!(await this.paidOnline(o.id))) return 'bad_transition';
+    if (o.cancelRequestedAt) return 'already_requested';
+    return (await this.d.orders.update(o.id, {
+      cancelRequestedAt: this.now(),
+      cancelReason: reason,
+    }))!;
+  }
+
+  /** Équipe : accepte (annulation + remboursement à faire) ou refuse la demande d'annulation. */
+  async decideCancel(
+    orderId: string,
+    staffId: string,
+    approve: boolean,
+    note: string | null,
+  ): Promise<OrderRecord | CheckoutError> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    if (!o.cancelRequestedAt) return 'bad_transition';
+    if (approve)
+      return this.transition(o, 'cancelled', staffId, note ?? 'Annulation acceptée par l’équipe');
+    const r = (await this.d.orders.update(o.id, { cancelRequestedAt: null, cancelReason: null }))!;
+    await this.d.notify({
+      userId: o.buyerId,
+      type: 'payment',
+      title: `Commande ${o.reference}`,
+      body: `Votre demande d'annulation n'a pas été acceptée${note ? ` : ${note}` : '.'} La commande suit son cours.`,
+      link: `/orders/${o.id}`,
+    });
+    return r;
+  }
+
+  /** Équipe : le remboursement a été fait chez l'opérateur (référence de l'opération). */
+  async markRefunded(
+    orderId: string,
+    ref: string,
+  ): Promise<OrderRecord | 'not_found' | 'bad_transition'> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    if (o.refundStatus !== 'to_refund') return 'bad_transition';
+    const r = (await this.d.orders.update(o.id, {
+      refundStatus: 'refunded',
+      refundedAt: this.now(),
+      refundRef: ref,
+    }))!;
+    const msg = `BAZILA : commande ${o.reference} remboursée (${o.totalFcfa.toLocaleString('fr-FR')} FCFA, réf. ${ref}).`;
+    await this.d.notify({
+      userId: o.buyerId,
+      type: 'payment',
+      title: 'Remboursement effectué',
+      body: msg.replace('BAZILA : ', ''),
+      link: `/orders/${o.id}`,
+    });
+    const buyer = await this.d.users.findById(o.buyerId);
+    if (buyer) await this.d.sms.send(buyer.phone, msg);
+    return r;
   }
 
   /** Changement d'état par le producteur, le kiosque ou l'admin, avec notification de l'acheteur. */
@@ -373,7 +451,12 @@ export class OrderService {
     if (!canTransition(o.status, to)) return 'bad_transition';
     const patch: Parameters<OrdersRepo['update']>[1] = { status: to };
     if (to === 'delivered' || to === 'picked_up') patch.deliveredAt = this.now();
-    if (to === 'cancelled') patch.cancelledAt = this.now();
+    if (to === 'cancelled') {
+      patch.cancelledAt = this.now();
+      patch.cancelRequestedAt = null;
+      // Payée en ligne : l'argent est à rendre au client.
+      if (await this.paidOnline(o.id)) patch.refundStatus = 'to_refund';
+    }
     if (to === 'cancelled' && o.status !== 'pending_payment') {
       // stock restitué
       for (const it of await this.d.orders.listItems(o.id)) {
@@ -387,6 +470,16 @@ export class OrderService {
       for (const pay of await this.d.orders.listPayments(o.id))
         if (pay.status === 'pending')
           await this.d.orders.updatePayment(pay.id, { status: 'cancelled' });
+      // Les producteurs arrêtent la préparation.
+      const its = await this.d.orders.listItems(o.id);
+      for (const pid of new Set(its.map((i) => i.producerId)))
+        await this.d.notify({
+          userId: pid,
+          type: 'payment',
+          title: 'Commande annulée',
+          body: `La commande ${o.reference} a été annulée : ne la préparez pas. Le stock vous est rendu.`,
+          link: `/producer/orders/${o.id}`,
+        });
     }
     const updated = (await this.d.orders.update(o.id, patch))!;
     // Les parts en retard suivent la commande (annulation, litige, kiosque, ou un seul producteur).
@@ -413,7 +506,10 @@ export class OrderService {
         ready_for_pickup: `Votre commande ${o.reference} est disponible au kiosque. Montrez votre code ${o.reference} pour la retirer.`,
         delivered: `Votre commande ${o.reference} a été livrée. Merci ! Vous pouvez l'évaluer.`,
         picked_up: `Commande ${o.reference} récupérée au kiosque. Merci !`,
-        cancelled: `Votre commande ${o.reference} a été annulée.`,
+        cancelled:
+          patch.refundStatus === 'to_refund'
+            ? `Votre commande ${o.reference} a été annulée. Vous serez remboursé de ${o.totalFcfa.toLocaleString('fr-FR')} FCFA.`
+            : `Votre commande ${o.reference} a été annulée.`,
       };
       if (body[to])
         await this.d.notify({

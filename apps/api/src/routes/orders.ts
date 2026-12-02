@@ -32,6 +32,8 @@ const ERR: Record<CheckoutError, number> = {
   forbidden: 403,
   bad_transition: 409,
   already_paid: 409,
+  paid_cancel_request: 409,
+  already_requested: 409,
 };
 
 export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (app, opts) => {
@@ -69,6 +71,17 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
+      cancelRequest: o.cancelRequestedAt
+        ? { at: o.cancelRequestedAt.toISOString(), reason: o.cancelReason }
+        : null,
+      refund:
+        o.refundStatus === 'none'
+          ? null
+          : {
+              status: o.refundStatus,
+              at: o.refundedAt?.toISOString() ?? null,
+              ref: o.refundRef,
+            },
     };
     if (!detail) return base;
     const [events, kiosk, payments, buyer] = await Promise.all([
@@ -82,6 +95,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     const latest = payments[0] ?? null;
     return {
       ...base,
+      /** Payée en ligne : l'annulation passe par une demande à l'équipe. */
+      paidOnline: payments.some((p) => p.status === 'succeeded' && p.provider !== 'cash'),
       address: o.addressLine
         ? {
             line: o.addressLine,
@@ -196,6 +211,20 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => {
       const r = await svc.cancelByBuyer(req.params.id, getAuth(req).userId);
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  app.post(
+    '/me/orders/:id/cancel-request',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ reason: z.string().trim().min(3).max(500) }),
+      },
+    },
+    async (req, reply) => {
+      const r = await svc.requestCancel(req.params.id, getAuth(req).userId, req.body.reason);
       return typeof r === 'string' ? fail(reply, r) : dto(r, true);
     },
   );

@@ -35,7 +35,10 @@ export interface Me {
 export const getMe = () => api<Me>(`${A}/me`);
 
 export interface Inbox {
-  counts: Record<'kyc' | 'payouts' | 'disputes' | 'kiosks' | 'support' | 'security', number>;
+  counts: Record<
+    'kyc' | 'payouts' | 'disputes' | 'kiosks' | 'support' | 'security' | 'orders',
+    number
+  >;
   alerts: { kind: string; label: string; to: string }[];
 }
 export const getInbox = () => api<Inbox>(`${A}/inbox`);
@@ -577,7 +580,15 @@ export const getReport = (type: ReportType) =>
 // ---------- Commandes (A04)
 
 export type OrderTab =
-  'toutes' | 'a_payer' | 'en_cours' | 'en_retard' | 'terminees' | 'annulees' | 'litiges';
+  | 'toutes'
+  | 'a_payer'
+  | 'en_cours'
+  | 'en_retard'
+  | 'terminees'
+  | 'annulees'
+  | 'litiges'
+  | 'annulation_demandee'
+  | 'a_rembourser';
 export type OrderStatus =
   | 'pending_payment'
   | 'confirmed'
@@ -606,6 +617,8 @@ export interface AdminOrder {
   buyer: { id: string; name: string };
   producers: OrderPart[];
   late: string | null;
+  cancelRequested: boolean;
+  refundStatus: 'none' | 'to_refund' | 'refunded';
   createdAt: string;
   confirmedAt: string | null;
 }
@@ -615,7 +628,12 @@ export interface OrderList {
   counts: Record<OrderTab, number>;
   kpis: { ordersToday: number; revenueTodayFcfa: number; inProgress: number; late: number };
 }
-export interface AdminOrderDetail extends Omit<AdminOrder, 'buyer' | 'itemCount'> {
+export interface AdminOrderDetail extends Omit<
+  AdminOrder,
+  'buyer' | 'itemCount' | 'cancelRequested' | 'refundStatus'
+> {
+  cancelRequest: { at: string; reason: string | null } | null;
+  refund: { status: 'none' | 'to_refund' | 'refunded'; at: string | null; ref: string | null };
   subtotalFcfa: number;
   deliveryFeeFcfa: number;
   commissionFcfa: number;
@@ -651,6 +669,15 @@ export const reactivateOrder = (id: string) =>
   api<{ id: string; status: OrderStatus }>(`${A}/orders/${encodeURIComponent(id)}/reactivate`, {
     json: {},
   });
+export const decideCancel = (id: string, approve: boolean, note?: string) =>
+  api<{ id: string; status: OrderStatus }>(
+    `${A}/orders/${encodeURIComponent(id)}/cancel-decision`,
+    {
+      json: { approve, ...(note ? { note } : {}) },
+    },
+  );
+export const markRefunded = (id: string, ref: string) =>
+  api<{ id: string }>(`${A}/orders/${encodeURIComponent(id)}/refunded`, { json: { ref } });
 export const getOrders = (p: { tab: OrderTab; period: string; mode?: string; q?: string }) => {
   const qs = new URLSearchParams({ tab: p.tab, period: p.period });
   if (p.mode) qs.set('mode', p.mode);

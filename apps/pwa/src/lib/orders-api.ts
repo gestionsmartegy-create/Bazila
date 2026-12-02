@@ -32,8 +32,13 @@ export interface OrderDto {
   createdAt: string;
   confirmedAt: string | null;
   deliveredAt: string | null;
+  /** Demande d'annulation envoyée à l'équipe (commande payée en ligne). */
+  cancelRequest?: { at: string; reason: string | null } | null;
+  refund?: { status: 'to_refund' | 'refunded'; at: string | null; ref: string | null } | null;
 }
 export interface OrderDetail extends OrderDto {
+  /** Payée en ligne : l'annulation passe par une demande à l'équipe. */
+  paidOnline?: boolean;
   address: {
     line: string;
     landmark: string | null;
@@ -71,6 +76,12 @@ export const getOrder = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}`, { headers: auth() });
 export const cancelOrder = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}/cancel`, { method: 'POST', headers: auth() });
+export const requestCancel = (id: string, reason: string) =>
+  api<OrderDetail>(`/v1/me/orders/${id}/cancel-request`, {
+    method: 'POST',
+    json: { reason },
+    headers: auth(),
+  });
 export const payAgain = (id: string) =>
   api<{ paymentId: string; launchUrl: string | null }>(`/v1/me/orders/${id}/pay`, {
     method: 'POST',

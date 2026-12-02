@@ -28,6 +28,8 @@ export const ORDER_TABS = [
   'terminees',
   'annulees',
   'litiges',
+  'annulation_demandee',
+  'a_rembourser',
 ] as const;
 type Tab = (typeof ORDER_TABS)[number];
 
@@ -145,6 +147,10 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
             return o.status === 'cancelled';
           case 'litiges':
             return o.status === 'disputed';
+          case 'annulation_demandee':
+            return o.cancelRequestedAt !== null && o.status !== 'cancelled';
+          case 'a_rembourser':
+            return o.refundStatus === 'to_refund';
         }
       };
       const nq = q ? normalize(q) : '';
@@ -175,6 +181,8 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
             buyer: { id: o.buyerId, name: nameOf(users.get(o.buyerId)) },
             producers: parts(its, users),
             late: late.get(o.id) ?? null,
+            cancelRequested: o.cancelRequestedAt !== null && o.status !== 'cancelled',
+            refundStatus: o.refundStatus,
             createdAt: o.createdAt.toISOString(),
             confirmedAt: o.confirmedAt?.toISOString() ?? null,
           };
@@ -221,6 +229,15 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
         late: lateReason(o, readyAt),
         /** Annulée avant paiement mais un paiement a abouti : à réactiver. */
         paidAfterCancel: paidAfterCancel(o) && payments.some((p) => p.status === 'succeeded'),
+        cancelRequest:
+          o.cancelRequestedAt && o.status !== 'cancelled'
+            ? { at: o.cancelRequestedAt.toISOString(), reason: o.cancelReason }
+            : null,
+        refund: {
+          status: o.refundStatus,
+          at: o.refundedAt?.toISOString() ?? null,
+          ref: o.refundRef,
+        },
         buyer: { id: o.buyerId, name: nameOf(buyer), phone: buyer?.phone ?? null },
         address: o.addressLine
           ? { line: o.addressLine, landmark: o.addressLandmark, contactPhone: o.contactPhone }
@@ -267,6 +284,47 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
       if (r === 'not_found') return reply.code(404).send({ error: r });
       if (r === 'bad_transition') return reply.code(409).send({ error: r });
       return { id: r.id, status: r.status };
+    },
+  );
+
+  app.post(
+    '/orders/:id/cancel-decision',
+    {
+      preHandler: gManage,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          approve: z.boolean(),
+          note: z.string().trim().max(300).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const r = await opts.service.decideCancel(
+        req.params.id,
+        getStaff(req).user.id,
+        req.body.approve,
+        req.body.note || null,
+      );
+      if (r === 'not_found') return reply.code(404).send({ error: r });
+      if (typeof r === 'string') return reply.code(409).send({ error: r });
+      return { id: r.id, status: r.status, refundStatus: r.refundStatus };
+    },
+  );
+  app.post(
+    '/orders/:id/refunded',
+    {
+      preHandler: gManage,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ ref: z.string().trim().min(3).max(80) }),
+      },
+    },
+    async (req, reply) => {
+      const r = await opts.service.markRefunded(req.params.id, req.body.ref);
+      if (r === 'not_found') return reply.code(404).send({ error: r });
+      if (r === 'bad_transition') return reply.code(409).send({ error: r });
+      return { id: r.id, refundStatus: r.refundStatus };
     },
   );
 };

@@ -24,9 +24,15 @@ export interface OrderRecord {
   confirmedAt: Date | null;
   deliveredAt: Date | null;
   cancelledAt: Date | null;
+  cancelRequestedAt: Date | null;
+  cancelReason: string | null;
+  refundStatus: RefundStatus;
+  refundedAt: Date | null;
+  refundRef: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
+export type RefundStatus = 'none' | 'to_refund' | 'refunded';
 export interface OrderItemRecord {
   id: string;
   orderId: string;
@@ -66,7 +72,17 @@ export interface PaymentRecord {
 
 export type NewOrder = Omit<
   OrderRecord,
-  'id' | 'createdAt' | 'updatedAt' | 'confirmedAt' | 'deliveredAt' | 'cancelledAt'
+  | 'id'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'confirmedAt'
+  | 'deliveredAt'
+  | 'cancelledAt'
+  | 'cancelRequestedAt'
+  | 'cancelReason'
+  | 'refundStatus'
+  | 'refundedAt'
+  | 'refundRef'
 >;
 export type NewOrderItem = Omit<OrderItemRecord, 'id' | 'orderId' | 'status' | 'fulfilledAt'>;
 export type OrderPatch = Partial<
@@ -79,6 +95,11 @@ export type OrderPatch = Partial<
     | 'confirmedAt'
     | 'deliveredAt'
     | 'cancelledAt'
+    | 'cancelRequestedAt'
+    | 'cancelReason'
+    | 'refundStatus'
+    | 'refundedAt'
+    | 'refundRef'
   >
 >;
 
@@ -126,6 +147,11 @@ export class MemoryOrdersRepo implements OrdersRepo {
       confirmedAt: null,
       deliveredAt: null,
       cancelledAt: null,
+      cancelRequestedAt: null,
+      cancelReason: null,
+      refundStatus: 'none',
+      refundedAt: null,
+      refundRef: null,
       createdAt: now,
       updatedAt: now,
     };

@@ -526,6 +526,9 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'cancelled',
 ]);
 
+/** Remboursement d'une commande payée en ligne puis annulée (suivi par l'équipe). */
+export const refundStatusEnum = pgEnum('refund_status', ['none', 'to_refund', 'refunded']);
+
 export const orders = pgTable(
   'orders',
   {
@@ -556,6 +559,12 @@ export const orders = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    /** Commande payée : le client demande l'annulation, l'équipe décide. */
+    cancelRequestedAt: timestamp('cancel_requested_at', { withTimezone: true }),
+    cancelReason: text('cancel_reason'),
+    refundStatus: refundStatusEnum('refund_status').notNull().default('none'),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
+    refundRef: text('refund_ref'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

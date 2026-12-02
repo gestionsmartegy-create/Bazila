@@ -50,6 +50,7 @@ export const NAV: NavItem[] = [
     code: 'A04',
     group: 'Pilotage',
     permission: 'orders.view',
+    count: 'orders',
     icon: 'box',
   },
   {

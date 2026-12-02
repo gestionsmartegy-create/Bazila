@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useCan } from '../lib/auth';
 import {
   getOrder,
+  decideCancel,
   getOrders,
+  markRefunded,
   reactivateOrder,
   type AdminOrder,
   type OrderPart,
@@ -53,6 +55,8 @@ const TABS: { value: OrderTab; label: string }[] = [
   { value: 'terminees', label: 'Terminées' },
   { value: 'annulees', label: 'Annulées' },
   { value: 'litiges', label: 'Litiges' },
+  { value: 'annulation_demandee', label: 'Annulation demandée' },
+  { value: 'a_rembourser', label: 'À rembourser' },
 ];
 
 /** Avancement d'une commande à plusieurs producteurs : « 1/2 livrés ». */
@@ -213,6 +217,14 @@ export function Orders() {
               <td className="font-semibold tabular-nums">{fcfa(o.totalFcfa)}</td>
               <td>
                 <Badge tone={STATUS[o.status].tone}>{STATUS[o.status].label}</Badge>
+                {o.cancelRequested && (
+                  <p className="mt-1 text-[12px] font-semibold text-amber-ink">
+                    Annulation demandée
+                  </p>
+                )}
+                {o.refundStatus === 'to_refund' && (
+                  <p className="mt-1 text-[12px] font-semibold text-coral-ink">À rembourser</p>
+                )}
                 {o.late && (
                   <p className="mt-1 text-[12px] font-semibold text-coral-ink">{o.late}</p>
                 )}
@@ -251,6 +263,35 @@ function OrderModal({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const can = useCan()('orders.manage');
+  const [note, setNote] = useState('');
+  const [ref, setRef] = useState('');
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ['orders'] });
+    await qc.invalidateQueries({ queryKey: ['order', id] });
+    await qc.invalidateQueries({ queryKey: ['inbox'] });
+  };
+  const decide = useMutation({
+    mutationFn: (approve: boolean) => decideCancel(id, approve, note.trim() || undefined),
+    onSuccess: async (_d, approve) => {
+      toast(
+        approve
+          ? 'Annulation acceptée : remboursement à faire.'
+          : 'Demande refusée : le client est prévenu.',
+      );
+      setNote('');
+      await refresh();
+    },
+    onError: () => toast('La décision n’a pas pu être enregistrée.', 'err'),
+  });
+  const refund = useMutation({
+    mutationFn: () => markRefunded(id, ref.trim()),
+    onSuccess: async () => {
+      toast('Remboursement enregistré : le client reçoit un SMS.');
+      setRef('');
+      await refresh();
+    },
+    onError: () => toast('Le remboursement n’a pas pu être enregistré.', 'err'),
+  });
   const reactivate = useMutation({
     mutationFn: () => reactivateOrder(id),
     onSuccess: async () => {
@@ -277,6 +318,72 @@ function OrderModal({ id, onClose }: { id: string; onClose: () => void }) {
         <Loading />
       ) : (
         <div className="flex flex-col gap-4 pb-2 text-body">
+          {o.cancelRequest && (
+            <section className="rounded-card bg-amber px-4 py-3 text-amber-ink">
+              <p className="font-semibold">
+                Le client demande l’annulation ({dateTime(o.cancelRequest.at)}) · commande payée
+              </p>
+              {o.cancelRequest.reason && <p className="mt-1">« {o.cancelRequest.reason} »</p>}
+              {can && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input
+                    aria-label="Message au client (facultatif)"
+                    placeholder="Message au client (facultatif)"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    maxLength={300}
+                    className="h-9 min-w-64 flex-1 rounded-ctl border border-line bg-surface px-3 text-body text-ink"
+                  />
+                  <Button disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+                    Refuser
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={decide.isPending}
+                    onClick={() => decide.mutate(true)}
+                  >
+                    Accepter l’annulation
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+          {o.refund.status === 'to_refund' && (
+            <section className="rounded-card bg-coral px-4 py-3 text-coral-ink">
+              <p className="font-semibold">
+                À rembourser : {fcfa(o.totalFcfa)} au {o.buyer.phone ?? 'client'} (
+                {METHOD[o.paymentMethod] ?? o.paymentMethod})
+              </p>
+              <p className="mt-1">
+                Faites le remboursement depuis le portail de l’opérateur, puis notez sa référence.
+              </p>
+              {can && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input
+                    aria-label="Référence du remboursement"
+                    placeholder="Référence du remboursement (ex. MP…)"
+                    value={ref}
+                    onChange={(e) => setRef(e.target.value)}
+                    maxLength={80}
+                    className="h-9 min-w-64 flex-1 rounded-ctl border border-line bg-surface px-3 text-body text-ink"
+                  />
+                  <Button
+                    variant="primary"
+                    disabled={ref.trim().length < 3 || refund.isPending}
+                    onClick={() => refund.mutate()}
+                  >
+                    Marquer comme remboursé
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+          {o.refund.status === 'refunded' && (
+            <p className="rounded-card bg-mint px-4 py-2 font-semibold text-mint-ink">
+              Remboursé{o.refund.at ? ` le ${dateTime(o.refund.at)}` : ''}
+              {o.refund.ref ? ` · réf. ${o.refund.ref}` : ''}
+            </p>
+          )}
           {o.paidAfterCancel && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-amber px-4 py-3 text-amber-ink">
               <p className="font-semibold">

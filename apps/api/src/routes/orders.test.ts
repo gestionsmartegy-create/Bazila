@@ -737,4 +737,107 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
       ).statusCode,
     ).toBe(403);
   });
+  it('commande payée : demande d’annulation, décision de l’équipe, remboursement suivi', async () => {
+    const app = await appP;
+    const staff = await reg('+221776000012', 'Ndeye', 'acheteur');
+    await users.addRole(staff.id, 'admin');
+    await setCart([{ productId: 'p2', qtyKg: 2 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    const id = r.order.id;
+    await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${r.paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    const stock = (await catalog.findById('p2'))!.quantityKg;
+    // payée : plus d'annulation directe
+    const direct = await app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${id}/cancel`,
+      headers: buyer,
+    });
+    expect(direct.statusCode).toBe(409);
+    expect(direct.json().error).toBe('paid_cancel_request');
+    const ask = (reason = 'Je me suis trompé d’adresse') =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/orders/${id}/cancel-request`,
+        headers: buyer,
+        payload: { reason },
+      });
+    const asked = await ask();
+    expect(asked.json()).toMatchObject({
+      paidOnline: true,
+      cancelRequest: { reason: 'Je me suis trompé d’adresse' },
+    });
+    expect((await ask()).json().error).toBe('already_requested');
+    const tab = async (t: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/v1/admin/orders?period=tout&tab=${t}`,
+          headers: staff.auth,
+        })
+      )
+        .json()
+        .items.map((o: { id: string }) => o.id);
+    expect(await tab('annulation_demandee')).toContain(id);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/admin/inbox', headers: staff.auth })).json()
+        .counts.orders,
+    ).toBeGreaterThan(0);
+    const decide = (approve: boolean, note?: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/admin/orders/${id}/cancel-decision`,
+        headers: staff.auth,
+        payload: { approve, ...(note ? { note } : {}) },
+      });
+    // refus : la commande continue, l'acheteur est prévenu
+    expect((await decide(false, 'Déjà en préparation')).json().status).toBe('confirmed');
+    const inbox = (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json();
+    expect(inbox.items[0].body).toContain('Déjà en préparation');
+    // nouvelle demande, acceptée : annulée, stock rendu, à rembourser
+    await ask('Finalement je ne suis pas à Dakar');
+    const ok = (await decide(true)).json();
+    expect(ok).toMatchObject({ status: 'cancelled', refundStatus: 'to_refund' });
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(stock + 2);
+    expect(await tab('a_rembourser')).toContain(id);
+    const pinbox = (
+      await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })
+    ).json();
+    expect(pinbox.items[0].title).toBe('Commande annulée');
+    const refunded = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/orders/${id}/refunded`,
+      headers: staff.auth,
+      payload: { ref: 'MP261202.1200.A00001' },
+    });
+    expect(refunded.json().refundStatus).toBe('refunded');
+    expect(sent.at(-1)).toContain('remboursée');
+    const mine = (
+      await app.inject({ method: 'GET', url: `/v1/me/orders/${id}`, headers: buyer })
+    ).json();
+    expect(mine.refund).toMatchObject({ status: 'refunded', ref: 'MP261202.1200.A00001' });
+    expect(await tab('a_rembourser')).not.toContain(id);
+    // l'acheteur ne peut pas décider lui-même
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/admin/orders/${id}/refunded`,
+          headers: buyer,
+          payload: { ref: 'x123' },
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
 });
