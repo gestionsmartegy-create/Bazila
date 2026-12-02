@@ -582,6 +582,10 @@ export const orderItems = pgTable(
     lineTotalFcfa: integer('line_total_fcfa').notNull(),
     commissionFcfa: integer('commission_fcfa').notNull().default(0),
     negotiated: boolean('negotiated').notNull().default(false),
+    /** Avancement de la part de ce producteur (chaque producteur avance la sienne). */
+    status: orderStatusEnum('status').notNull().default('pending_payment'),
+    /** Livrée / remise au client : date qui libère le revenu du producteur. */
+    fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
   },
   (t) => [
     index('order_items_producer_idx').on(t.producerId),

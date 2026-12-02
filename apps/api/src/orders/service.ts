@@ -41,6 +41,40 @@ const TRANSITIONS: Record<string, OrderStatus[]> = {
 };
 export const canTransition = (from: OrderStatus, to: OrderStatus) =>
   (TRANSITIONS[from] ?? []).includes(to);
+/** Étapes d'une part producteur, dans l'ordre. */
+const PART_STEPS: OrderStatus[] = ['confirmed', 'preparing', 'in_transit', 'delivered'];
+const PART_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
+  confirmed: 'preparing',
+  preparing: 'in_transit',
+  in_transit: 'delivered',
+};
+/** Rang d'avancement (les étapes de fin de commande au-dessus de « en route »). */
+const RANK: Partial<Record<OrderStatus, number>> = {
+  pending_payment: 0,
+  confirmed: 1,
+  preparing: 2,
+  in_transit: 3,
+  ready_for_pickup: 4,
+  delivered: 5,
+  picked_up: 5,
+};
+/**
+ * Étape de la commande déduite des parts : « livrée » quand toutes le sont, « en route » quand
+ * toutes sont parties, « en préparation » dès qu'un producteur a commencé.
+ */
+export function orderStepFromParts(parts: OrderStatus[]): OrderStatus {
+  const r = parts.map((p) => PART_STEPS.indexOf(p));
+  if (r.every((x) => x === 3)) return 'delivered';
+  if (r.every((x) => x >= 2)) return 'in_transit';
+  if (r.some((x) => x >= 1)) return 'preparing';
+  return 'confirmed';
+}
+const PART_TEXT: Partial<Record<OrderStatus, string>> = {
+  preparing: 'sont en préparation',
+  in_transit: 'sont en route',
+  delivered: 'ont été livrés',
+};
+
 export const ACTIVE_STATUSES: OrderStatus[] = [
   'pending_payment',
   'confirmed',
@@ -237,6 +271,7 @@ export class OrderService {
       status: 'confirmed',
       confirmedAt: this.now(),
     }))!;
+    await this.d.orders.setItemsStatus(order.id, 'confirmed');
     await this.d.orders.addEvent({ orderId: order.id, status: 'confirmed', note, byUserId });
     const buyer = await this.d.users.findById(order.buyerId);
     const name = [buyer?.firstName, buyer?.lastName].filter(Boolean).join(' ') || 'Un acheteur';
@@ -294,6 +329,7 @@ export class OrderService {
     to: OrderStatus,
     byUserId: string | null,
     note: string | null,
+    opts: { notifyBuyer?: boolean; syncParts?: boolean } = {},
   ): Promise<OrderRecord | CheckoutError> {
     if (!canTransition(o.status, to)) return 'bad_transition';
     const patch: Parameters<OrdersRepo['update']>[1] = { status: to };
@@ -314,10 +350,21 @@ export class OrderService {
           await this.d.orders.updatePayment(pay.id, { status: 'cancelled' });
     }
     const updated = (await this.d.orders.update(o.id, patch))!;
+    // Les parts en retard suivent la commande (annulation, litige, kiosque, ou un seul producteur).
+    const items = opts.syncParts === false ? [] : await this.d.orders.listItems(o.id);
+    const behind =
+      to === 'cancelled' || to === 'disputed'
+        ? items
+        : items.filter((i) => (RANK[i.status] ?? 99) < (RANK[to] ?? -1));
+    if (behind.length)
+      await this.d.orders.setItemsStatus(o.id, to, {
+        onlyIds: behind.map((i) => i.id),
+        ...(to === 'delivered' || to === 'picked_up' ? { fulfilledAt: this.now() } : {}),
+      });
     await this.d.orders.addEvent({ orderId: o.id, status: to, note, byUserId });
     if ((to === 'delivered' || to === 'picked_up') && this.d.onFulfilled)
       await this.d.onFulfilled(updated, await this.d.orders.listItems(o.id));
-    if (byUserId !== o.buyerId) {
+    if (byUserId !== o.buyerId && opts.notifyBuyer !== false) {
       const body: Partial<Record<OrderStatus, string>> = {
         preparing: `Votre commande ${o.reference} est en préparation chez le producteur.`,
         in_transit:
@@ -347,6 +394,60 @@ export class OrderService {
       }
     }
     return updated;
+  }
+
+  /**
+   * Un producteur avance SA part (préparation → en route → livrée) sans toucher celles des
+   * autres. L'étape de la commande suit : elle n'est « livrée » que quand toutes les parts le sont.
+   */
+  async advanceProducerPart(
+    o: OrderRecord,
+    producerId: string,
+    to: OrderStatus,
+  ): Promise<OrderRecord | CheckoutError> {
+    const items = await this.d.orders.listItems(o.id);
+    const mine = items.filter((i) => i.producerId === producerId);
+    if (!mine.length) return 'not_found';
+    const current = mine[0]!.status;
+    if (PART_NEXT[current] !== to) return 'bad_transition';
+    if (to === 'delivered' && o.mode !== 'delivery') return 'bad_transition';
+    await this.d.orders.setItemsStatus(o.id, to, {
+      producerId,
+      ...(to === 'delivered' ? { fulfilledAt: this.now() } : {}),
+    });
+    const producerIds = [...new Set(items.map((i) => i.producerId))];
+    const multi = producerIds.length > 1;
+    const parts = producerIds.map((pid) =>
+      pid === producerId ? to : items.find((i) => i.producerId === pid)!.status,
+    );
+    const step = orderStepFromParts(parts);
+    let order = o;
+    if ((RANK[step] ?? 0) > (RANK[o.status] ?? 0)) {
+      const note = step === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null;
+      // Plusieurs producteurs : l'acheteur est prévenu part par part, et à la livraison complète.
+      const r = await this.transition(o, step, producerId, note, {
+        notifyBuyer: !multi || step === 'delivered',
+        syncParts: false,
+      });
+      if (typeof r === 'string') return r;
+      order = r;
+    }
+    // La dernière livraison est annoncée par « Livrée » (commande complète), pas en double.
+    if (multi && PART_TEXT[to] && order.status !== 'delivered') {
+      const p = await this.d.users.findById(producerId);
+      const who = [p?.firstName, p?.lastName].filter(Boolean).join(' ') || 'un producteur';
+      const done = parts.filter(
+        (x) => x === to || PART_STEPS.indexOf(x) > PART_STEPS.indexOf(to),
+      ).length;
+      await this.d.notify({
+        userId: o.buyerId,
+        type: 'payment',
+        title: `Commande ${o.reference}`,
+        body: `Les produits de ${who} ${PART_TEXT[to]} (${done}/${parts.length} producteurs).`,
+        link: `/orders/${o.id}`,
+      });
+    }
+    return order;
   }
 
   /** US-FRA-002 · Remise au client sur présentation du code (référence). */

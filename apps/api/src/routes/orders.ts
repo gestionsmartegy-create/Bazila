@@ -64,6 +64,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         unitPricePerKg: i.unitPricePerKg,
         lineTotalFcfa: i.lineTotalFcfa,
         negotiated: i.negotiated,
+        status: i.status,
       })),
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
@@ -97,6 +98,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         id: producerIds[i]!,
         name: name(p),
         phone: p?.phone ?? null,
+        /** Étape de la part de ce producteur. */
+        status: items.find((it) => it.producerId === producerIds[i])!.status,
       })),
       events: events.map((e) => ({
         status: e.status,
@@ -112,6 +115,21 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
             amountFcfa: latest.amountFcfa,
           }
         : null,
+    };
+  };
+  /**
+   * Vue producteur : ses lignes seulement, et l'étape de SA part (sauf annulation ou litige, qui
+   * concernent toute la commande). `orderStatus` garde l'étape de la commande entière.
+   */
+  const asProducer = (d: Awaited<ReturnType<typeof dto>>, producerId: string) => {
+    const mine = d.items.filter((i) => i.producerId === producerId);
+    const part = mine[0]?.status ?? d.status;
+    return {
+      ...d,
+      orderStatus: d.status,
+      status: d.status === 'cancelled' || d.status === 'disputed' ? d.status : part,
+      active: ACTIVE_STATUSES.includes(part) && d.status !== 'cancelled',
+      items: mine,
     };
   };
   const fail = (
@@ -308,10 +326,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     if (!u) return reply.code(403).send({ error: 'producer_only' });
     const list = await opts.orders.listForProducer(u.id);
     const items = [];
-    for (const o of list) {
-      const d = await dto(o, true);
-      items.push({ ...d, items: d.items.filter((i) => i.producerId === u.id) });
-    }
+    for (const o of list) items.push(asProducer(await dto(o, true), u.id));
     return { items };
   });
   app.get(
@@ -323,7 +338,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       const o = await opts.orders.findById(req.params.id);
       if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
         return reply.code(404).send({ error: 'not_found' });
-      return dto(o, true);
+      return asProducer(await dto(o, true), u.id);
     },
   );
   app.post(
@@ -356,13 +371,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           ...(req.body.etaLabel ? { etaLabel: req.body.etaLabel } : {}),
         });
       const fresh = (await opts.orders.findById(o.id))!;
-      const r = await svc.transition(
-        fresh,
-        req.body.status,
-        u.id,
-        req.body.status === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null,
-      );
-      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+      const r = await svc.advanceProducerPart(fresh, u.id, req.body.status);
+      return typeof r === 'string' ? fail(reply, r) : asProducer(await dto(r, true), u.id);
     },
   );
 

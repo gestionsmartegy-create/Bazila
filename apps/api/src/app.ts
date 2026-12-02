@@ -27,6 +27,7 @@ import { adminRoutes } from './routes/admin.js';
 import { adminWebRoutes } from './routes/admin-web.js';
 import { adminTreasuryRoutes } from './routes/admin-treasury.js';
 import { adminOpsRoutes } from './routes/admin-ops.js';
+import { adminOrdersRoutes } from './routes/admin-orders.js';
 import { MemoryKioskNetworkRepo, type KioskNetworkRepo } from './network/repo.js';
 import { DrizzleKioskNetworkRepo } from './network/repo.drizzle.js';
 import { MemorySupportRepo, type SupportRepo } from './support/repo.js';
@@ -519,6 +520,13 @@ export async function buildApp({
     payout,
     notify,
     sms: smsProvider,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(adminOrdersRoutes, {
+    prefix: '/v1/admin',
+    orders: ordersStore,
+    users,
+    cart,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminOpsRoutes, {

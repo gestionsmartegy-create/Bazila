@@ -529,4 +529,130 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
       ).statusCode,
     ).toBe(401);
   });
+  it('commande à deux producteurs : chacun avance sa part, la commande suit la plus lente', async () => {
+    const app = await appP;
+    const p2 = await reg('+221776000009', 'Aminata', 'producteur');
+    const base = (await catalog.findById('p1'))!;
+    catalog.products.push({
+      ...base,
+      id: 'p9',
+      producerId: p2.id,
+      name: 'Mangues Kent',
+      searchName: normalize('Mangues Kent'),
+      quantityKg: 40,
+      producer: { ...base.producer, id: p2.id, firstName: 'Aminata' },
+    });
+    await setCart(
+      [
+        { productId: 'p1', qtyKg: 2 },
+        { productId: 'p9', qtyKg: 3 },
+      ],
+      'delivery',
+    );
+    const o = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'cash_on_delivery' },
+      })
+    ).json().order;
+    expect(o.status).toBe('confirmed');
+    const step = (h: Record<string, string>, status: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${o.id}/status`,
+        headers: h,
+        payload: { status },
+      });
+    const buyerView = async () =>
+      (await app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: buyer })).json();
+
+    // Modou livre sa part sans attendre Aminata
+    expect((await step(producer, 'preparing')).json().status).toBe('preparing');
+    expect((await step(producer, 'in_transit')).json().status).toBe('in_transit');
+    const done = (await step(producer, 'delivered')).json();
+    expect(done).toMatchObject({ status: 'delivered', orderStatus: 'preparing' });
+    expect(done.items.every((i: { productName: string }) => i.productName !== 'Mangues Kent')).toBe(
+      true,
+    );
+    let v = await buyerView();
+    expect(v.status).toBe('preparing');
+    expect(
+      v.producers.map((p: { name: string; status: string }) => [p.name.split(' ')[0], p.status]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['Modou', 'delivered'],
+        ['Aminata', 'confirmed'],
+      ]),
+    );
+    // la part d'Aminata n'a pas bougé : elle repart de « confirmée »
+    const aminata = (
+      await app.inject({ method: 'GET', url: `/v1/me/producer/orders/${o.id}`, headers: p2.auth })
+    ).json();
+    expect(aminata.status).toBe('confirmed');
+    expect((await step(p2.auth, 'in_transit')).statusCode).toBe(409); // pas d'étape sautée
+    // revenu : la part livrée de Modou est disponible, celle d'Aminata en attente
+    const rev2 = (
+      await app.inject({ method: 'GET', url: '/v1/me/producer/revenue', headers: p2.auth })
+    ).json();
+    expect(rev2.balanceFcfa).toBe(0);
+    expect(rev2.pendingFcfa).toBeGreaterThan(0);
+
+    await step(p2.auth, 'preparing');
+    await step(p2.auth, 'in_transit');
+    expect((await buyerView()).status).toBe('in_transit');
+    await step(p2.auth, 'delivered');
+    v = await buyerView();
+    expect(v.status).toBe('delivered');
+    expect(v.events.map((e: { status: string }) => e.status)).toEqual([
+      'pending_payment',
+      'confirmed',
+      'preparing',
+      'in_transit',
+      'delivered',
+    ]);
+    const inbox = (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json()
+      .items as { title: string; body: string }[];
+    expect(
+      inbox.some((n) => n.body.includes('Les produits de Modou Test ont été livrés (1/2')),
+    ).toBe(true);
+    expect(inbox[0]!.title).toBe('Livrée');
+  });
+  it('administration : liste des commandes, onglets, avancement par producteur, accès réservé', async () => {
+    const app = await appP;
+    const staff = await reg('+221776000010', 'Khady', 'acheteur');
+    await users.addRole(staff.id, 'admin');
+    const denied = await app.inject({ method: 'GET', url: '/v1/admin/orders', headers: buyer });
+    expect(denied.statusCode).toBe(403);
+    const r = await app.inject({
+      method: 'GET',
+      url: '/v1/admin/orders?period=tout',
+      headers: staff.auth,
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    const body = r.json();
+    expect(body.total).toBeGreaterThan(0);
+    expect(body.counts.toutes).toBe(body.total);
+    const multi = body.items.find((o: { producers: unknown[] }) => o.producers.length === 2);
+    expect(multi.status).toBe('delivered');
+    expect(multi.producers.map((p: { status: string }) => p.status)).toEqual([
+      'delivered',
+      'delivered',
+    ]);
+    const done = (
+      await app.inject({
+        method: 'GET',
+        url: '/v1/admin/orders?period=tout&tab=terminees&q=' + multi.reference,
+        headers: staff.auth,
+      })
+    ).json();
+    expect(done.items.map((o: { id: string }) => o.id)).toEqual([multi.id]);
+    const d = (
+      await app.inject({ method: 'GET', url: `/v1/admin/orders/${multi.id}`, headers: staff.auth })
+    ).json();
+    expect(d.items).toHaveLength(2);
+    expect(d.events.at(-1).status).toBe('delivered');
+    expect(d.buyer.name).toContain('Fatou');
+  });
 });

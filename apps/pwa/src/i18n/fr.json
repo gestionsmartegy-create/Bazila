@@ -951,6 +951,8 @@
     "payNow": "Payer maintenant avec {{name}}",
     "deliverySteps": "Suivi de livraison",
     "steps": "Étapes",
+    "byProducer": "Avancement par producteur",
+    "byProducerHint": "Chaque producteur prépare et envoie sa part de votre commande.",
     "estimated": "Estimé : {{eta}}",
     "agent": "Agent de livraison BAZILA",
     "call": "Appeler",

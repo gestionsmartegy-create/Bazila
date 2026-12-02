@@ -50,15 +50,13 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
 
   /** Solde du producteur hors ce retrait : ventes livrées nettes − retraits réservés − remboursements. */
   const fundsFor = async (userId: string, exclude: string) => {
-    const [items, orders, withdrawals, disputes] = await Promise.all([
+    const [items, withdrawals, disputes] = await Promise.all([
       opts.orders.listItemsForProducer(userId),
-      opts.orders.listForProducer(userId),
       opts.withdrawals.list(userId),
       opts.disputes.listForProducer(userId),
     ]);
-    const byOrder = new Map(orders.map((o) => [o.id, o]));
     const earned = items
-      .filter((i) => SOLD.includes(byOrder.get(i.orderId)?.status ?? ''))
+      .filter((i) => SOLD.includes(i.status)) // part du producteur livrée / remise
       .reduce((n, i) => n + i.lineTotalFcfa - i.commissionFcfa, 0);
     const reserved = withdrawals
       .filter((w) => w.id !== exclude && !RELEASED.includes(w.status))

@@ -47,8 +47,10 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     ]);
     const byOrder = new Map(orders.map((o) => [o.id, o]));
     const net = (i: (typeof items)[number]) => i.lineTotalFcfa - i.commissionFcfa;
-    const sold = items.filter((i) => SOLD.includes(byOrder.get(i.orderId)?.status ?? ''));
-    const pending = items.filter((i) => PENDING.includes(byOrder.get(i.orderId)?.status ?? ''));
+    // Chaque producteur est payé sur SA part : livrée ou remise = vendue, même si d'autres
+    // producteurs de la même commande n'ont pas fini.
+    const sold = items.filter((i) => SOLD.includes(i.status));
+    const pending = items.filter((i) => PENDING.includes(i.status));
     const earned = sold.reduce((n, i) => n + net(i), 0);
     const withdrawn = withdrawals
       .filter((w) => !RELEASED.includes(w.status))
@@ -62,7 +64,10 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const dateOf = (i: (typeof items)[number]) =>
-      byOrder.get(i.orderId)?.deliveredAt ?? byOrder.get(i.orderId)?.createdAt ?? now;
+      i.fulfilledAt ??
+      byOrder.get(i.orderId)?.deliveredAt ??
+      byOrder.get(i.orderId)?.createdAt ??
+      now;
     return {
       items,
       byOrder,

@@ -44,7 +44,8 @@ export interface OrderDetail extends OrderDto {
   kiosk: KioskDto | null;
   agent: { name: string; phone: string | null } | null;
   buyer: { id: string; name: string; phone: string | null };
-  producers: { id: string; name: string; phone: string | null }[];
+  /** `status` : étape de la part de ce producteur (chacun avance la sienne). */
+  producers: { id: string; name: string; phone: string | null; status?: OrderStatus }[];
   events: { status: OrderStatus; note: string | null; at: string }[];
   payment: {
     id: string;

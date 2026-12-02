@@ -60,10 +60,9 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
     // Ventes (US-PROD-009/010) : net de commission ; « solde » = livrées/récupérées, « en attente » = en cours
     const myItems = opts.orders ? await opts.orders.listItemsForProducer(u.id) : [];
     const myOrders = opts.orders ? await opts.orders.listForProducer(u.id) : [];
-    const statusOf = new Map(myOrders.map((o) => [o.id, o.status]));
     const net = (st: string[]) =>
       myItems
-        .filter((i) => st.includes(statusOf.get(i.orderId) ?? ''))
+        .filter((i) => st.includes(i.status)) // étape de SA part
         .reduce((n, i) => n + i.lineTotalFcfa - i.commissionFcfa, 0);
     const soldOrders = myOrders.filter((o) => o.status === 'delivered' || o.status === 'picked_up');
     const monthAgo = Date.now() - 30 * 86_400_000;

@@ -215,6 +215,35 @@ export function OrderTrackingScreen() {
         ) : null}
       </section>
 
+      {o.producers.length > 1 && o.status !== 'cancelled' && o.status !== 'pending_payment' ? (
+        <section className="mx-page mt-3 rounded-card bg-surface p-4 shadow-card">
+          <h2 className="text-body font-bold">{t('track.byProducer')}</h2>
+          <p className="mt-1 text-caption text-ink-secondary">{t('track.byProducerHint')}</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {o.producers.map((p) => {
+              const st = p.status ?? o.status;
+              const finished = st === 'delivered' || st === 'picked_up';
+              return (
+                <li key={p.id} className="flex items-center gap-3">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-caption ${finished ? 'bg-primary-soft text-primary' : 'bg-bg text-ink-secondary'}`}
+                    aria-hidden
+                  >
+                    {finished ? '✓' : '🌾'}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body font-semibold">{p.name}</span>
+                    <span className="block text-caption text-ink-secondary">
+                      {t(`track.step.${o.mode}.${st}`, { defaultValue: t(`orders.status.${st}`) })}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {o.mode === 'delivery' && o.agent ? (
         <section className="mx-page mt-3 flex items-center gap-3 rounded-card bg-surface px-4 py-3 shadow-card">
           <span

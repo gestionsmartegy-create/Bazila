@@ -39,6 +39,9 @@ export interface OrderItemRecord {
   lineTotalFcfa: number;
   commissionFcfa: number;
   negotiated: boolean;
+  /** Étape de la part de ce producteur. */
+  status: OrderStatus;
+  fulfilledAt: Date | null;
 }
 export interface OrderEventRecord {
   id: string;
@@ -65,7 +68,7 @@ export type NewOrder = Omit<
   OrderRecord,
   'id' | 'createdAt' | 'updatedAt' | 'confirmedAt' | 'deliveredAt' | 'cancelledAt'
 >;
-export type NewOrderItem = Omit<OrderItemRecord, 'id' | 'orderId'>;
+export type NewOrderItem = Omit<OrderItemRecord, 'id' | 'orderId' | 'status' | 'fulfilledAt'>;
 export type OrderPatch = Partial<
   Pick<
     OrderRecord,
@@ -90,6 +93,13 @@ export interface OrdersRepo {
   update(id: string, patch: OrderPatch): Promise<OrderRecord | null>;
   listItems(orderId: string): Promise<OrderItemRecord[]>;
   listItemsForProducer(producerId: string): Promise<OrderItemRecord[]>;
+  listItemsForOrders(orderIds: string[]): Promise<OrderItemRecord[]>;
+  /** Change l'étape des lignes d'une commande (toutes, ou celles d'un producteur). */
+  setItemsStatus(
+    orderId: string,
+    status: OrderStatus,
+    opts?: { producerId?: string; onlyIds?: string[]; fulfilledAt?: Date },
+  ): Promise<void>;
   addEvent(e: Omit<OrderEventRecord, 'id' | 'createdAt'>): Promise<OrderEventRecord>;
   listEvents(orderId: string): Promise<OrderEventRecord[]>;
   createPayment(p: Omit<PaymentRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<PaymentRecord>;
@@ -121,7 +131,13 @@ export class MemoryOrdersRepo implements OrdersRepo {
     };
     this.orders.push(row);
     for (const it of items)
-      this.items.push({ ...it, id: `oi${this.items.length + 1}`, orderId: row.id });
+      this.items.push({
+        ...it,
+        id: `oi${this.items.length + 1}`,
+        orderId: row.id,
+        status: o.status,
+        fulfilledAt: null,
+      });
     return row;
   }
   async findById(id: string) {
@@ -161,6 +177,23 @@ export class MemoryOrdersRepo implements OrdersRepo {
   }
   async listItemsForProducer(producerId: string) {
     return this.items.filter((i) => i.producerId === producerId);
+  }
+  async listItemsForOrders(orderIds: string[]) {
+    const set = new Set(orderIds);
+    return this.items.filter((i) => set.has(i.orderId));
+  }
+  async setItemsStatus(
+    orderId: string,
+    status: OrderStatus,
+    opts: { producerId?: string; onlyIds?: string[]; fulfilledAt?: Date } = {},
+  ) {
+    for (const i of this.items) {
+      if (i.orderId !== orderId) continue;
+      if (opts.producerId && i.producerId !== opts.producerId) continue;
+      if (opts.onlyIds && !opts.onlyIds.includes(i.id)) continue;
+      i.status = status;
+      if (opts.fulfilledAt && !i.fulfilledAt) i.fulfilledAt = opts.fulfilledAt;
+    }
   }
   async addEvent(e: Omit<OrderEventRecord, 'id' | 'createdAt'>) {
     const row: OrderEventRecord = {
