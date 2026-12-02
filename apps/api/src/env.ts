@@ -23,7 +23,12 @@ const Env = z.object({
         .map((o) => o.trim())
         .filter(Boolean),
     ),
-  SMS_PROVIDER: z.enum(['console', 'orange']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'orange', 'africastalking']).default('console'),
+  /** Africa's Talking (SMS_PROVIDER=africastalking) : nom d'utilisateur de l'application (« sandbox » en test). */
+  AFRICASTALKING_USERNAME: blank(z.string().optional()),
+  AFRICASTALKING_API_KEY: blank(z.string().optional()),
+  /** Nom d'expéditeur validé par Africa's Talking (ex. BAZILA) ; sinon leur numéro par défaut. */
+  AFRICASTALKING_SENDER_ID: blank(z.string().max(11).optional()),
   /** Secret HMAC pour hacher les codes OTP. Obligatoire hors développement/test. */
   OTP_PEPPER: z.string().min(32).default('dev-only-pepper-dev-only-pepper-dev-only'),
   /** Secret des jetons JWT (HS256). Obligatoire hors développement/test. */
@@ -78,6 +83,14 @@ if (
 )
   throw new Error(
     'ORANGE_MONEY_PROVIDER=sonatel exige ORANGE_MONEY_API_KEY, ORANGE_MONEY_API_SECRET et ORANGE_MONEY_MERCHANT_CODE',
+  );
+
+if (
+  env.SMS_PROVIDER === 'africastalking' &&
+  (!env.AFRICASTALKING_USERNAME || !env.AFRICASTALKING_API_KEY)
+)
+  throw new Error(
+    'SMS_PROVIDER=africastalking exige AFRICASTALKING_USERNAME et AFRICASTALKING_API_KEY',
   );
 
 if (env.NODE_ENV === 'production') {

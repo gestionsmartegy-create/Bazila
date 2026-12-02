@@ -42,6 +42,7 @@ import {
   type PaymentProvider,
   type PaymentProviders,
 } from './payments/provider.js';
+import { AfricasTalkingSmsProvider } from './sms/africastalking.js';
 import { SONATEL_BASE_URL, SonatelOrangeMoneyProvider } from './payments/orange-money.js';
 import { MockPayoutProvider, WavePayoutProvider, type PayoutProvider } from './payments/payout.js';
 import { revenueRoutes } from './routes/revenue.js';
@@ -230,7 +231,17 @@ export async function buildApp({
   const db: Db | null = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
   if (!db) app.log.warn('DATABASE_URL absent : OTP en mémoire, aucun utilisateur persisté');
 
-  const smsProvider: SmsProvider = sms ?? new ConsoleSmsProvider(app.log);
+  const smsProvider: SmsProvider =
+    sms ??
+    (env.SMS_PROVIDER === 'africastalking' &&
+    env.AFRICASTALKING_USERNAME &&
+    env.AFRICASTALKING_API_KEY
+      ? new AfricasTalkingSmsProvider({
+          username: env.AFRICASTALKING_USERNAME,
+          apiKey: env.AFRICASTALKING_API_KEY,
+          ...(env.AFRICASTALKING_SENDER_ID ? { senderId: env.AFRICASTALKING_SENDER_ID } : {}),
+        })
+      : new ConsoleSmsProvider(app.log));
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
     sms: smsProvider,
