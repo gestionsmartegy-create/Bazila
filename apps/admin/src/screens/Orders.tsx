@@ -63,7 +63,7 @@ function partsSummary(o: Pick<AdminOrder, 'producers' | 'mode'>) {
 
 /** A04 · Commandes : suivi des commandes en cours, retards et avancement de chaque producteur. */
 export function Orders() {
-  const [tab, setTab] = useState<OrderTab>('en_cours');
+  const [tab, setTab] = useState<OrderTab>('toutes');
   const [period, setPeriod] = useState('30j');
   const [mode, setMode] = useState('');
   const [q, setQ] = useState('');
