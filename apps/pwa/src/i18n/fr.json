@@ -968,7 +968,8 @@
     "cancelledAt": "Annulée à {{t}}",
     "askCancel": "Demander l'annulation",
     "askCancelTitle": "Demander l'annulation",
-    "askCancelHint": "Votre commande est payée. L'équipe BAZILA étudie votre demande ; si elle est acceptée, vous êtes remboursé de {{amount}}.",
+    "askCancelHint": "Votre commande est payée. Si les producteurs n'ont pas commencé, elle est annulée tout de suite ; sinon l'équipe BAZILA décide rapidement. En cas d'annulation, vous êtes remboursé de {{amount}}.",
+    "cancelledRefund": "Commande annulée : vous allez être remboursé",
     "askCancelPlaceholder": "Pourquoi souhaitez-vous annuler ?",
     "askCancelSend": "Envoyer la demande",
     "cancelRequested": "Demande d'annulation envoyée",
@@ -1033,6 +1034,9 @@
     "disputeRefund": "remboursement de {{amount}}."
   },
   "porders": {
+    "cancelPending": "Annulation demandée",
+    "cancelPendingHint": "Le client a demandé l'annulation : ne préparez pas cette commande en attendant la décision de l'équipe BAZILA.",
+    "actionFailed": "Action impossible pour le moment. La commande a été mise à jour.",
     "title": "Mes ventes",
     "empty": "Aucune commande pour l'instant. Vos ventes apparaîtront ici.",
     "active": "À traiter ({{n}})",

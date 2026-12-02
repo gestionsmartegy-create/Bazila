@@ -34,6 +34,7 @@ const ERR: Record<CheckoutError, number> = {
   already_paid: 409,
   paid_cancel_request: 409,
   already_requested: 409,
+  cancel_pending: 409,
 };
 
 export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (app, opts) => {

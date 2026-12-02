@@ -27,7 +27,8 @@ export type CheckoutError =
   | 'bad_transition'
   | 'already_paid'
   | 'paid_cancel_request'
-  | 'already_requested';
+  | 'already_requested'
+  | 'cancel_pending';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
 const TRANSITIONS: Record<string, OrderStatus[]> = {
@@ -385,10 +386,28 @@ export class OrderService {
     if (o.status !== 'confirmed' && o.status !== 'preparing') return 'bad_transition';
     if (!(await this.paidOnline(o.id))) return 'bad_transition';
     if (o.cancelRequestedAt) return 'already_requested';
-    return (await this.d.orders.update(o.id, {
+    const items = await this.d.orders.listItems(o.id);
+    // Aucun producteur n'a commencé : rien n'est perdu, l'annulation est immédiate.
+    if (items.every((i) => i.status === 'confirmed'))
+      return this.transition(o, 'cancelled', buyerId, `Annulée par l'acheteur : ${reason}`);
+    const r = (await this.d.orders.update(o.id, {
       cancelRequestedAt: this.now(),
       cancelReason: reason,
     }))!;
+    // En attendant la décision de l'équipe, personne ne prépare pour rien.
+    for (const pid of new Set(items.map((i) => i.producerId))) {
+      const started = items.find((i) => i.producerId === pid)!.status !== 'confirmed';
+      await this.d.notify({
+        userId: pid,
+        type: 'payment',
+        title: 'Annulation demandée',
+        body: started
+          ? `Le client demande l'annulation de ${o.reference}. L'équipe BAZILA décide rapidement : mettez la préparation en pause.`
+          : `Le client demande l'annulation de ${o.reference} : ne commencez pas la préparation avant la décision de l'équipe BAZILA.`,
+        link: `/producer/orders/${o.id}`,
+      });
+    }
+    return r;
   }
 
   /** Équipe : accepte (annulation + remboursement à faire) ou refuse la demande d'annulation. */
@@ -404,6 +423,14 @@ export class OrderService {
     if (approve)
       return this.transition(o, 'cancelled', staffId, note ?? 'Annulation acceptée par l’équipe');
     const r = (await this.d.orders.update(o.id, { cancelRequestedAt: null, cancelReason: null }))!;
+    for (const pid of new Set((await this.d.orders.listItems(o.id)).map((i) => i.producerId)))
+      await this.d.notify({
+        userId: pid,
+        type: 'payment',
+        title: 'Commande maintenue',
+        body: `L'annulation de ${o.reference} est refusée : vous pouvez préparer la commande.`,
+        link: `/producer/orders/${o.id}`,
+      });
     await this.d.notify({
       userId: o.buyerId,
       type: 'payment',
@@ -546,6 +573,8 @@ export class OrderService {
     const current = mine[0]!.status;
     if (PART_NEXT[current] !== to) return 'bad_transition';
     if (to === 'delivered' && o.mode !== 'delivery') return 'bad_transition';
+    // Demande d'annulation en cours : on attend la décision de l'équipe.
+    if (o.cancelRequestedAt) return 'cancel_pending';
     await this.d.orders.setItemsStatus(o.id, to, {
       producerId,
       ...(to === 'delivered' ? { fulfilledAt: this.now() } : {}),

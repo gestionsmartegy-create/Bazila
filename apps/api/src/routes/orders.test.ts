@@ -766,6 +766,15 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
     });
     expect(direct.statusCode).toBe(409);
     expect(direct.json().error).toBe('paid_cancel_request');
+    // Modou a commencé : la demande part chez l'équipe, la préparation est en pause
+    const prepare = (status: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${id}/status`,
+        headers: producer,
+        payload: { status },
+      });
+    expect((await prepare('preparing')).json().status).toBe('preparing');
     const ask = (reason = 'Je me suis trompé d’adresse') =>
       app.inject({
         method: 'POST',
@@ -779,6 +788,12 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
       cancelRequest: { reason: 'Je me suis trompé d’adresse' },
     });
     expect((await ask()).json().error).toBe('already_requested');
+    const paused = await prepare('in_transit');
+    expect(paused.json().error).toBe('cancel_pending');
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
+        .title,
+    ).toBe('Annulation demandée');
     const tab = async (t: string) =>
       (
         await app.inject({
@@ -802,9 +817,13 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
         payload: { approve, ...(note ? { note } : {}) },
       });
     // refus : la commande continue, l'acheteur est prévenu
-    expect((await decide(false, 'Déjà en préparation')).json().status).toBe('confirmed');
+    expect((await decide(false, 'Déjà en préparation')).json().status).toBe('preparing');
     const inbox = (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json();
     expect(inbox.items[0].body).toContain('Déjà en préparation');
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
+        .title,
+    ).toBe('Commande maintenue');
     // nouvelle demande, acceptée : annulée, stock rendu, à rembourser
     await ask('Finalement je ne suis pas à Dakar');
     const ok = (await decide(true)).json();
@@ -839,5 +858,37 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
         })
       ).statusCode,
     ).toBe(403);
+  });
+  it('commande payée pas encore commencée : la demande d’annulation annule tout de suite', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p2', qtyKg: 1 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${r.paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    const done = (
+      await app.inject({
+        method: 'POST',
+        url: `/v1/me/orders/${r.order.id}/cancel-request`,
+        headers: buyer,
+        payload: { reason: 'Commande en double' },
+      })
+    ).json();
+    expect(done).toMatchObject({ status: 'cancelled', refund: { status: 'to_refund' } });
+    expect(done.cancelRequest).toBeNull();
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
+        .title,
+    ).toBe('Commande annulée');
   });
 });

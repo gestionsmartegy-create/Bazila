@@ -89,7 +89,7 @@ export function OrderTrackingScreen() {
     onSuccess: (d) => {
       qc.setQueryData(['orders', 'detail', id], d);
       setAsking(false);
-      toast(t('track.cancelRequested'));
+      toast(d.status === 'cancelled' ? t('track.cancelledRefund') : t('track.cancelRequested'));
     },
     onError: () => toast(t('track.cancelRequestError')),
   });

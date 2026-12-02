@@ -52,6 +52,11 @@ export function ProducerOrdersScreen() {
         ...(agentName ? { agentName } : {}),
         ...(etaLabel ? { etaLabel } : {}),
       }),
+    onError: () => {
+      // ex. demande d'annulation arrivée entre-temps : on recharge pour l'afficher
+      void qc.invalidateQueries({ queryKey: ['producer'] });
+      toast(t('porders.actionFailed'));
+    },
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ['producer'] });
       setShipping(null);
@@ -98,7 +103,11 @@ export function ProducerOrdersScreen() {
           <span className={`rounded-pill px-2.5 py-1 text-badge ${STATUS_BADGE[o.status]}`}>
             {STATUS_LABEL[o.status]}
           </span>
-          {o.status === 'confirmed' ? (
+          {o.cancelRequest ? (
+            <span className="text-caption font-semibold text-destructive">
+              {t('porders.cancelPending')}
+            </span>
+          ) : o.status === 'confirmed' ? (
             <Button
               className="!w-auto !min-h-0 !px-4 !py-2 !text-caption"
               icon="📦"
@@ -128,7 +137,12 @@ export function ProducerOrdersScreen() {
             <span className="text-caption text-ink-secondary">{t('porders.awaitKiosk')}</span>
           ) : null}
         </div>
-        {shipping === o.id ? (
+        {o.cancelRequest ? (
+          <p className="mt-3 rounded-card bg-destructive-soft px-3 py-2 text-caption text-destructive">
+            ⏸️ {t('porders.cancelPendingHint')}
+          </p>
+        ) : null}
+        {shipping === o.id && !o.cancelRequest ? (
           <div className="mt-3 rounded-card bg-bg p-3">
             {o.mode === 'delivery' ? (
               <>
