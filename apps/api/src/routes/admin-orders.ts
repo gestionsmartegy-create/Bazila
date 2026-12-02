@@ -1,16 +1,18 @@
 import type { OrderStatus } from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { staffGuard } from '../auth/staff-guard.js';
+import { getStaff, staffGuard } from '../auth/staff-guard.js';
 import type { CartRepo } from '../cart/repo.js';
 import { normalize } from '../catalog/repo.js';
 import type { OrderItemRecord, OrderRecord, OrdersRepo } from '../orders/repo.js';
+import { paidAfterCancel, type OrderService } from '../orders/service.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
 
 export interface AdminOrdersRoutesOptions {
   orders: OrdersRepo;
   users: UsersRepo;
   cart: CartRepo;
+  service: OrderService;
   jwtSecret: string;
 }
 
@@ -62,6 +64,7 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
   opts,
 ) => {
   const g = staffGuard(opts.jwtSecret, opts.users, 'orders.view');
+  const gManage = staffGuard(opts.jwtSecret, opts.users, 'orders.manage');
 
   const readyAtOf = async (o: OrderRecord) =>
     o.status === 'ready_for_pickup'
@@ -216,6 +219,8 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
         totalFcfa: o.totalFcfa,
         commissionFcfa: o.commissionFcfa,
         late: lateReason(o, readyAt),
+        /** Annulée avant paiement mais un paiement a abouti : à réactiver. */
+        paidAfterCancel: paidAfterCancel(o) && payments.some((p) => p.status === 'succeeded'),
         buyer: { id: o.buyerId, name: nameOf(buyer), phone: buyer?.phone ?? null },
         address: o.addressLine
           ? { line: o.addressLine, landmark: o.addressLandmark, contactPhone: o.contactPhone }
@@ -251,6 +256,17 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
         deliveredAt: o.deliveredAt?.toISOString() ?? null,
         cancelledAt: o.cancelledAt?.toISOString() ?? null,
       };
+    },
+  );
+
+  app.post(
+    '/orders/:id/reactivate',
+    { preHandler: gManage, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const r = await opts.service.reactivatePaid(req.params.id, getStaff(req).user.id);
+      if (r === 'not_found') return reply.code(404).send({ error: r });
+      if (r === 'bad_transition') return reply.code(409).send({ error: r });
+      return { id: r.id, status: r.status };
     },
   );
 };

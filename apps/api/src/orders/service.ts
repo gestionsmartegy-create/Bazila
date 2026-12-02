@@ -75,6 +75,9 @@ const PART_TEXT: Partial<Record<OrderStatus, string>> = {
   delivered: 'ont été livrés',
 };
 
+/** Commande annulée avant d'avoir été confirmée (donc avant tout paiement reçu). */
+export const paidAfterCancel = (o: OrderRecord) => o.status === 'cancelled' && !o.confirmedAt;
+
 export const ACTIVE_STATUSES: OrderStatus[] = [
   'pending_payment',
   'confirmed',
@@ -255,8 +258,10 @@ export class OrderService {
     order: OrderRecord,
     byUserId: string | null,
     note: string,
+    opts: { reactivate?: boolean } = {},
   ): Promise<OrderRecord> {
-    if (order.status !== 'pending_payment') return order;
+    const reactivate = opts.reactivate === true && paidAfterCancel(order);
+    if (order.status !== 'pending_payment' && !reactivate) return order;
     const items = await this.d.orders.listItems(order.id);
     for (const it of items) {
       if (!it.productId) continue;
@@ -266,10 +271,12 @@ export class OrderService {
           quantityKg: Math.max(0, p.quantityKg - it.qtyKg),
         });
     }
-    await this.d.cart.clearItems(order.buyerId);
+    // Réactivation : le panier a pu être rempli depuis l'annulation, on n'y touche pas.
+    if (!reactivate) await this.d.cart.clearItems(order.buyerId);
     const updated = (await this.d.orders.update(order.id, {
       status: 'confirmed',
       confirmedAt: this.now(),
+      ...(reactivate ? { cancelledAt: null } : {}),
     }))!;
     await this.d.orders.setItemsStatus(order.id, 'confirmed');
     await this.d.orders.addEvent({ orderId: order.id, status: 'confirmed', note, byUserId });
@@ -310,9 +317,41 @@ export class OrderService {
     await this.d.orders.updatePayment(payment.id, { status });
     const order = await this.d.orders.findById(payment.orderId);
     if (!order) return null;
-    if (status === 'succeeded')
+    if (status === 'succeeded') {
+      // Le QR / la session reste payable un moment après une annulation : l'argent est encaissé,
+      // la commande reprend (sinon le client paie pour rien).
+      if (paidAfterCancel(order))
+        return this.confirm(
+          order,
+          null,
+          `Paiement ${METHOD_LABEL[order.paymentMethod]} reçu après annulation : commande réactivée`,
+          { reactivate: true },
+        );
       return this.confirm(order, null, `Paiement ${METHOD_LABEL[order.paymentMethod]} reçu`);
+    }
     return order;
+  }
+
+  /**
+   * Admin : réactive une commande annulée avant paiement alors qu'un paiement a bien abouti
+   * (cas survenu avant la réactivation automatique).
+   */
+  async reactivatePaid(
+    orderId: string,
+    byUserId: string,
+  ): Promise<OrderRecord | 'not_found' | 'bad_transition'> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    const paid = (await this.d.orders.listPayments(o.id)).some((p) => p.status === 'succeeded');
+    if (!paidAfterCancel(o) || !paid) return 'bad_transition';
+    return this.confirm(
+      o,
+      byUserId,
+      'Paiement reçu après annulation : commande réactivée par l’équipe',
+      {
+        reactivate: true,
+      },
+    );
   }
 
   async cancelByBuyer(orderId: string, buyerId: string): Promise<OrderRecord | CheckoutError> {

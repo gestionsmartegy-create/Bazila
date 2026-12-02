@@ -527,6 +527,7 @@ export async function buildApp({
     orders: ordersStore,
     users,
     cart,
+    service: orderService,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminOpsRoutes, {

@@ -644,7 +644,13 @@ export interface AdminOrderDetail extends Omit<AdminOrder, 'buyer' | 'itemCount'
   events: { status: OrderStatus; note: string | null; at: string }[];
   deliveredAt: string | null;
   cancelledAt: string | null;
+  /** Annulée avant paiement alors qu'un paiement a abouti : à réactiver. */
+  paidAfterCancel: boolean;
 }
+export const reactivateOrder = (id: string) =>
+  api<{ id: string; status: OrderStatus }>(`${A}/orders/${encodeURIComponent(id)}/reactivate`, {
+    json: {},
+  });
 export const getOrders = (p: { tab: OrderTab; period: string; mode?: string; q?: string }) => {
   const qs = new URLSearchParams({ tab: p.tab, period: p.period });
   if (p.mode) qs.set('mode', p.mode);

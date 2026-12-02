@@ -655,4 +655,86 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
     expect(d.events.at(-1).status).toBe('delivered');
     expect(d.buyer.name).toContain('Fatou');
   });
+  it('paiement reçu après annulation : la commande est réactivée, le panier en cours est conservé', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p2', qtyKg: 2 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    const cancel = await app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${r.order.id}/cancel`,
+      headers: buyer,
+    });
+    expect(cancel.json().status).toBe('cancelled');
+    // l'acheteur remplit un nouveau panier entre-temps
+    await setCart([{ productId: 'p1', qtyKg: 1 }], 'delivery');
+    const stock = (await catalog.findById('p2'))!.quantityKg;
+    const paid = await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${r.paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    expect(paid.json().status).toBe('confirmed');
+    const o = (
+      await app.inject({ method: 'GET', url: `/v1/me/orders/${r.order.id}`, headers: buyer })
+    ).json();
+    expect(o.events.at(-1).note).toContain('après annulation');
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(stock - 2);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/cart', headers: buyer })).json().lines,
+    ).toHaveLength(1);
+  });
+
+  it('admin : réactiver une commande annulée mais payée, refusé sinon', async () => {
+    const app = await appP;
+    const staff = await reg('+221776000011', 'Ibou', 'acheteur');
+    await users.addRole(staff.id, 'admin');
+    await setCart([{ productId: 'p2', qtyKg: 1 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    await app.inject({ method: 'POST', url: `/v1/me/orders/${r.order.id}/cancel`, headers: buyer });
+    const reactivate = () =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/admin/orders/${r.order.id}/reactivate`,
+        headers: staff.auth,
+      });
+    expect((await reactivate()).statusCode).toBe(409); // aucun paiement abouti
+    // ancien cas : le paiement a été marqué réussi sans réactiver la commande
+    const pay = ordersRepo.payments.find((p) => p.id === r.paymentId)!;
+    pay.status = 'succeeded';
+    const d = (
+      await app.inject({
+        method: 'GET',
+        url: `/v1/admin/orders/${r.order.id}`,
+        headers: staff.auth,
+      })
+    ).json();
+    expect(d.paidAfterCancel).toBe(true);
+    const ok = await reactivate();
+    expect(ok.json().status).toBe('confirmed');
+    expect((await reactivate()).statusCode).toBe(409);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/admin/orders/${r.order.id}/reactivate`,
+          headers: buyer,
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
 });

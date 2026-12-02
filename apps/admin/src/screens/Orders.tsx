@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useCan } from '../lib/auth';
 import {
   getOrder,
   getOrders,
+  reactivateOrder,
   type AdminOrder,
   type OrderPart,
   type OrderStatus,
@@ -21,6 +23,7 @@ import {
   SearchField,
   Table,
   Tabs,
+  useToast,
   type BadgeTone,
 } from '../ui';
 
@@ -245,6 +248,18 @@ function Parts({ parts }: { parts: OrderPart[] }) {
 function OrderModal({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useQuery({ queryKey: ['order', id], queryFn: () => getOrder(id) });
   const o = q.data;
+  const qc = useQueryClient();
+  const toast = useToast();
+  const can = useCan()('orders.manage');
+  const reactivate = useMutation({
+    mutationFn: () => reactivateOrder(id),
+    onSuccess: async () => {
+      toast('Commande réactivée : les producteurs sont prévenus.');
+      await qc.invalidateQueries({ queryKey: ['orders'] });
+      await qc.invalidateQueries({ queryKey: ['order', id] });
+    },
+    onError: () => toast('La réactivation a échoué.', 'err'),
+  });
   return (
     <Modal
       eyebrow="Commande"
@@ -262,6 +277,22 @@ function OrderModal({ id, onClose }: { id: string; onClose: () => void }) {
         <Loading />
       ) : (
         <div className="flex flex-col gap-4 pb-2 text-body">
+          {o.paidAfterCancel && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-amber px-4 py-3 text-amber-ink">
+              <p className="font-semibold">
+                Annulée, mais le client a payé : réactivez-la pour qu’elle soit préparée et livrée.
+              </p>
+              {can && (
+                <Button
+                  variant="primary"
+                  disabled={reactivate.isPending}
+                  onClick={() => reactivate.mutate()}
+                >
+                  Réactiver la commande
+                </Button>
+              )}
+            </div>
+          )}
           {o.late && (
             <p className="rounded-card bg-coral px-4 py-2 font-semibold text-coral-ink">
               En retard : {o.late}
