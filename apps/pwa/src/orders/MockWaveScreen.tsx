@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getMockPayment, settleMockPayment } from '../lib/orders-api.js';
 import { useScreenBackground } from '../lib/screen-background.js';
+import { BrandMark } from './BrandMark.js';
 import { brandOf } from './payment-brand.js';
 
 /** Simulateur de portefeuille Wave / Orange Money (dev / staging uniquement) : confirme ou refuse le paiement. */
@@ -31,8 +32,8 @@ export function MockWaveScreen() {
       <p className="rounded-pill bg-white/20 px-3 py-1 text-caption font-bold">
         {t('mockwave.badge')}
       </p>
-      <p className="mt-8 text-6xl" aria-hidden>
-        {brand.icon}
+      <p className="mx-auto mt-8 flex h-16 w-16 items-center justify-center text-6xl" aria-hidden>
+        <BrandMark method={p?.method} />
       </p>
       <h1 className="mt-3 text-title1">{t('mockwave.title', { name: brand.label })}</h1>
       {p ? (

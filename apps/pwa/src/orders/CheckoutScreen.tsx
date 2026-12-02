@@ -11,9 +11,11 @@ import { getCart } from '../lib/cart-api.js';
 import { checkout } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getPublicSettings } from '../lib/session-api.js';
+import { BrandMark } from './BrandMark.js';
 import { brandOf } from './payment-brand.js';
 
-const METHODS: PaymentMethod[] = ['wave', 'orange_money', 'free_money', 'cash_on_delivery'];
+// Free Money retiré de l'offre (les commandes passées restent lisibles).
+const METHODS: PaymentMethod[] = ['wave', 'orange_money', 'cash_on_delivery'];
 
 /** US-ACH-007 · Choix du moyen de paiement et création de la commande. */
 export function CheckoutScreen() {
@@ -91,10 +93,10 @@ export function CheckoutScreen() {
                 className={`flex w-full items-center gap-3 rounded-card border-2 px-4 py-3 text-left ${selected ? 'border-info bg-info-soft' : 'border-transparent bg-bg'} ${disabled ? 'opacity-50' : ''}`}
               >
                 <span
-                  className="flex h-11 w-11 items-center justify-center rounded-button bg-surface text-2xl"
+                  className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-button bg-surface text-2xl"
                   aria-hidden
                 >
-                  {brandOf(key).icon}
+                  <BrandMark method={key} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-body font-bold">
@@ -124,7 +126,7 @@ export function CheckoutScreen() {
 
       <div className="mt-auto pt-6">
         <Button
-          icon={brand.icon}
+          icon={<BrandMark method={method} small />}
           className={brand.ctaClass}
           disabled={!canPay}
           loading={pay.isPending}

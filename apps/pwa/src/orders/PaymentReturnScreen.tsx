@@ -8,6 +8,7 @@ import { getOrder, payAgain } from '../lib/orders-api.js';
 import { isNative } from '../lib/platform.js';
 import { getAccessToken } from '../lib/session.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { BrandMark } from './BrandMark.js';
 import { brandOf, confirmsOnPhone } from './payment-brand.js';
 
 const MAX_WAIT_MS = 3 * 60_000;
@@ -123,7 +124,7 @@ export function PaymentReturnScreen() {
           <p className="mt-2 text-body text-ink-secondary">{t('payreturn.failedHint')}</p>
           <div className="mt-8 flex w-full flex-col gap-2">
             <Button
-              icon={brand.icon}
+              icon={<BrandMark method={o.paymentMethod} small />}
               className={brand.ctaClass}
               loading={retry.isPending}
               onClick={() => retry.mutate()}
