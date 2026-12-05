@@ -320,16 +320,22 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     await svc.settlePayment(p, ev.status);
     return 'ok';
   };
-  app.post(
-    '/payments/wave/webhook',
-    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
-    async (req, reply) => {
-      const r = await settleFromWebhook(opts.payments.wave, req);
-      if (r === 'rejected') return reply.code(401).send({ error: 'invalid_signature' });
-      if (r === 'retry') return reply.code(503).send({ error: 'retry_later' });
-      return { received: true };
-    },
-  );
+  // Wave signe le corps exact reçu : on le garde brut (une re-sérialisation casserait la signature)
+  await app.register(async (raw) => {
+    raw.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) =>
+      done(null, body),
+    );
+    raw.post(
+      '/payments/wave/webhook',
+      { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+      async (req, reply) => {
+        const r = await settleFromWebhook(opts.payments.wave, req);
+        if (r === 'rejected') return reply.code(401).send({ error: 'invalid_signature' });
+        if (r === 'retry') return reply.code(503).send({ error: 'retry_later' });
+        return { received: true };
+      },
+    );
+  });
   // Orange Money (US-ACH-013) : 202 vide = reçu ; 4xx = rejet définitif ; 5xx = Sonatel renvoie plus tard
   const om = opts.payments.orange_money;
   if (om && om.name === 'orange_money')
