@@ -1,4 +1,4 @@
-import type { SmsProvider } from './provider.js';
+import { toGsm7, type SmsProvider } from './provider.js';
 
 export const AFRICASTALKING_SMS_URL = {
   live: 'https://api.africastalking.com/version1/messaging',
@@ -38,7 +38,7 @@ export class AfricasTalkingSmsProvider implements SmsProvider {
   }
 
   async send(to: string, message: string): Promise<void> {
-    const body = new URLSearchParams({ username: this.cfg.username, to, message });
+    const body = new URLSearchParams({ username: this.cfg.username, to, message: toGsm7(message) });
     if (this.cfg.senderId) body.set('from', this.cfg.senderId);
     const res = await this.fetch(this.url, {
       method: 'POST',
