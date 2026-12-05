@@ -28,7 +28,7 @@ const env = {
   S3_REGION: 'garage',
   S3_BUCKET: 'bazila',
   REMEMBER_DAYS: 30,
-  PAYMENT_PROVIDER: 'mock' as const,
+  WAVE_PROVIDER: 'mock' as const,
   ORANGE_MONEY_PROVIDER: 'mock' as const,
 };
 const kiosk = {

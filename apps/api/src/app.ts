@@ -346,7 +346,7 @@ export async function buildApp({
   const payments: PaymentProviders = {
     wave:
       paymentProvider ??
-      (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
+      (env.WAVE_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
         ? new WaveProvider({
             apiKey: env.WAVE_API_KEY,
             webhookSecret: env.WAVE_WEBHOOK_SECRET,
@@ -433,7 +433,7 @@ export async function buildApp({
   });
   const payout: PayoutProvider =
     payoutProvider ??
-    (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY
+    (env.WAVE_PROVIDER === 'wave' && env.WAVE_API_KEY
       ? new WavePayoutProvider({
           apiKey: env.WAVE_API_KEY,
           ...(env.WAVE_SIGNING_SECRET ? { signingSecret: env.WAVE_SIGNING_SECRET } : {}),
