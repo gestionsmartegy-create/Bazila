@@ -243,6 +243,16 @@ export async function buildApp({
           ...(env.AFRICASTALKING_SENDER_ID ? { senderId: env.AFRICASTALKING_SENDER_ID } : {}),
         })
       : new ConsoleSmsProvider(app.log));
+  /**
+   * SMS d'information (commande confirmée, retrait…) : un échec (crédit épuisé, opérateur) est
+   * journalisé sans interrompre l'opération. Seul le code de connexion doit, lui, signaler l'échec.
+   */
+  const noticeSms: SmsProvider = {
+    send: (to, message) =>
+      smsProvider.send(to, message).catch((err: unknown) => {
+        app.log.error({ err }, 'SMS d’information non envoyé');
+      }),
+  };
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
     sms: smsProvider,
@@ -418,7 +428,7 @@ export async function buildApp({
     defaults: DEFAULT_SETTINGS,
     payments,
     notify,
-    sms: smsProvider,
+    sms: noticeSms,
     pwaUrl: env.PWA_PUBLIC_URL,
   });
   await app.register(ordersRoutes, {
@@ -449,7 +459,7 @@ export async function buildApp({
     settings,
     payout,
     notify,
-    sms: smsProvider,
+    sms: noticeSms,
     jwtSecret: env.JWT_SECRET,
     disputes: disputesStore,
   });
@@ -471,7 +481,7 @@ export async function buildApp({
     orders: ordersStore,
     users,
     settings,
-    sms: smsProvider,
+    sms: noticeSms,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(disputesRoutes, {
@@ -526,7 +536,7 @@ export async function buildApp({
     settings,
     payout,
     notify,
-    sms: smsProvider,
+    sms: noticeSms,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminOrdersRoutes, {
@@ -548,7 +558,7 @@ export async function buildApp({
     kiosk: kioskStore,
     support: supportStore,
     notify,
-    sms: smsProvider,
+    sms: noticeSms,
     adminUrl: env.ADMIN_PUBLIC_URL ?? null,
     jwtSecret: env.JWT_SECRET,
   });
