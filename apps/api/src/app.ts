@@ -39,11 +39,11 @@ import { MemoryOrdersRepo, type OrdersRepo } from './orders/repo.js';
 import { OrderService } from './orders/service.js';
 import {
   MockPaymentProvider,
-  WaveProvider,
   type PaymentProvider,
   type PaymentProviders,
 } from './payments/provider.js';
 import { AfricasTalkingSmsProvider } from './sms/africastalking.js';
+import { WaveProvider } from './payments/wave.js';
 import { SONATEL_BASE_URL, SonatelOrangeMoneyProvider } from './payments/orange-money.js';
 import { MockPayoutProvider, WavePayoutProvider, type PayoutProvider } from './payments/payout.js';
 import { revenueRoutes } from './routes/revenue.js';
@@ -347,7 +347,11 @@ export async function buildApp({
     wave:
       paymentProvider ??
       (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY && env.WAVE_WEBHOOK_SECRET
-        ? new WaveProvider(env.WAVE_API_KEY, env.WAVE_WEBHOOK_SECRET)
+        ? new WaveProvider({
+            apiKey: env.WAVE_API_KEY,
+            webhookSecret: env.WAVE_WEBHOOK_SECRET,
+            ...(env.WAVE_SIGNING_SECRET ? { signingSecret: env.WAVE_SIGNING_SECRET } : {}),
+          })
         : new MockPaymentProvider(env.PWA_PUBLIC_URL)),
   };
   const om =
@@ -430,7 +434,10 @@ export async function buildApp({
   const payout: PayoutProvider =
     payoutProvider ??
     (env.PAYMENT_PROVIDER === 'wave' && env.WAVE_API_KEY
-      ? new WavePayoutProvider(env.WAVE_API_KEY)
+      ? new WavePayoutProvider({
+          apiKey: env.WAVE_API_KEY,
+          ...(env.WAVE_SIGNING_SECRET ? { signingSecret: env.WAVE_SIGNING_SECRET } : {}),
+        })
       : new MockPayoutProvider());
   const withdrawalsStore: WithdrawalsRepo =
     withdrawalsRepo ?? (db ? new DrizzleWithdrawalsRepo(db) : new MemoryWithdrawalsRepo());

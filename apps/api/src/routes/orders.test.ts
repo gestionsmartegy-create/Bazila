@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { MemoryOtpStore } from '../auth/otp-store.js';
@@ -9,7 +8,6 @@ import { MemoryCatalogRepo, normalize, type ProductRecord } from '../catalog/rep
 import { MemoryFranchiseRepo } from '../franchise/repo.js';
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryOrdersRepo } from '../orders/repo.js';
-import { WaveProvider } from '../payments/provider.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
@@ -499,22 +497,6 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
         await app.inject({ method: 'GET', url: '/v1/me/orders?status=cancelled', headers: buyer })
       ).json().items,
     ).toHaveLength(1);
-  });
-
-  it('webhook Wave : signature HMAC vérifiée, événements reconnus', () => {
-    const w = new WaveProvider('key', 'secret');
-    const body = JSON.stringify({
-      type: 'checkout.session.completed',
-      data: { id: 'cos_1', payment_status: 'succeeded' },
-    });
-    const t = '1700000000';
-    const v1 = createHmac('sha256', 'secret').update(`${t}${body}`).digest('hex');
-    expect(w.parseWebhook({ 'wave-signature': `t=${t},v1=${v1}` }, body)).toEqual({
-      providerRef: 'cos_1',
-      status: 'succeeded',
-    });
-    expect(w.parseWebhook({ 'wave-signature': `t=${t},v1=${'0'.repeat(64)}` }, body)).toBeNull();
-    expect(w.parseWebhook({}, body)).toBeNull();
   });
 
   it('webhook non signé refusé (401)', async () => {

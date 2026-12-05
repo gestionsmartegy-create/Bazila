@@ -303,6 +303,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       return 'retry';
     }
     if (!ev) return 'rejected';
+    if (ev.status === 'ignored') return 'ok';
     const p = ev.paymentId
       ? await opts.orders.findPayment(ev.paymentId)
       : ev.providerRef

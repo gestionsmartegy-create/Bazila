@@ -49,8 +49,12 @@ const Env = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   /** Encaisseur : `mock` (simulateur, dev/staging) ou `wave` (Wave Business, clés obligatoires). */
   PAYMENT_PROVIDER: z.enum(['mock', 'wave']).default('mock'),
-  WAVE_API_KEY: z.string().optional(),
-  WAVE_WEBHOOK_SECRET: z.string().optional(),
+  /** Clé API Wave Business (portail → Developer → API keys). */
+  WAVE_API_KEY: blank(z.string().optional()),
+  /** Secret du webhook Wave (`wave_sn_WHS_…`), affiché une seule fois à sa création. */
+  WAVE_WEBHOOK_SECRET: blank(z.string().optional()),
+  /** Secret de signature des requêtes (`wave_sn_AKS_…`) : seulement si la clé API a été créée avec signature. */
+  WAVE_SIGNING_SECRET: blank(z.string().optional()),
   /**
    * Orange Money (US-ACH-013) : absent ou `off` = affiché « Bientôt disponible » ; `mock` = simulateur ;
    * `sonatel` = API Sonatel (clés, code marchand et environnement ci-dessous).
@@ -92,6 +96,9 @@ if (
   throw new Error(
     'SMS_PROVIDER=africastalking exige AFRICASTALKING_USERNAME et AFRICASTALKING_API_KEY',
   );
+
+if (env.PAYMENT_PROVIDER === 'wave' && (!env.WAVE_API_KEY || !env.WAVE_WEBHOOK_SECRET))
+  throw new Error('PAYMENT_PROVIDER=wave exige WAVE_API_KEY et WAVE_WEBHOOK_SECRET');
 
 if (env.NODE_ENV === 'production') {
   if (env.OTP_PEPPER.startsWith('dev-only') || env.JWT_SECRET.startsWith('dev-only')) {
