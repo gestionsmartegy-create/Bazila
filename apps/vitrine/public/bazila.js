@@ -9,8 +9,15 @@ function toast(message) {
 function storeInfo() {
   toast('Les liens officiels App Store et Google Play seront activés à la publication.');
 }
+// L'administration réelle vit sur son propre sous-domaine : les anciens liens de l'aperçu y mènent.
+const ADMIN_URL = 'https://admin.bazila.sn';
+const LEGACY_ADMIN_PAGES = ['login', 'admin', 'editor', 'settings', 'requests'];
 function route(event) {
   let id = location.hash.slice(1) || 'home';
+  if (LEGACY_ADMIN_PAGES.includes(id)) {
+    location.replace(ADMIN_URL);
+    return;
+  }
   const sectionIds = ['profiles', 'how', 'download', 'app-tour', 'headline'];
   const isSection = sectionIds.includes(id);
   if (!document.getElementById(id)) id = 'home';
