@@ -3,22 +3,27 @@ import { api } from './api';
 
 const A = '/v1/admin';
 
-// ---------- Connexion (API-WEB-001) : téléphone → OTP → PIN
+// ---------- Connexion (API-WEB-017) : email + mot de passe → code de l'application d'authentification
 
-export const requestOtp = (phone: string) =>
-  api<{ maskedPhone: string; expiresInSec: number; resendInSec: number; devCode?: string }>(
-    '/v1/auth/otp/request',
-    { json: { phone }, token: null },
-  );
-export const verifyOtp = (phone: string, code: string) =>
-  api<{ onboardingToken: string; isNewUser: boolean }>('/v1/auth/otp/verify', {
-    json: { phone, code },
+export type PasswordLoginResult =
+  | { step: 'totp'; challengeToken: string }
+  | {
+      step: 'totp_setup';
+      challengeToken: string;
+      secret: string;
+      otpauthUrl: string;
+      qrSvg: string;
+    };
+
+export const passwordLogin = (email: string, password: string) =>
+  api<PasswordLoginResult>('/v1/auth/staff/password-login', {
+    json: { email, password },
     token: null,
   });
-export const staffLogin = (onboardingToken: string, pin: string) =>
-  api<{ accessToken: string; userId: string }>('/v1/auth/staff/login', {
-    json: { pin },
-    token: onboardingToken,
+export const verifyStaffCode = (challengeToken: string, code: string) =>
+  api<{ accessToken: string; userId: string; recoveryCodes?: string[] }>('/v1/auth/staff/totp', {
+    json: { challengeToken, code },
+    token: null,
   });
 
 // ---------- Équipe (API-WEB-002 / API-WEB-015)
