@@ -358,6 +358,6 @@ Décision du propriétaire (2026-12-06) : remplacer téléphone + OTP + PIN par 
 - `POST /v1/auth/staff/totp` `{challengeToken, code}` : code TOTP (±30 s, un code ne sert qu'une fois) ou code de secours (retiré dès qu'il est utilisé) ; 5 échecs → 15 min de blocage. À l'enrôlement, renvoie les 10 codes de secours. Ouvre la même session que l'ancienne connexion (jeton 12 h, aucun cookie d'appareil).
 - Journal d'audit : `staff_login` (méthode : totp, enrôlement ou code de secours), `staff_2fa_enabled`, `staff_recovery_code_used`.
 - Attribution des accès, en attendant l'invitation par email (pas encore de fournisseur d'email) : script `staff-access`, sur un compte existant qui a un rôle interne. Mot de passe de 12 caractères minimum, saisi masqué, jamais en argument. Réinitialise la 2FA (sauf `--keep-2fa`) : c'est aussi la procédure si un collaborateur perd son téléphone et ses codes de secours.
-  - Dev : `pnpm --filter @bazila/api staff:access --phone +221771234567 --email prenom@bazila.sn`
+  - Dev (lit `apps/api/.env`) : `pnpm --filter @bazila/api staff:access --phone +221771234567 --email prenom@bazila.sn`
   - Staging : `cd /opt/bazila && docker compose --env-file .env.staging -f docker-compose.staging.yml exec -it api node dist/scripts/staff-access.js --phone … --email …`
 - `POST /v1/auth/staff/login` (téléphone + OTP + PIN) reste disponible côté API mais n'est plus utilisé par la console.
