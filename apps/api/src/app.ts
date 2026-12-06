@@ -74,8 +74,11 @@ import { MemoryUsersRepo, type UsersRepo } from './users/repo.js';
 import multipart from '@fastify/multipart';
 import cookie from '@fastify/cookie';
 import { sessionRoutes } from './routes/session.js';
+import { staffAuthRoutes } from './routes/staff-auth.js';
 import { DrizzleSessionStore } from './auth/session-store.drizzle.js';
 import { MemorySessionStore, type SessionStore } from './auth/session-store.js';
+import { DrizzleStaffCredentialsRepo } from './auth/staff-credentials.drizzle.js';
+import { MemoryStaffCredentialsRepo, type StaffCredentialsRepo } from './auth/staff-credentials.js';
 import { ConsoleEmailProvider, ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
 import { installRouteInventory, type RouteInfo } from './auth/route-inventory.js';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
@@ -89,6 +92,7 @@ export interface AppOptions {
   usersRepo?: UsersRepo;
   storage?: ObjectStorage | null;
   sessionStore?: SessionStore;
+  staffCredentialsRepo?: StaffCredentialsRepo;
   catalogRepo?: CatalogRepo;
   cartRepo?: CartRepo;
   producerRepo?: ProducerRepo;
@@ -126,6 +130,7 @@ export async function buildApp({
   usersRepo,
   storage,
   sessionStore,
+  staffCredentialsRepo,
   catalogRepo,
   cartRepo,
   producerRepo,
@@ -499,6 +504,16 @@ export async function buildApp({
     rememberDays: env.REMEMBER_DAYS,
     pwaOrigin: env.PWA_PUBLIC_URL,
     secureCookies: env.PWA_PUBLIC_URL.startsWith('https://'),
+    audit: adminStore,
+  });
+  await app.register(staffAuthRoutes, {
+    prefix: '/v1/auth',
+    users,
+    sessions,
+    credentials:
+      staffCredentialsRepo ??
+      (db ? new DrizzleStaffCredentialsRepo(db) : new MemoryStaffCredentialsRepo()),
+    jwtSecret: env.JWT_SECRET,
     audit: adminStore,
   });
   await app.register(usersRoutes, {

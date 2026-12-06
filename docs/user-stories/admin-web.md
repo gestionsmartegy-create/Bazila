@@ -8,7 +8,7 @@ Console d'administration **web** (ordinateur, référence 1440 px), distincte de
 - Règle des maquettes : **aucun formulaire ni règle inventés**. Quand un bouton n'a pas d'écran conçu (Ajouter un utilisateur, Créer un rapport…), il affiche l'état documenté (S01–S03) jusqu'à ce que l'écran soit conçu.
 
 Décisions du propriétaire (2026-10-07) :
-- Connexion des collaborateurs : **téléphone + OTP + PIN** (les mêmes mécanismes que la PWA). La passkey obligatoire sera traitée plus tard.
+- Connexion des collaborateurs : ~~téléphone + OTP + PIN~~ → **email + mot de passe + code d'une application d'authentification (TOTP)** depuis le 2026-12-06 (API-WEB-017) : ne dépend plus de l'envoi de SMS. La passkey obligatoire sera traitée plus tard.
 - Paiements au-delà de **500 000 FCFA** : **second approbateur obligatoire**, différent de celui qui a préparé ou examiné la demande.
 - Périmètre : les 12 rubriques, avec les tâches backend correspondantes (`API-WEB-…`, label `type:tech`).
 
@@ -27,7 +27,7 @@ figma: 6:2 13:1761
 
 #### Critères d'acceptation
 - Application web `apps/admin` (React + Vite + Tailwind), **sans** service worker ni manifeste : c'est un site, pas une PWA. Servie sur son propre sous-domaine.
-- Connexion par **numéro de téléphone + code OTP + PIN**, à chaque connexion (route dédiée API-WEB-001). Seuls les comptes ayant un rôle interne (admin, super admin, support) entrent ; les autres voient « Cet espace est réservé à l'équipe BAZILA ».
+- Connexion par **email professionnel + mot de passe**, puis le **code à 6 chiffres d'une application d'authentification** (Google Authenticator, Authy…), à chaque connexion (API-WEB-017). Au premier accès : QR code à scanner, confirmation par un premier code, puis 10 codes de secours à usage unique, affichés une seule fois. Seuls les comptes ayant un rôle interne (admin, super admin, support) entrent ; les autres voient « Cet espace est réservé à l'équipe BAZILA ».
 - Mise en page : menu latéral « BAZILA CONTROL ROOM » groupé **Pilotage** (Vue d'ensemble, Utilisateurs, Validation KYC, Transactions, Paiements, Litiges, Kiosques, Support) et **Configuration** (Accès & rôles, Sécurité, Rapports, Paramètres), avec compteurs d'actions ; barre du haut avec fil d'Ariane, recherche, « Aujourd'hui », Notifications, nom et rôle.
 - Chaque rubrique a sa propre URL (`/kyc`, `/paiements`…) : lien direct, bouton retour et rafraîchissement fonctionnent (écart assumé avec la maquette, qui garde tout sous `/admin`).
 - Les entrées que le rôle ne permet pas sont masquées ; l'API refuse de toute façon (API-WEB-002).
@@ -346,3 +346,18 @@ milestone: M10 · Admin web : socle et rubriques existantes
 - CI : build de `apps/admin` avec `VITE_API_URL`, publication par rsync comme la PWA.
 - Caddy : troisième bloc de site **dans `infra/caddy/bazila-staging.caddy`** (la règle sudoers n'autorise que ce fichier) pour le sous-domaine de l'admin (ex. `admin-bazila.2-24-110-184.sslip.io`), fichiers statiques, repli SPA sur `index.html`, en-têtes de sécurité stricts (pas d'indexation, `frame-ancestors 'none'`).
 - `ADMIN_PUBLIC_URL` dans l'environnement de l'API de staging.
+
+### API-WEB-017 · Connexion de l'équipe par email, mot de passe et code d'authentification
+labels: role:admin, epic:socle-admin, P0
+milestone: M10 · Admin web : socle et rubriques existantes
+
+Décision du propriétaire (2026-12-06) : remplacer téléphone + OTP + PIN par email + mot de passe + TOTP, pour ne plus dépendre d'un fournisseur SMS.
+
+- Table `staff_credentials` (un enregistrement par collaborateur) : email unique en minuscules, mot de passe haché argon2id, secret TOTP **chiffré** (AES-256-GCM, clé dérivée de `JWT_SECRET`), dernier pas TOTP accepté (anti-rejeu), empreintes SHA-256 des codes de secours restants.
+- `POST /v1/auth/staff/password-login` `{email, password}` : 5 échecs → 15 min de blocage par email ; email inconnu traité comme un mauvais mot de passe (même réponse, même coût). Mot de passe vérifié **avant** le rôle. Renvoie un jeton de défi signé (5 min) et, au premier accès, le secret, l'URI `otpauth://` et le QR code (SVG).
+- `POST /v1/auth/staff/totp` `{challengeToken, code}` : code TOTP (±30 s, un code ne sert qu'une fois) ou code de secours (retiré dès qu'il est utilisé) ; 5 échecs → 15 min de blocage. À l'enrôlement, renvoie les 10 codes de secours. Ouvre la même session que l'ancienne connexion (jeton 12 h, aucun cookie d'appareil).
+- Journal d'audit : `staff_login` (méthode : totp, enrôlement ou code de secours), `staff_2fa_enabled`, `staff_recovery_code_used`.
+- Attribution des accès, en attendant l'invitation par email (pas encore de fournisseur d'email) : script `staff-access`, sur un compte existant qui a un rôle interne. Mot de passe de 12 caractères minimum, saisi masqué, jamais en argument. Réinitialise la 2FA (sauf `--keep-2fa`) : c'est aussi la procédure si un collaborateur perd son téléphone et ses codes de secours.
+  - Dev : `pnpm --filter @bazila/api staff:access --phone +221771234567 --email prenom@bazila.sn`
+  - Staging : `cd /opt/bazila && docker compose --env-file .env.staging -f docker-compose.staging.yml exec -it api node dist/scripts/staff-access.js --phone … --email …`
+- `POST /v1/auth/staff/login` (téléphone + OTP + PIN) reste disponible côté API mais n'est plus utilisé par la console.

@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "seed:demo": "tsx src/seed/demo.ts"
+    "seed:demo": "tsx src/seed/demo.ts",
+    "staff:access": "tsx src/scripts/staff-access.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.726.0",
@@ -32,11 +33,13 @@
     "jose": "^5.9.6",
     "pg-boss": "^10.1.6",
     "postgres": "^3.4.5",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
     "@types/node": "^22.10.7",
+    "@types/qrcode": "^1.5.6",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.18.0",
     "pino-pretty": "^13.0.0",

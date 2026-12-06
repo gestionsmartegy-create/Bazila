@@ -34,6 +34,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /v1/auth/session': 'comptes mémorisés : identifiés par le cookie d’appareil HttpOnly',
   'POST /v1/auth/forget': 'oubli des comptes de l’appareil courant (cookie)',
   'POST /v1/auth/pin/login': 'connexion (rate-limitée, verrouillage après 5 échecs)',
+  'POST /v1/auth/staff/password-login':
+    'connexion équipe (rate-limitée, verrouillage après 5 échecs, 2FA ensuite)',
+  'POST /v1/auth/staff/totp':
+    'second facteur : jeton de défi signé (5 min), verrouillage après 5 échecs',
   'POST /v1/auth/passkey/login/options': 'défi WebAuthn signé',
   'POST /v1/auth/passkey/login/verify': 'vérification WebAuthn',
   'GET /v1/avatars/:userId': 'avatar public par identifiant aléatoire',

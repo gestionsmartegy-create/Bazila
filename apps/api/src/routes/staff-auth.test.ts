@@ -1,0 +1,228 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../app.js';
+import { MemoryAdminRepo } from '../admin/repo.js';
+import { MemoryOtpStore } from '../auth/otp-store.js';
+import { MemorySessionStore } from '../auth/session-store.js';
+import { MemoryStaffCredentialsRepo } from '../auth/staff-credentials.js';
+import { signOnboardingToken } from '../auth/tokens.js';
+import {
+  base32Decode,
+  base32Encode,
+  decryptSecret,
+  encryptSecret,
+  hotp,
+  totpStep,
+  verifyTotp,
+} from '../auth/totp.js';
+import { MemoryNotificationsRepo } from '../notifications/repo.js';
+import { MemoryUsersRepo } from '../users/repo.js';
+import { hashPassword } from './staff-auth.js';
+
+const env = {
+  NODE_ENV: 'test' as const,
+  PORT: 0,
+  HOST: '127.0.0.1',
+  API_PUBLIC_URL: 'http://localhost:3001',
+  PWA_PUBLIC_URL: 'http://localhost:5173',
+  ADMIN_PUBLIC_URL: 'http://localhost:5174',
+  SMS_PROVIDER: 'console' as const,
+  LOG_LEVEL: 'error' as const,
+  OTP_PEPPER: 'test-pepper-test-pepper-test-pepper-test',
+  JWT_SECRET: 'test-jwt-secret-test-jwt-secret-test-jwt',
+  OTP_EXPOSE_CODE: true,
+  S3_REGION: 'garage',
+  S3_BUCKET: 'bazila',
+  REMEMBER_DAYS: 30,
+};
+const PASSWORD = 'correct horse battery staple';
+
+describe('TOTP (RFC 6238)', () => {
+  it('vecteurs de test de la RFC (SHA-1, 6 chiffres)', () => {
+    // Secret ASCII « 12345678901234567890 » de l'annexe B de la RFC 6238.
+    const secret = base32Encode(Buffer.from('12345678901234567890'));
+    expect(base32Decode(secret).toString()).toBe('12345678901234567890');
+    expect(hotp(secret, Math.floor(59 / 30))).toBe('287082');
+    expect(hotp(secret, Math.floor(1111111109 / 30))).toBe('081804');
+    expect(hotp(secret, Math.floor(1234567890 / 30))).toBe('005924');
+    expect(hotp(secret, Math.floor(2000000000 / 30))).toBe('279037');
+  });
+
+  it('tolère ±1 pas, refuse les pas déjà utilisés', () => {
+    const secret = base32Encode(Buffer.from('12345678901234567890'));
+    const now = 1_700_000_000_000;
+    const step = totpStep(now);
+    expect(verifyTotp(secret, hotp(secret, step - 1), null, now)).toBe(step - 1);
+    expect(verifyTotp(secret, hotp(secret, step + 2), null, now)).toBeNull();
+    expect(verifyTotp(secret, hotp(secret, step), step, now)).toBeNull();
+  });
+
+  it('chiffre les secrets au repos (et refuse une autre clé)', () => {
+    const enc = encryptSecret('JBSWY3DPEHPK3PXP', 'cle-a-cle-a-cle-a-cle-a-cle-a-cle-a');
+    expect(enc).not.toContain('JBSWY3DPEHPK3PXP');
+    expect(decryptSecret(enc, 'cle-a-cle-a-cle-a-cle-a-cle-a-cle-a')).toBe('JBSWY3DPEHPK3PXP');
+    expect(() => decryptSecret(enc, 'cle-b-cle-b-cle-b-cle-b-cle-b-cle-b')).toThrow();
+  });
+});
+
+describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", () => {
+  const users = new MemoryUsersRepo();
+  const admin = new MemoryAdminRepo();
+  const credentials = new MemoryStaffCredentialsRepo();
+  const appP = buildApp({
+    env,
+    logger: false,
+    otpStore: new MemoryOtpStore(),
+    sms: { send: async () => {} },
+    usersRepo: users,
+    adminRepo: admin,
+    storage: null,
+    sessionStore: new MemorySessionStore(),
+    staffCredentialsRepo: credentials,
+    notificationsRepo: new MemoryNotificationsRepo(),
+  });
+  const ids: Record<string, string> = {};
+  /** Secret TOTP du collaborateur, tel que lu dans le QR code (ce que fait l'application). */
+  let awaSecret = '';
+  let recoveryCodes: string[] = [];
+
+  const login = async (email: string, password: string) =>
+    (await appP).inject({
+      method: 'POST',
+      url: '/v1/auth/staff/password-login',
+      payload: { email, password },
+    });
+  const totp = async (challengeToken: string, code: string) =>
+    (await appP).inject({
+      method: 'POST',
+      url: '/v1/auth/staff/totp',
+      payload: { challengeToken, code },
+    });
+
+  beforeAll(async () => {
+    const app = await appP;
+    await app.ready();
+    const reg = async (key: string, phone: string, extra?: string) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/v1/register',
+        headers: {
+          authorization: `Bearer ${await signOnboardingToken({ phone, isNewUser: true }, env.JWT_SECRET)}`,
+        },
+        payload: { firstName: key, lastName: 'Test', language: 'fr', role: 'acheteur' },
+      });
+      ids[key] = r.json().user.id as string;
+      if (extra) await users.addRole(ids[key]!, extra as never);
+      await credentials.setPassword(
+        ids[key]!,
+        `${key.toLowerCase()}@bazila.sn`,
+        await hashPassword(PASSWORD),
+        true,
+      );
+    };
+    await reg('Awa', '+221776000001', 'admin');
+    await reg('Moussa', '+221776000002', 'support');
+    await reg('Fatou', '+221776000003'); // acheteuse : jamais d'accès
+  });
+  afterAll(async () => (await appP).close());
+
+  it('refuse un email inconnu ou un mauvais mot de passe, sans dire lequel', async () => {
+    const unknown = await login('inconnu@bazila.sn', PASSWORD);
+    expect(unknown.statusCode).toBe(401);
+    expect(unknown.json().error).toBe('invalid_credentials');
+    const wrong = await login('awa@bazila.sn', 'mauvais mot de passe');
+    expect(wrong.statusCode).toBe(401);
+    expect(wrong.json()).toMatchObject({ error: 'invalid_credentials', attemptsLeft: 4 });
+  });
+
+  it("réservée à l'équipe et aux comptes actifs", async () => {
+    const buyer = await login('fatou@bazila.sn', PASSWORD);
+    expect(buyer.statusCode).toBe(403);
+    expect(buyer.json()).toEqual({ error: 'staff_only' });
+    await users.setSuspended(ids.Moussa!, true);
+    expect((await login('moussa@bazila.sn', PASSWORD)).json()).toEqual({ error: 'suspended' });
+    await users.setSuspended(ids.Moussa!, false);
+  });
+
+  it('premier accès : QR code, confirmation par un premier code, 10 codes de secours', async () => {
+    // L'email est insensible à la casse et aux espaces.
+    const r = await login('  Awa@Bazila.SN ', PASSWORD);
+    expect(r.statusCode).toBe(200);
+    const body = r.json();
+    expect(body.step).toBe('totp_setup');
+    expect(body.qrSvg).toContain('<svg');
+    expect(body.otpauthUrl).toMatch(/^otpauth:\/\/totp\/BAZILA/);
+    awaSecret = body.secret;
+
+    // Le secret proposé est chiffré en base, jamais stocké en clair.
+    const stored = await credentials.findByUserId(ids.Awa!);
+    expect(stored?.totpPendingSecret).toBeTruthy();
+    expect(stored?.totpPendingSecret).not.toContain(awaSecret);
+
+    expect((await totp(body.challengeToken, '000000')).json().error).toBe('invalid_code');
+    const ok = await totp(body.challengeToken, hotp(awaSecret, totpStep()));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().accessToken).toBeTruthy();
+    expect(ok.headers['set-cookie']).toBeUndefined(); // aucun compte mémorisé sur le poste
+    recoveryCodes = ok.json().recoveryCodes;
+    expect(recoveryCodes).toHaveLength(10);
+    expect(recoveryCodes[0]).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+
+    // Le jeton ouvre bien l'administration.
+    const me = await (
+      await appP
+    ).inject({
+      method: 'GET',
+      url: '/v1/admin/me',
+      headers: { authorization: `Bearer ${ok.json().accessToken}` },
+    });
+    expect(me.json().role).toBe('admin');
+    expect(admin.audit.some((a) => a.action === 'staff_2fa_enabled' && a.adminId === ids.Awa)).toBe(
+      true,
+    );
+    expect(
+      admin.audit.some(
+        (a) => a.action === 'staff_login' && a.adminId === ids.Awa && a.details?.includes('totp'),
+      ),
+    ).toBe(true);
+    // Le jeton d'enrôlement ne resservira pas.
+    expect((await totp(body.challengeToken, hotp(awaSecret, totpStep() + 1))).json().error).toBe(
+      'challenge_expired',
+    );
+  });
+
+  it('accès suivants : code de l’application, un même code ne sert pas deux fois', async () => {
+    const r = await login('awa@bazila.sn', PASSWORD);
+    expect(r.json()).toEqual({ step: 'totp', challengeToken: expect.any(String) });
+    const token = r.json().challengeToken as string;
+    // Le code déjà utilisé à l'enrôlement (même pas de 30 s) est refusé.
+    expect((await totp(token, hotp(awaSecret, totpStep()))).json().error).toBe('invalid_code');
+    const ok = await totp(token, hotp(awaSecret, totpStep() + 1));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().recoveryCodes).toBeUndefined();
+  });
+
+  it('code de secours : accepté une seule fois', async () => {
+    const token = (await login('awa@bazila.sn', PASSWORD)).json().challengeToken as string;
+    const code = recoveryCodes[3]!.toLowerCase(); // casse indifférente
+    expect((await totp(token, code)).statusCode).toBe(200);
+    expect((await credentials.findByUserId(ids.Awa!))?.recoveryCodes).toHaveLength(9);
+    expect((await totp(token, code)).json().error).toBe('invalid_code');
+  });
+
+  it('jeton de défi falsifié ou absent : refusé', async () => {
+    expect((await totp('pas-un-jeton', '123456')).json().error).toBe('challenge_expired');
+  });
+
+  it('verrouillage après 5 échecs', async () => {
+    const token = (await login('moussa@bazila.sn', PASSWORD)).json().challengeToken as string;
+    for (let i = 0; i < 4; i++) expect((await totp(token, 'AAAAA-AAAAA')).statusCode).toBe(401);
+    const locked = await totp(token, 'AAAAA-AAAAA');
+    expect(locked.statusCode).toBe(423);
+    expect(locked.json().error).toBe('locked');
+
+    for (let i = 0; i < 4; i++) await login('moussa@bazila.sn', 'mauvais');
+    expect((await login('moussa@bazila.sn', 'mauvais')).statusCode).toBe(423);
+    // Même avec le bon mot de passe, il faut attendre la fin du blocage.
+    expect((await login('moussa@bazila.sn', PASSWORD)).statusCode).toBe(423);
+  });
+});

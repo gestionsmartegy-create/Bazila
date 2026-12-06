@@ -166,6 +166,29 @@ export const authLocks = pgTable('auth_locks', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * API-WEB-017 · Identifiants de l'équipe pour l'administration web : email + mot de passe (argon2)
+ * + code à usage unique (TOTP, RFC 6238). Réservé aux comptes internes ; les secrets TOTP sont
+ * chiffrés (AES-256-GCM) et les codes de secours ne sont stockés que hachés.
+ */
+export const staffCredentials = pgTable('staff_credentials', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull().unique(), // en minuscules
+  passwordHash: text('password_hash').notNull(),
+  totpSecret: text('totp_secret'), // chiffré ; null tant que la 2FA n'est pas activée
+  totpPendingSecret: text('totp_pending_secret'), // chiffré ; secret proposé au premier accès
+  totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+  totpLastStep: integer('totp_last_step'), // anti-rejeu : dernier pas de 30 s accepté
+  recoveryCodes: text('recovery_codes'), // JSON : empreintes SHA-256 des codes de secours restants
+  passwordUpdatedAt: timestamp('password_updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Demande « Devenir Franchisé » (US-AUTH-006), traitée par l'Admin. */
 export const franchiseRequestStatus = pgEnum('franchise_request_status', [
   'pending',
