@@ -44,7 +44,7 @@ Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. La CI
 
 ## Déploiement
 
-- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA et l'administration web par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io (PWA), https://admin-bazila.2-24-110-184.sslip.io (administration web) et https://api-bazila.2-24-110-184.sslip.io (API).
+- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA et l'administration web par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io (PWA), https://admin.bazila.sn (administration web ; l’ancienne adresse admin-bazila.2-24-110-184.sslip.io y redirige) et https://api-bazila.2-24-110-184.sslip.io (API).
 - **Production** : VPS dédié, même stack, domaine définitif. À venir.
 
 ## Workflow produit
