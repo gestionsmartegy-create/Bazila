@@ -47,6 +47,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /v1/catalog/products': 'catalogue public',
   'GET /v1/catalog/products/count': 'catalogue public',
   'GET /v1/catalog/categories': 'catalogue public',
+  'GET /v1/catalog/promotions': 'promotions publiques (accueil)',
   'GET /v1/catalog/products/:id': 'catalogue public',
   'GET /v1/catalog/products/:id/photos/:index': 'photos produit publiques',
   'GET /v1/kiosks': 'points de retrait publics',

@@ -9,6 +9,7 @@ import {
   reactivateUser,
   setRole,
   suspendUser,
+  type UserConfidential,
   type UserDetail,
 } from '../lib/admin-api';
 import { useCan } from '../lib/auth';
@@ -29,7 +30,7 @@ import {
   useToast,
   type BadgeTone,
 } from '../ui';
-import { ACTION_LABEL, PROFILE_LABEL, USER_STATE } from './labels';
+import { ACTION_LABEL, DOC_LABEL, PROFILE_LABEL, USER_STATE } from './labels';
 
 /** US-WEB-003 · Utilisateurs (A02). */
 export function Users() {
@@ -192,7 +193,7 @@ export function Users() {
 }
 
 /** Fiche utilisateur : actions existantes de US-ADM-005, toutes journalisées côté serveur. */
-function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
+export function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const can = useCan();
@@ -397,6 +398,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
               </ul>
             </div>
           )}
+          {d.confidential && <Confidential c={d.confidential} />}
           <div>
             <h3 className="text-[13px] font-medium text-ink">Historique des décisions</h3>
             <ul className="mt-2 flex flex-col gap-1 text-table">
@@ -438,5 +440,110 @@ function Field({ k, v }: { k: string; v: string }) {
       <p className="text-[12px] text-ink-muted">{k}</p>
       <p className="truncate font-medium">{v}</p>
     </div>
+  );
+}
+
+const ORDER_STATE: Record<string, string> = {
+  pending_payment: 'paiement en attente',
+  confirmed: 'confirmée',
+  preparing: 'en préparation',
+  in_transit: 'en livraison',
+  ready_for_pickup: 'prête au retrait',
+  delivered: 'livrée',
+  picked_up: 'retirée',
+  cancelled: 'annulée',
+  disputed: 'en litige',
+};
+const DISPUTE_STATE: Record<string, string> = {
+  open: 'ouvert',
+  in_progress: 'en cours',
+  resolved: 'résolu',
+};
+
+/** Fiche confidentielle (Super Admin) : chaque ouverture est inscrite au registre d'audit. */
+function Confidential({ c }: { c: UserConfidential }) {
+  return (
+    <section className="rounded-card border border-line p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-[13px] font-medium text-ink">Fiche confidentielle</h3>
+        <span className="text-[12px] text-ink-faint">Super Admin · consultation tracée</span>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <Field k="Téléphone" v={c.phone} />
+        <Field k="Email" v={c.email ?? '—'} />
+        <Field k="Département" v={c.department ?? '—'} />
+        {c.surfaceHa !== null && <Field k="Surface" v={`${c.surfaceHa} ha`} />}
+        <Field
+          k="Profil visible par"
+          v={c.profileVisibility === 'all' ? 'Tous' : 'Comptes vérifiés'}
+        />
+        <Field k="Code PIN" v={c.hasPin ? 'Défini' : 'Non défini'} />
+        {c.kiosk && <Field k="Kiosque exploité" v={c.kiosk.name} />}
+        {c.deletionRequestedAt && (
+          <Field k="Suppression demandée" v={dateTime(c.deletionRequestedAt)} />
+        )}
+      </div>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-[12px] text-ink-muted">Adresses</p>
+          <ul className="mt-1 flex flex-col gap-1 text-table">
+            {c.addresses.length === 0 && <li className="text-ink-muted">Aucune adresse</li>}
+            {c.addresses.map((a) => (
+              <li key={a.id}>
+                {a.label} · {a.line}
+                {a.landmark && <span className="text-ink-muted"> ({a.landmark})</span>}
+                {a.contactPhone && <span className="text-ink-muted"> · {a.contactPhone}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="text-[12px] text-ink-muted">Numéros de versement</p>
+          <ul className="mt-1 flex flex-col gap-1 text-table">
+            {c.payoutDestinations.length === 0 && <li className="text-ink-muted">Aucun retrait</li>}
+            {c.payoutDestinations.map((p) => (
+              <li key={`${p.kind}${p.phone}`} className="tabular-nums">
+                {p.kind === 'orange_money' ? 'Orange Money' : 'Wave'} · {p.phone}{' '}
+                <span className="text-ink-muted">
+                  ({p.count} retrait{p.count > 1 ? 's' : ''})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      {c.recentOrders.length > 0 && (
+        <div className="mt-4">
+          <p className="text-[12px] text-ink-muted">Commandes récentes</p>
+          <ul className="mt-1 flex flex-col gap-1 text-table">
+            {c.recentOrders.map((o) => (
+              <li key={`${o.side}${o.id}`} className="tabular-nums">
+                {dateTime(o.createdAt)} · #{o.reference} · {o.side} · {fcfa(o.totalFcfa)} ·{' '}
+                <span className="text-ink-muted">{ORDER_STATE[o.status] ?? o.status}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {c.disputes.length > 0 && (
+        <div className="mt-4">
+          <p className="text-[12px] text-ink-muted">Litiges</p>
+          <ul className="mt-1 flex flex-col gap-1 text-table">
+            {c.disputes.map((x) => (
+              <li key={x.id}>
+                {x.reference} · {DISPUTE_STATE[x.status] ?? x.status}
+                {x.refundFcfa > 0 && ` · remboursé ${fcfa(x.refundFcfa)}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {c.kycDocuments.length > 0 && (
+        <p className="mt-4 text-table">
+          <span className="text-ink-muted">Pièces KYC : </span>
+          {c.kycDocuments.map((k) => DOC_LABEL[k.type] ?? k.type).join(', ')}
+        </p>
+      )}
+    </section>
   );
 }

@@ -1,7 +1,15 @@
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { counterSales, kioskStock, stockMovements } from '../db/schema.js';
-import type { CounterSale, KioskRepo, SaleItem, StockLine, StockMovement } from './repo.js';
+import type {
+  CounterSale,
+  KioskRepo,
+  SaleItem,
+  StockInput,
+  StockLine,
+  StockMovement,
+  StockPatch,
+} from './repo.js';
 
 const toSale = (r: typeof counterSales.$inferSelect): CounterSale => ({
   ...r,
@@ -22,17 +30,16 @@ export class DrizzleKioskRepo implements KioskRepo {
       .where(eq(kioskStock.kioskId, kioskId))
       .orderBy(kioskStock.productName);
   }
-  async upsertStock(
-    kioskId: string,
-    line: {
-      key: string;
-      productName: string;
-      category: StockLine['category'];
-      deltaKg: number;
-      capacityKg?: number;
-      lastPricePerKg?: number | null;
-    },
-  ) {
+  async listAllStock(): Promise<StockLine[]> {
+    return this.db.select().from(kioskStock).orderBy(kioskStock.productName);
+  }
+  async upsertStock(kioskId: string, line: StockInput) {
+    const next = sql`greatest(0, ${kioskStock.stockKg} + ${line.deltaKg})`;
+    const h = line.harvestedAt && line.deltaKg > 0 ? line.harvestedAt : null;
+    // Lot le plus ancien tant qu'il reste du stock ; effacé quand le stock tombe à zéro
+    const harvested = h
+      ? sql`case when ${next} = 0 then null when ${kioskStock.stockKg} > 0 and ${kioskStock.harvestedAt} is not null then least(${kioskStock.harvestedAt}, ${h.toISOString()}::timestamptz) else ${h.toISOString()}::timestamptz end`
+      : sql`case when ${next} = 0 then null else ${kioskStock.harvestedAt} end`;
     const [row] = await this.db
       .insert(kioskStock)
       .values({
@@ -42,13 +49,17 @@ export class DrizzleKioskRepo implements KioskRepo {
         category: line.category,
         stockKg: Math.max(0, line.deltaKg),
         capacityKg: line.capacityKg ?? 200,
+        minKg: line.minKg ?? 20,
+        harvestedAt: line.deltaKg > 0 ? (h ?? null) : null,
         lastPricePerKg: line.lastPricePerKg ?? null,
       })
       .onConflictDoUpdate({
         target: [kioskStock.kioskId, kioskStock.key],
         set: {
-          stockKg: sql`greatest(0, ${kioskStock.stockKg} + ${line.deltaKg})`,
+          stockKg: next,
+          harvestedAt: harvested,
           ...(line.capacityKg !== undefined ? { capacityKg: line.capacityKg } : {}),
+          ...(line.minKg !== undefined ? { minKg: line.minKg } : {}),
           ...(line.lastPricePerKg !== undefined ? { lastPricePerKg: line.lastPricePerKg } : {}),
           updatedAt: new Date(),
         },
@@ -57,9 +68,12 @@ export class DrizzleKioskRepo implements KioskRepo {
     return row!;
   }
   async setCapacity(kioskId: string, key: string, capacityKg: number) {
+    return this.updateLine(kioskId, key, { capacityKg });
+  }
+  async updateLine(kioskId: string, key: string, patch: StockPatch) {
     const [row] = await this.db
       .update(kioskStock)
-      .set({ capacityKg, updatedAt: new Date() })
+      .set({ ...patch, updatedAt: new Date() })
       .where(and(eq(kioskStock.kioskId, kioskId), eq(kioskStock.key, key)))
       .returning();
     return row ?? null;

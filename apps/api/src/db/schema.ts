@@ -255,6 +255,12 @@ export const products = pgTable(
     status: productStatusEnum('status').notNull().default('active'),
     ratingAvg: integer('rating_avg_x10'), // note moyenne ×10 (49 = 4,9)
     ratingCount: integer('rating_count').notNull().default(0),
+    /** Date de récolte du lot en vente (produits périssables). */
+    harvestedAt: timestamp('harvested_at', { withTimezone: true }),
+    /** Promotion du producteur pour écouler un invendu : prix bradé valable jusqu'à promoUntil. */
+    promoPricePerKg: integer('promo_price_per_kg'),
+    promoUntil: timestamp('promo_until', { withTimezone: true }),
+    promoNote: text('promo_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -299,6 +305,8 @@ export const kiosks = pgTable('kiosks', {
   /** Fin du suivi renforcé (30 jours après l'ouverture). */
   followUpUntil: timestamp('follow_up_until', { withTimezone: true }),
   surveillanceReason: text('surveillance_reason'),
+  /** Numéro d'identification fiscale de l'exploitant, exigé au pré-dossier. */
+  ninea: text('ninea'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -719,6 +727,13 @@ export const kioskStock = pgTable(
     category: productCategoryEnum('category').notNull(),
     stockKg: integer('stock_kg').notNull().default(0),
     capacityKg: integer('capacity_kg').notNull().default(200),
+    /** Seuil minimum : en dessous, alerte de rupture automatique. */
+    minKg: integer('min_kg').notNull().default(20),
+    /** Récolte du lot le plus ancien encore en stock, et délai pour l'écouler. */
+    harvestedAt: timestamp('harvested_at', { withTimezone: true }),
+    sellWithinDays: integer('sell_within_days'),
+    /** Dernière alerte envoyée au franchisé (évite de répéter la même alerte). */
+    alertedAt: timestamp('alerted_at', { withTimezone: true }),
     lastPricePerKg: integer('last_price_per_kg'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

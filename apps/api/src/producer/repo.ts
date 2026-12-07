@@ -28,6 +28,10 @@ export interface ProductPatch {
   status?: ProductRecord['status'];
   ratingAvgX10?: number | null;
   ratingCount?: number;
+  harvestedAt?: Date | null;
+  promoPricePerKg?: number | null;
+  promoUntil?: Date | null;
+  promoNote?: string | null;
 }
 
 export interface ProducerRepo {

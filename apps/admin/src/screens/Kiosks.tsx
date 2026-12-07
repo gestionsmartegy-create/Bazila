@@ -8,11 +8,13 @@ import {
   createKiosk,
   getKiosks,
   setKioskCheck,
+  setKioskNinea,
   watchKiosk,
   type KioskStatus,
   type NetworkKiosk,
 } from '../lib/admin-api';
 import { useCan } from '../lib/auth';
+import { REGIONS, regionLabel } from './labels';
 import { ago, num } from '../lib/format';
 import {
   Badge,
@@ -57,11 +59,13 @@ const PIN_COLOR: Record<KioskStatus, string> = {
 export function Kiosks() {
   const [tab, setTab] = useState<KioskStatus>('a_valider');
   const [q, setQ] = useState('');
+  const [region, setRegion] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const r = useQuery({
-    queryKey: ['kiosks', tab, q],
-    queryFn: () => getKiosks(tab, q || undefined),
+    queryKey: ['kiosks', tab, q, region],
+    queryFn: () => getKiosks(tab, q || undefined, region || undefined),
+    placeholderData: (prev) => prev,
   });
   const d = r.data;
   // À l'ouverture, on montre le premier onglet qui contient des kiosques (et non une liste vide).
@@ -183,12 +187,24 @@ export function Kiosks() {
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 p-5 text-body sm:grid-cols-3">
+            {/* Les 14 régions : un clic filtre la liste des kiosques */}
+            <div className="grid grid-cols-2 gap-1 p-5 pt-4 text-body sm:grid-cols-3">
               {d.coverage.map((c) => (
-                <p key={c.region}>
-                  <b>{c.region}</b> · {c.active} actif{c.active > 1 ? 's' : ''}
-                  {c.total > c.active ? ` / ${c.total}` : ''}
-                </p>
+                <button
+                  key={c.region}
+                  type="button"
+                  aria-pressed={region === c.region}
+                  onClick={() => setRegion(region === c.region ? '' : c.region)}
+                  className={`flex items-baseline justify-between gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors ${
+                    region === c.region ? 'bg-line-soft font-medium' : 'hover:bg-line-soft'
+                  } ${c.total === 0 ? 'text-ink-faint' : ''}`}
+                >
+                  <span className="truncate">{c.region}</span>
+                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-ink-muted">
+                    {c.active}
+                    {c.total > c.active ? `/${c.total}` : ''}
+                  </span>
+                </button>
               ))}
             </div>
           </Card>
@@ -223,12 +239,17 @@ export function Kiosks() {
           count: d?.counts[s],
         }))}
       />
-      <SearchField
-        label="Rechercher un kiosque"
-        placeholder="Nom, région ou commune"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <div className="flex flex-wrap items-end gap-3">
+        <SearchField
+          label="Rechercher un kiosque"
+          placeholder="Nom, région ou commune"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        {region && (
+          <Button onClick={() => setRegion('')}>Région : {region} · retirer le filtre</Button>
+        )}
+      </div>
       {!d ? (
         <Loading />
       ) : d.items.length === 0 ? (
@@ -248,7 +269,7 @@ export function Kiosks() {
           {d.items.map((k) => (
             <tr key={k.id}>
               <td className="font-medium">{k.name}</td>
-              <td>{k.region ?? '—'}</td>
+              <td>{regionLabel(k.region)}</td>
               <td>{k.operator?.name ?? '—'}</td>
               <td className="max-w-[220px]">{k.currentControl}</td>
               <td>
@@ -306,7 +327,9 @@ function Decision({ k, onClose }: { k: NetworkKiosk; onClose: () => void }) {
       toast(
         e instanceof ApiError && e.body?.error === 'blocked'
           ? 'Activation refusée : un contrôle bloquant n’est pas validé.'
-          : 'L’activation a échoué.',
+          : e instanceof ApiError && e.body?.error === 'ninea_missing'
+            ? 'Activation refusée : le NINEA de l’exploitant est requis.'
+            : 'L’activation a échoué.',
         'err',
       ),
   });
@@ -317,6 +340,16 @@ function Decision({ k, onClose }: { k: NetworkKiosk; onClose: () => void }) {
       await refresh();
       onClose();
     },
+  });
+  const [ninea, setNinea] = useState(k.ninea ?? '');
+  const saveNinea = useMutation({
+    mutationFn: () => setKioskNinea(k.id, ninea),
+    onSuccess: async () => {
+      toast('NINEA enregistré');
+      await refresh();
+    },
+    onError: () =>
+      toast('NINEA invalide : 7 à 9 chiffres, puis le code fiscal (ex. 0012345 2G3)', 'err'),
   });
   const editable = k.status !== 'actif' && k.status !== 'sous_surveillance';
   return (
@@ -356,8 +389,30 @@ function Decision({ k, onClose }: { k: NetworkKiosk; onClose: () => void }) {
         <p>
           {editable
             ? 'L’activation ouvre le point de vente aux transactions. Les éléments critiques doivent être confirmés avant la décision.'
-            : `${k.address} · ${k.region ?? ''}`}
+            : `${k.address} · ${regionLabel(k.region)}`}
         </p>
+        <section className="rounded-card border border-line p-4">
+          <div className="flex items-center gap-3">
+            <p className="flex-1 font-medium">NINEA de l’exploitant</p>
+            <Badge tone={k.ninea ? 'green' : 'amber'}>{k.ninea ? 'Renseigné' : 'Exigé'}</Badge>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input
+              aria-label="NINEA"
+              placeholder="0012345 2G3"
+              value={ninea}
+              onChange={(e) => setNinea(e.target.value.toUpperCase())}
+              className="h-8 min-w-0 flex-1 rounded-ctl border border-line px-2 font-mono text-table outline-none focus:border-action"
+            />
+            <Button
+              size="sm"
+              disabled={!ninea.trim() || ninea === k.ninea || saveNinea.isPending}
+              onClick={() => saveNinea.mutate()}
+            >
+              Enregistrer
+            </Button>
+          </div>
+        </section>
         {k.checks.map((c) => (
           <section key={c.step} className="rounded-card border border-line p-4">
             <div className="flex items-center gap-3">
@@ -413,7 +468,14 @@ function CreateKiosk({
 }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: '', address: '', region: 'Dakar', commune: '', operator: '' });
+  const [f, setF] = useState({
+    name: '',
+    address: '',
+    region: 'Dakar',
+    commune: '',
+    operator: '',
+    ninea: '',
+  });
   const m = useMutation({
     mutationFn: () =>
       createKiosk({
@@ -422,6 +484,7 @@ function CreateKiosk({
         region: f.region,
         ...(f.commune.trim() ? { commune: f.commune.trim() } : {}),
         ...(f.operator.trim() ? { operatorPhone: toE164Senegal(f.operator) } : {}),
+        ...(f.ninea.trim() ? { ninea: f.ninea.trim() } : {}),
       }),
     onSuccess: async (k) => {
       toast('Dossier créé : à valider');
@@ -473,28 +536,14 @@ function CreateKiosk({
             onChange={(e) => setF({ ...f, region: e.target.value })}
             className="h-10 rounded-ctl border border-line px-3 text-body"
           >
-            {[
-              'Dakar',
-              'Thiès',
-              'Saint-Louis',
-              'Kaolack',
-              'Ziguinchor',
-              'Diourbel',
-              'Louga',
-              'Fatick',
-              'Kolda',
-              'Matam',
-              'Tambacounda',
-              'Kaffrine',
-              'Kédougou',
-              'Sédhiou',
-            ].map((r) => (
+            {REGIONS.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </label>
         {field('commune', 'Commune (facultatif)')}
         {field('operator', 'Téléphone de l’exploitant (compte BAZILA)', '77 123 45 67')}
+        {field('ninea', 'NINEA de l’exploitant (exigé avant l’activation)', '0012345 2G3')}
       </div>
     </Modal>
   );

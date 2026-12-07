@@ -5,7 +5,9 @@ import type { SettingsService } from '../admin/settings.js';
 import { accessGuard, getAuth } from '../auth/guards.js';
 import { normalize } from '../catalog/repo.js';
 import type { FranchiseRepo } from '../franchise/repo.js';
+import { alertsOf, freshnessOf, levelOf } from '../kiosk/alerts.js';
 import type { KioskRepo, StockLine } from '../kiosk/repo.js';
+import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
@@ -17,14 +19,63 @@ export interface KioskRoutesOptions {
   users: UsersRepo;
   settings: SettingsService;
   sms: SmsProvider;
+  notify?: Notifier;
   jwtSecret: string;
 }
 
 export const stockKey = (name: string) => normalize(name).split(' ')[0] ?? normalize(name);
-export const levelOf = (s: StockLine): 'ok' | 'low' | 'critical' | 'out' => {
-  if (s.stockKg <= 0) return 'out';
-  const r = s.capacityKg > 0 ? s.stockKg / s.capacityKg : 1;
-  return r < 0.1 ? 'critical' : r < 0.25 ? 'low' : 'ok';
+export { levelOf };
+
+/** Ligne de stock exposée (franchisé et Control Room). */
+export const stockDto = (s: StockLine) => {
+  const f = freshnessOf(s);
+  return {
+    key: s.key,
+    productName: s.productName,
+    category: s.category,
+    stockKg: s.stockKg,
+    capacityKg: s.capacityKg,
+    minKg: s.minKg,
+    lastPricePerKg: s.lastPricePerKg,
+    level: levelOf(s),
+    missingKg: Math.max(0, s.capacityKg - s.stockKg),
+    harvestedAt: s.harvestedAt?.toISOString() ?? null,
+    sellWithinDays: s.sellWithinDays,
+    sellBy: f?.sellBy.toISOString() ?? null,
+    freshness: f?.state ?? null,
+    daysLeft: f?.daysLeft ?? null,
+    alerts: alertsOf(s),
+    updatedAt: s.updatedAt.toISOString(),
+  };
+};
+
+/**
+ * Alerte automatique au franchisé quand une ligne passe sous son seuil minimum
+ * (une fois par passage : l'alerte se réarme quand le stock remonte au-dessus du seuil).
+ */
+export const checkThreshold = async (
+  kiosk: KioskRepo,
+  notify: Notifier | undefined,
+  operatorId: string | null,
+  line: StockLine,
+) => {
+  if (line.stockKg >= line.minKg) {
+    if (line.alertedAt) await kiosk.updateLine(line.kioskId, line.key, { alertedAt: null });
+    return;
+  }
+  if (line.alertedAt) return;
+  await kiosk.updateLine(line.kioskId, line.key, { alertedAt: new Date() });
+  if (notify && operatorId)
+    await notify({
+      userId: operatorId,
+      type: 'system',
+      title: line.stockKg <= 0 ? 'Rupture de stock' : 'Stock sous le seuil',
+      body:
+        line.stockKg <= 0
+          ? `${line.productName} est en rupture. Commandez un réassort.`
+          : `${line.productName} : ${line.stockKg} kg restants, seuil fixé à ${line.minKg} kg.`,
+      link: '/franchise/stock',
+    });
 };
 const dayBounds = (date?: string) => {
   const d = date ? new Date(`${date}T00:00:00`) : new Date();
@@ -42,24 +93,16 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
     if (!k) return { error: 404 as const, code: 'no_kiosk' };
     return { u, k };
   };
-  const stockDto = (s: StockLine) => ({
-    key: s.key,
-    productName: s.productName,
-    category: s.category,
-    stockKg: s.stockKg,
-    capacityKg: s.capacityKg,
-    lastPricePerKg: s.lastPricePerKg,
-    level: levelOf(s),
-    missingKg: Math.max(0, s.capacityKg - s.stockKg),
-    updatedAt: s.updatedAt.toISOString(),
-  });
 
   // ---- Stock
   app.get('/me/franchise/stock', { preHandler: guard }, async (req, reply) => {
     const c = await ctx(req);
     if ('error' in c) return reply.code(c.error).send({ error: c.code });
     const items = (await opts.kiosk.listStock(c.k.id)).map(stockDto);
-    return { items, alerts: items.filter((i) => i.level !== 'ok').length };
+    return {
+      items,
+      alerts: items.filter((i) => i.level !== 'ok' || i.alerts.length).length,
+    };
   });
   app.post(
     '/me/franchise/stock',
@@ -71,6 +114,12 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
           category: ProductCategory,
           stockKg: z.number().int().nonnegative().max(100_000).default(0),
           capacityKg: z.number().int().positive().max(100_000).default(200),
+          minKg: z.number().int().nonnegative().max(100_000).default(20),
+          harvestedAt: z.coerce
+            .date()
+            .max(new Date(Date.now() + 86_400_000))
+            .optional(),
+          sellWithinDays: z.number().int().min(1).max(365).optional(),
         }),
       },
     },
@@ -83,7 +132,11 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
         category: req.body.category,
         deltaKg: req.body.stockKg,
         capacityKg: req.body.capacityKg,
+        minKg: req.body.minKg,
+        harvestedAt: req.body.harvestedAt ?? null,
       });
+      if (req.body.sellWithinDays)
+        await opts.kiosk.updateLine(c.k.id, line.key, { sellWithinDays: req.body.sellWithinDays });
       if (req.body.stockKg)
         await opts.kiosk.addMovement({
           kioskId: c.k.id,
@@ -94,7 +147,8 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
           orderId: null,
           byUserId: c.u.id,
         });
-      return reply.code(201).send(stockDto(line));
+      const fresh = (await opts.kiosk.listStock(c.k.id)).find((x) => x.key === line.key) ?? line;
+      return reply.code(201).send(stockDto(fresh));
     },
   );
   app.patch(
@@ -103,14 +157,23 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
       preHandler: guard,
       schema: {
         params: z.object({ key: z.string() }),
-        body: z.object({ capacityKg: z.number().int().positive().max(100_000) }),
+        body: z
+          .object({
+            capacityKg: z.number().int().positive().max(100_000),
+            minKg: z.number().int().nonnegative().max(100_000),
+            sellWithinDays: z.number().int().min(1).max(365).nullable(),
+          })
+          .partial()
+          .refine((b) => Object.keys(b).length > 0, 'vide'),
       },
     },
     async (req, reply) => {
       const c = await ctx(req);
       if ('error' in c) return reply.code(c.error).send({ error: c.code });
-      const line = await opts.kiosk.setCapacity(c.k.id, req.params.key, req.body.capacityKg);
-      return line ? stockDto(line) : reply.code(404).send({ error: 'not_found' });
+      const line = await opts.kiosk.updateLine(c.k.id, req.params.key, req.body);
+      if (!line) return reply.code(404).send({ error: 'not_found' });
+      await checkThreshold(opts.kiosk, opts.notify, c.u.id, line);
+      return stockDto(line);
     },
   );
   app.post(
@@ -125,6 +188,11 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
             .int()
             .refine((n) => n !== 0, 'non nul'),
           note: z.string().trim().min(3).max(120),
+          /** Réception d'un lot : date de récolte indiquée par le producteur ou le kiosque. */
+          harvestedAt: z.coerce
+            .date()
+            .max(new Date(Date.now() + 86_400_000))
+            .optional(),
         }),
       },
     },
@@ -139,16 +207,18 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
         productName: existing.productName,
         category: existing.category,
         deltaKg: delta,
+        harvestedAt: req.body.harvestedAt ?? null,
       });
       await opts.kiosk.addMovement({
         kioskId: c.k.id,
         key: existing.key,
         deltaKg: delta,
-        reason: 'adjustment',
+        reason: delta > 0 && req.body.harvestedAt ? 'reception' : 'adjustment',
         note: req.body.note,
         orderId: null,
         byUserId: c.u.id,
       });
+      await checkThreshold(opts.kiosk, opts.notify, c.u.id, line);
       return stockDto(line);
     },
   );
@@ -206,13 +276,14 @@ export const kioskRoutes: FastifyPluginAsyncZod<KioskRoutesOptions> = async (app
         customerPhone: req.body.customerPhone ?? null,
       });
       for (const i of items) {
-        await opts.kiosk.upsertStock(c.k.id, {
+        const after = await opts.kiosk.upsertStock(c.k.id, {
           key: i.key,
           productName: i.productName,
           category: i.category,
           deltaKg: -i.qtyKg,
           lastPricePerKg: i.pricePerKg,
         });
+        await checkThreshold(opts.kiosk, opts.notify, c.u.id, after);
         await opts.kiosk.addMovement({
           kioskId: c.k.id,
           key: i.key,
