@@ -54,7 +54,7 @@ export type WithdrawalPatch = Partial<
 export interface WithdrawalsRepo {
   list(userId: string): Promise<WithdrawalRecord[]>;
   /** Administration : tous les retraits, les plus récents d'abord. */
-  listAll(): Promise<WithdrawalRecord[]>;
+  listAll(opts?: { unlimited?: boolean }): Promise<WithdrawalRecord[]>;
   findById(id: string): Promise<WithdrawalRecord | null>;
   create(w: NewWithdrawal): Promise<WithdrawalRecord>;
   update(id: string, patch: WithdrawalPatch): Promise<WithdrawalRecord | null>;

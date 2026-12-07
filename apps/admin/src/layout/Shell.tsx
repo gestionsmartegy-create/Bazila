@@ -6,6 +6,7 @@ import { getInbox, search, type SearchResult } from '../lib/admin-api';
 import { useCan, useMe } from '../lib/auth';
 import { setToken } from '../lib/session';
 import { Button } from '../ui';
+import { BrandMark } from '../ui/Logo';
 import { NAV, iconPath, navFor } from './nav';
 
 export function Icon({
@@ -199,13 +200,9 @@ function SideNav({
   return (
     <>
       <div className="flex h-16 shrink-0 items-center gap-2 px-5 md:h-[90px]">
-        {!rail && (
-          <Link to="/" className="flex-1 text-[16px] font-bold leading-5 text-action">
-            BAZILA
-            <br />
-            CONTROL ROOM
-          </Link>
-        )}
+        <Link to="/" aria-label="BAZILA — vue d'ensemble" className={rail ? 'hidden' : 'flex-1'}>
+          <BrandMark />
+        </Link>
         {toggle}
       </div>
       <nav className="flex-1 overflow-y-auto px-3 pb-4">

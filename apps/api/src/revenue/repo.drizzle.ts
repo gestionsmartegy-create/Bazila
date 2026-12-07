@@ -25,10 +25,9 @@ export class DrizzleWithdrawalsRepo implements WithdrawalsRepo {
         .orderBy(desc(withdrawals.createdAt))
     ).map(toRec);
   }
-  async listAll() {
-    return (
-      await this.db.select().from(withdrawals).orderBy(desc(withdrawals.createdAt)).limit(1000)
-    ).map(toRec);
+  async listAll(opts?: { unlimited?: boolean }) {
+    const q = this.db.select().from(withdrawals).orderBy(desc(withdrawals.createdAt));
+    return (await (opts?.unlimited ? q : q.limit(1000))).map(toRec);
   }
   async findById(id: string) {
     const [r] = await this.db.select().from(withdrawals).where(eq(withdrawals.id, id)).limit(1);

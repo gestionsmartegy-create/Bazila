@@ -17,6 +17,7 @@ import type { SettingsService } from '../admin/settings.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OffersRepo } from '../offers/repo.js';
 import type { ProducerRepo } from '../producer/repo.js';
+import { RELEASED } from '../revenue/repo.js';
 import type { ObjectStorage } from '../storage/s3.js';
 import type { KycDocument, UserRecord, UsersRepo } from '../users/repo.js';
 
@@ -29,6 +30,7 @@ export interface AdminRoutesOptions {
   offers: OffersRepo;
   orders: import('../orders/repo.js').OrdersRepo;
   disputes: import('../disputes/repo.js').DisputesRepo;
+  withdrawals?: import('../revenue/repo.js').WithdrawalsRepo;
   settings: SettingsService;
   storage: ObjectStorage | null;
   notify: Notifier;
@@ -489,10 +491,86 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         })),
         productsCount: products.length,
         offersCount: offers.length,
+        ...(await activityOf(u, products)),
         history: history.map(auditDto),
       };
     },
   );
+  /** Fiche utilisateur : ce qu'il vend (prix, stock), ses ventes, son solde et ses retraits ; ses achats. */
+  const SOLD = ['delivered', 'picked_up'];
+  const activityOf = async (
+    u: UserRecord,
+    products: Awaited<ReturnType<ProducerRepo['listByProducer']>>,
+  ) => {
+    const isProducer = u.roles.includes('producteur');
+    const [items, sellerOrders, buyerOrders, withdrawals, disputes] = await Promise.all([
+      isProducer ? opts.orders.listItemsForProducer(u.id) : Promise.resolve([]),
+      isProducer ? opts.orders.listForProducer(u.id) : Promise.resolve([]),
+      opts.orders.listForBuyer(u.id),
+      isProducer && opts.withdrawals ? opts.withdrawals.list(u.id) : Promise.resolve([]),
+      isProducer ? opts.disputes.listForProducer(u.id) : Promise.resolve([]),
+    ]);
+    const byOrder = new Map(sellerOrders.map((o) => [o.id, o]));
+    const sold = items.filter((i) => SOLD.includes(byOrder.get(i.orderId)?.status ?? ''));
+    const byProduct = new Map<string, { kg: number; fcfa: number }>();
+    for (const i of sold) {
+      if (!i.productId) continue;
+      const p = byProduct.get(i.productId) ?? { kg: 0, fcfa: 0 };
+      p.kg += i.qtyKg;
+      p.fcfa += i.lineTotalFcfa;
+      byProduct.set(i.productId, p);
+    }
+    const earned = sold.reduce((n, i) => n + i.lineTotalFcfa - i.commissionFcfa, 0);
+    const withdrawn = withdrawals
+      .filter((w) => !RELEASED.includes(w.status))
+      .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
+    const refunded = disputes
+      .filter((d) => d.status === 'resolved')
+      .reduce((n, d) => n + d.refundFcfa, 0);
+    const soldOrders = new Set(sold.map((i) => i.orderId));
+    const lastSale = [...soldOrders]
+      .map((id) => byOrder.get(id)!)
+      .map((o) => (o.deliveredAt ?? o.updatedAt).getTime())
+      .sort((a, b) => b - a)[0];
+    const bought = buyerOrders.filter((o) => SOLD.includes(o.status));
+    return {
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        pricePerKg: p.pricePerKg,
+        quantityKg: p.quantityKg,
+        status: p.status,
+        soldKg: Math.round(byProduct.get(p.id)?.kg ?? 0),
+        soldFcfa: byProduct.get(p.id)?.fcfa ?? 0,
+      })),
+      activeProductsCount: products.filter((p) => p.status === 'active').length,
+      sales: isProducer
+        ? {
+            orders: soldOrders.size,
+            kg: Math.round(sold.reduce((n, i) => n + i.qtyKg, 0)),
+            grossFcfa: sold.reduce((n, i) => n + i.lineTotalFcfa, 0),
+            commissionFcfa: sold.reduce((n, i) => n + i.commissionFcfa, 0),
+            netFcfa: earned,
+            balanceFcfa: Math.max(0, earned - withdrawn - refunded),
+            refundedFcfa: refunded,
+            lastSaleAt: lastSale ? new Date(lastSale).toISOString() : null,
+          }
+        : null,
+      withdrawals: withdrawals.slice(0, 10).map((w) => ({
+        id: w.id,
+        amountFcfa: w.amountFcfa,
+        destinationKind: w.destinationKind,
+        status: w.status,
+        createdAt: w.createdAt.toISOString(),
+      })),
+      purchases: {
+        orders: bought.length,
+        totalFcfa: bought.reduce((n, o) => n + o.totalFcfa, 0),
+        lastAt: bought[0] ? bought[0].createdAt.toISOString() : null,
+      },
+    };
+  };
   const act = async (
     req: Parameters<typeof getAuth>[0],
     reply: { code: (n: number) => { send: (b: unknown) => unknown } },
