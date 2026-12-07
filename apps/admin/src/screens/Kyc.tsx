@@ -403,7 +403,7 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
             </p>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.4fr_1fr]">
             <section className="rounded-card border border-line p-4">
               <h3 className="text-h2">Contrôle documentaire</h3>
               <div className="mt-3 grid gap-3 sm:grid-cols-[200px_1fr]">

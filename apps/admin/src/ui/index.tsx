@@ -55,10 +55,12 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-end gap-4">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[280px]">
         <p className="text-eyebrow uppercase text-ink">{eyebrow}</p>
-        <h1 className="mt-4 text-title">{title}</h1>
-        <p className="mt-4 text-[15px] text-ink">{subtitle}</p>
+        <h1 className="mt-3 text-[24px] font-semibold leading-[30px] md:mt-4 md:text-title">
+          {title}
+        </h1>
+        <p className="mt-3 text-[15px] text-ink md:mt-4">{subtitle}</p>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -194,7 +196,11 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-2">
+    <div
+      role="tablist"
+      aria-label={label}
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0"
+    >
       {items.map((it) => (
         <button
           key={it.value}
@@ -203,7 +209,7 @@ export function Tabs<T extends string>({
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={clsx(
-            'h-9 min-w-[128px] rounded-ctl border px-4 text-body transition',
+            'h-9 shrink-0 whitespace-nowrap rounded-ctl border px-4 text-body transition md:min-w-[128px]',
             value === it.value
               ? 'border-action-line bg-action-soft font-semibold text-action'
               : 'border-line bg-surface text-ink hover:border-action',
@@ -225,7 +231,7 @@ export function SearchField({
 }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex min-w-[260px] flex-1 flex-col gap-2 text-body">
+    <label htmlFor={id} className="flex min-w-[min(260px,100%)] flex-1 flex-col gap-2 text-body">
       <span>{label}</span>
       <input
         id={id}

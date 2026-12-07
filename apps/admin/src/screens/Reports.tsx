@@ -50,7 +50,7 @@ export function Reports() {
       {!q.data ? (
         <Loading />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           {q.data.items.map((r) => (
             <Card key={r.type} className="p-5">
               <h2 className="text-h2">{r.title}</h2>

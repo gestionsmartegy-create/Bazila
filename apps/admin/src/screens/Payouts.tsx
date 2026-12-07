@@ -64,7 +64,7 @@ export function Payouts() {
       />
       {q.error ? <ErrorNote error={q.error} /> : null}
       {d && (
-        <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
           <section className="rounded-card border border-amber-ink/20 bg-amber p-6">
             <p className="text-table font-semibold">Demandes à valider</p>
             <p className="mt-2 text-[28px] font-semibold tabular-nums">
