@@ -9,9 +9,10 @@ import {
   reactivateUser,
   setRole,
   suspendUser,
+  type UserDetail,
 } from '../lib/admin-api';
 import { useCan } from '../lib/auth';
-import { ago, dateTime, num, pct } from '../lib/format';
+import { ago, dateTime, fcfa, num, pct } from '../lib/format';
 import {
   Avatar,
   Badge,
@@ -26,6 +27,7 @@ import {
   Select,
   Table,
   useToast,
+  type BadgeTone,
 } from '../ui';
 import { ACTION_LABEL, PROFILE_LABEL, USER_STATE } from './labels';
 
@@ -308,7 +310,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
               </div>
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
             <div>
               <h3 className="text-eyebrow uppercase">Appareils connus</h3>
               <ul className="mt-2 flex flex-col gap-1 text-table">
@@ -325,10 +327,78 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
             <div>
               <h3 className="text-eyebrow uppercase">Activité</h3>
               <p className="mt-2 text-table">
-                {d.productsCount} produits · {d.offersCount} offres · {d.kycDocCount} pièces KYC
+                {d.activeProductsCount} produit{d.activeProductsCount > 1 ? 's' : ''} en vente sur{' '}
+                {d.productsCount} · {d.offersCount} offres · {d.kycDocCount} pièces KYC
               </p>
+              {d.purchases.orders > 0 && (
+                <p className="mt-1 text-table">
+                  Achats : {d.purchases.orders} commande{d.purchases.orders > 1 ? 's' : ''} livrée
+                  {d.purchases.orders > 1 ? 's' : ''} · {fcfa(d.purchases.totalFcfa)}
+                </p>
+              )}
             </div>
           </div>
+          {d.sales && (
+            <div className="grid gap-3 rounded-card border border-line p-4 sm:grid-cols-4">
+              <Field k="Commandes vendues" v={String(d.sales.orders)} />
+              <Field k="Kg vendus" v={`${d.sales.kg.toLocaleString('fr-FR')} kg`} />
+              <Field k="Ventes brutes" v={fcfa(d.sales.grossFcfa)} />
+              <Field k="Commission BAZILA" v={fcfa(d.sales.commissionFcfa)} />
+              <Field k="Net producteur" v={fcfa(d.sales.netFcfa)} />
+              <Field k="Solde disponible" v={fcfa(d.sales.balanceFcfa)} />
+              <Field k="Remboursé (litiges)" v={fcfa(d.sales.refundedFcfa)} />
+              <Field k="Dernière vente" v={d.sales.lastSaleAt ? ago(d.sales.lastSaleAt) : '—'} />
+            </div>
+          )}
+          {d.products.length > 0 && (
+            <div>
+              <h3 className="text-eyebrow uppercase">Ce qu’il vend</h3>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-table">
+                  <thead className="text-left text-ink-muted">
+                    <tr>
+                      <th className="py-1 pr-3 font-medium">Produit</th>
+                      <th className="py-1 pr-3 font-medium">Prix / kg</th>
+                      <th className="py-1 pr-3 font-medium">Stock</th>
+                      <th className="py-1 pr-3 font-medium">Vendu</th>
+                      <th className="py-1 font-medium">État</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.products.map((p) => (
+                      <tr key={p.id} className="border-t border-line-soft">
+                        <td className="py-1.5 pr-3">{p.name}</td>
+                        <td className="py-1.5 pr-3 tabular-nums">{fcfa(p.pricePerKg)}</td>
+                        <td className="py-1.5 pr-3 tabular-nums">{p.quantityKg} kg</td>
+                        <td className="py-1.5 pr-3 tabular-nums">
+                          {p.soldKg} kg · {fcfa(p.soldFcfa)}
+                        </td>
+                        <td className="py-1.5">
+                          <Badge tone={PRODUCT_STATE[p.status].tone}>
+                            {PRODUCT_STATE[p.status].label}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {d.withdrawals.length > 0 && (
+            <div>
+              <h3 className="text-eyebrow uppercase">Derniers retraits</h3>
+              <ul className="mt-2 flex flex-col gap-1 text-table">
+                {d.withdrawals.map((w) => (
+                  <li key={w.id}>
+                    {dateTime(w.createdAt)} · {fcfa(w.amountFcfa)} vers{' '}
+                    {w.destinationKind === 'orange_money' ? 'Orange Money' : 'Wave'} ·{' '}
+                    {WITHDRAWAL_STATE[w.status] ?? w.status}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div>
             <h3 className="text-eyebrow uppercase">Historique des décisions</h3>
             <ul className="mt-2 flex flex-col gap-1 text-table">
@@ -347,6 +417,23 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
     </Modal>
   );
 }
+const PRODUCT_STATE: Record<
+  UserDetail['products'][number]['status'],
+  { label: string; tone: BadgeTone }
+> = {
+  active: { label: 'En vente', tone: 'green' },
+  paused: { label: 'En pause', tone: 'amber' },
+  draft: { label: 'Brouillon', tone: 'grey' },
+  archived: { label: 'Archivé', tone: 'grey' },
+};
+const WITHDRAWAL_STATE: Record<string, string> = {
+  pending_review: 'en attente',
+  second_review: 'second contrôle',
+  pending: 'envoyé',
+  done: 'payé',
+  failed: 'échec',
+  rejected: 'refusé',
+};
 function Field({ k, v }: { k: string; v: string }) {
   return (
     <div className="min-w-0">

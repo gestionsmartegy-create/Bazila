@@ -9,6 +9,7 @@ import {
   type PasswordLoginResult,
 } from '../lib/admin-api';
 import { setToken } from '../lib/session';
+import { Logo } from '../ui/Logo';
 
 type Step =
   'credentials' | 'code' | 'recovery' | 'activate' | 'activated' | 'forgot' | 'forgotSent';
@@ -77,23 +78,6 @@ function Glyph({ name, className = 'h-4 w-4' }: { name: keyof typeof ICONS; clas
       className={className}
       dangerouslySetInnerHTML={{ __html: ICONS[name] }}
     />
-  );
-}
-
-/** Logo BAZILA (trois paires de sillons), repris du favicon. */
-function Logo({ className = 'h-7 w-7' }: { className?: string }) {
-  const pair = (
-    <g>
-      <polygon points="466,753 854,753 814,683 506,683" />
-      <polygon points="511,647 785,647 745,577 551,577" />
-    </g>
-  );
-  return (
-    <svg viewBox="130 170 740 740" className={className} aria-hidden fill="currentColor">
-      {pair}
-      <g transform="rotate(-120 500 540)">{pair}</g>
-      <g transform="rotate(-240 500 540)">{pair}</g>
-    </svg>
   );
 }
 

@@ -63,6 +63,15 @@ export const NAV: NavItem[] = [
     icon: 'wallet',
   },
   {
+    path: '/finance',
+    label: 'Finance',
+    section: 'Trésorerie',
+    code: 'A08',
+    group: 'Pilotage',
+    permission: 'reports.view',
+    icon: 'chart',
+  },
+  {
     path: '/litiges',
     label: 'Litiges',
     section: 'Service qualité',
@@ -143,6 +152,7 @@ const P: Record<string, string> = {
   shield:
     '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/>',
   swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4.5M12 17.5v.01"/>',
   store:

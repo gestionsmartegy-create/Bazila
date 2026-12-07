@@ -206,6 +206,16 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
         },
         coverage: coverage(all),
         blockers: blockers.slice(0, 8),
+        // Carte du réseau : tous les kiosques, quel que soit l'onglet.
+        map: all.map((k) => ({
+          id: k.id,
+          name: k.name,
+          commune: k.commune,
+          region: k.region,
+          status: k.networkStatus,
+          lat: k.lat / 1e6,
+          lng: k.lng / 1e6,
+        })),
       };
     },
   );

@@ -166,6 +166,35 @@ export interface UserDetail {
   kycDocCount: number;
   productsCount: number;
   offersCount: number;
+  products: {
+    id: string;
+    name: string;
+    category: string;
+    pricePerKg: number;
+    quantityKg: number;
+    status: 'draft' | 'active' | 'paused' | 'archived';
+    soldKg: number;
+    soldFcfa: number;
+  }[];
+  activeProductsCount: number;
+  sales: {
+    orders: number;
+    kg: number;
+    grossFcfa: number;
+    commissionFcfa: number;
+    netFcfa: number;
+    balanceFcfa: number;
+    refundedFcfa: number;
+    lastSaleAt: string | null;
+  } | null;
+  withdrawals: {
+    id: string;
+    amountFcfa: number;
+    destinationKind: string;
+    status: string;
+    createdAt: string;
+  }[];
+  purchases: { orders: number; totalFcfa: number; lastAt: string | null };
   history: AuditDto[];
 }
 export const getUser = (id: string) => api<UserDetail>(`${A}/users/${id}`);
@@ -421,8 +450,19 @@ export interface NetworkKiosk {
   canActivate: boolean;
   updatedAt: string;
 }
+export interface KioskPin {
+  id: string;
+  name: string;
+  commune: string | null;
+  region: string | null;
+  status: KioskStatus;
+  lat: number;
+  lng: number;
+}
 export interface KioskList {
   items: NetworkKiosk[];
+  /** Tous les kiosques géolocalisés (carte), quel que soit l'onglet. */
+  map?: KioskPin[];
   counts: Record<KioskStatus, number>;
   coverage: { region: string; active: number; total: number }[];
   blockers: { kioskId: string; label: string; detail: string }[];
@@ -603,3 +643,88 @@ export const getReport = (type: ReportType) =>
     columns: string[];
     rows: string[][];
   }>(`${A}/reports/${type}`);
+
+// ---------- Finance : soldes Wave / Orange Money, commission BAZILA, rapprochement, performance
+
+export type FinanceChannel = 'wave' | 'orange_money' | 'cash';
+export type FinancePeriod = '7j' | '30j' | '90j' | '12m';
+export interface FinanceStatement {
+  id: string;
+  provider: FinanceChannel;
+  label: string;
+  balanceFcfa: number;
+  asOf: string;
+  note: string | null;
+  by: string;
+  at: string;
+}
+export interface Finance {
+  period: FinancePeriod;
+  asOf: string;
+  commissionPercent: number;
+  accounts: {
+    channel: FinanceChannel;
+    label: string;
+    collectedFcfa: number;
+    paidOutFcfa: number;
+    refundedFcfa: number;
+    expectedFcfa: number;
+    statement: FinanceStatement | null;
+    gapFcfa: number | null;
+  }[];
+  holdings: {
+    heldFcfa: number;
+    dueToProducersFcfa: number;
+    commissionFcfa: number;
+    deliveryFeesFcfa: number;
+    paidNotDeliveredFcfa: number;
+    paidCancelledFcfa: number;
+    unexplainedFcfa: number;
+    withdrawalsAwaitingFcfa: number;
+    withdrawalsAwaiting: number;
+  };
+  commission: {
+    orders: number;
+    gmvFcfa: number;
+    commissionFcfa: number;
+    effectivePercent: number | null;
+    deliveryFeesFcfa: number;
+    byChannel: {
+      channel: FinanceChannel;
+      label: string;
+      orders: number;
+      gmvFcfa: number;
+      commissionFcfa: number;
+    }[];
+    byCategory: { category: string; kg: number; gmvFcfa: number; commissionFcfa: number }[];
+    topProducers: {
+      id: string;
+      name: string;
+      orders: number;
+      gmvFcfa: number;
+      commissionFcfa: number;
+    }[];
+  };
+  monthly: { month: string; gmvFcfa: number; commissionFcfa: number; orders: number }[];
+  performance: {
+    orders: number;
+    averageBasketFcfa: number;
+    gmvPreviousFcfa: number;
+    growthPercent: number | null;
+    paymentSuccessPercent: number | null;
+    failedPayments: number;
+    activeSellers: number;
+    buyers: number;
+    repeatBuyersPercent: number | null;
+    averageDeliveryHours: number | null;
+  };
+  statements: FinanceStatement[];
+}
+export const getFinance = (period: FinancePeriod, refresh = false) =>
+  api<Finance>(`${A}/finance?period=${period}${refresh ? '&refresh=1' : ''}`);
+export const recordStatement = (b: {
+  provider: FinanceChannel;
+  balanceFcfa: number;
+  asOf: string;
+  note?: string;
+}) => api<{ ok: true }>(`${A}/finance/statements`, { json: b });

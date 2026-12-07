@@ -87,6 +87,12 @@ export interface OrdersRepo {
   listForProducer(producerId: string): Promise<OrderRecord[]>;
   listForKiosk(kioskId: string): Promise<OrderRecord[]>;
   listAll(): Promise<OrderRecord[]>;
+  /** Finance : toutes les commandes, lignes et paiements, sans limite (3 lectures). */
+  listEverything(): Promise<{
+    orders: OrderRecord[];
+    items: OrderItemRecord[];
+    payments: PaymentRecord[];
+  }>;
   update(id: string, patch: OrderPatch): Promise<OrderRecord | null>;
   listItems(orderId: string): Promise<OrderItemRecord[]>;
   listItemsForProducer(producerId: string): Promise<OrderItemRecord[]>;
@@ -149,6 +155,9 @@ export class MemoryOrdersRepo implements OrdersRepo {
   }
   async listAll() {
     return this.sorted(this.orders);
+  }
+  async listEverything() {
+    return { orders: this.sorted(this.orders), items: this.items, payments: this.payments };
   }
   async update(id: string, patch: OrderPatch) {
     const o = this.orders.find((x) => x.id === id);

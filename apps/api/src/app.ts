@@ -26,6 +26,7 @@ import { notificationsRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminWebRoutes } from './routes/admin-web.js';
 import { adminTreasuryRoutes } from './routes/admin-treasury.js';
+import { adminFinanceRoutes } from './routes/admin-finance.js';
 import { adminOpsRoutes } from './routes/admin-ops.js';
 import { MemoryKioskNetworkRepo, type KioskNetworkRepo } from './network/repo.js';
 import { DrizzleKioskNetworkRepo } from './network/repo.drizzle.js';
@@ -467,6 +468,7 @@ export async function buildApp({
     franchise: franchiseStore,
     orders: ordersStore,
     disputes: disputesStore,
+    withdrawals: withdrawalsStore,
     users,
     sessions,
     producer,
@@ -506,6 +508,16 @@ export async function buildApp({
     payout,
     notify,
     sms: smsProvider,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(adminFinanceRoutes, {
+    prefix: '/v1/admin',
+    admin: adminStore,
+    users,
+    orders: ordersStore,
+    disputes: disputesStore,
+    withdrawals: withdrawalsStore,
+    settings,
     jwtSecret: env.JWT_SECRET,
   });
   const staffCredentials =

@@ -1,6 +1,7 @@
 import { toE164Senegal } from '@bazila/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { SenegalMap } from '../ui/SenegalMap';
 import { ApiError } from '../lib/api';
 import {
   activateKiosk,
@@ -45,6 +46,13 @@ const STEPS = [
   ['4 · Activation', 'Accord final et traçabilité'],
 ] as const;
 
+const PIN_COLOR: Record<KioskStatus, string> = {
+  actif: '#007F40',
+  en_audit: '#6258A0',
+  a_valider: '#C9952B',
+  sous_surveillance: '#B24F59',
+};
+
 /** US-WEB-008 · Kiosques BAZILA (A10) et activation (A11). */
 export function Kiosks() {
   const [tab, setTab] = useState<KioskStatus>('a_valider');
@@ -56,6 +64,18 @@ export function Kiosks() {
     queryFn: () => getKiosks(tab, q || undefined),
   });
   const d = r.data;
+  // À l'ouverture, on montre le premier onglet qui contient des kiosques (et non une liste vide).
+  const [picked, setPicked] = useState(false);
+  useEffect(() => {
+    if (picked || !d) return;
+    setPicked(true);
+    if (d.counts[tab] === 0) {
+      const first = (['a_valider', 'en_audit', 'sous_surveillance', 'actif'] as const).find(
+        (s) => d.counts[s] > 0,
+      );
+      if (first) setTab(first);
+    }
+  }, [d, picked, tab]);
   const found = d?.items.find((k) => k.id === open);
   // Un contrôle validé fait changer le kiosque d'onglet (À valider → En audit…) : on garde la fenêtre
   // ouverte en suivant le kiosque dans son nouvel onglet au lieu de la fermer.
@@ -130,9 +150,39 @@ export function Kiosks() {
         />
       </div>
       {d && (
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.4fr_1fr]">
           <Card>
             <CardTitle>Couverture opérationnelle</CardTitle>
+            <div className="px-5 pt-3">
+              <SenegalMap
+                pins={(d.map ?? []).map((k) => ({
+                  id: k.id,
+                  lat: k.lat,
+                  lng: k.lng,
+                  label: k.name,
+                  detail: `${[k.commune, k.region].filter(Boolean).join(', ')} · ${STATUS[k.status].label}`,
+                  color: PIN_COLOR[k.status],
+                }))}
+                onSelect={(id) => {
+                  const k = d.map?.find((x) => x.id === id);
+                  if (k) {
+                    setTab(k.status);
+                    setOpen(id);
+                  }
+                }}
+              />
+              <div className="mt-2 flex flex-wrap gap-3 text-table text-ink-muted">
+                {(Object.keys(PIN_COLOR) as KioskStatus[]).map((s) => (
+                  <span key={s} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ background: PIN_COLOR[s] }}
+                    />
+                    {STATUS[s].label}
+                  </span>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2 p-5 text-body sm:grid-cols-3">
               {d.coverage.map((c) => (
                 <p key={c.region}>
