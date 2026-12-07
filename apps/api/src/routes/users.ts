@@ -7,6 +7,7 @@ import {
   defaultNotificationPrefs,
   normalizePrefs,
 } from '@bazila/shared';
+import { rejectionOf } from '../kyc/reasons.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth, getOnboarding, onboardingGuard } from '../auth/guards.js';
@@ -205,9 +206,14 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
     const u = await me(req);
     if (!u) return reply.code(404).send({ error: 'not_found' });
     const docs = await opts.users.listKycDocuments(u.id);
+    const settings = opts.settings ? await opts.settings.get() : DEFAULT_SETTINGS;
+    const rejection = u.kycStatus === 'rejected' ? rejectionOf(u.kycRejectionReason) : null;
     return {
       status: u.kycStatus,
       rejectionReason: u.kycRejectionReason,
+      rejectionCode: rejection?.code ?? null,
+      retake: rejection?.retake ?? [],
+      withdrawalCapFcfa: settings.withdrawalCapWithoutKycFcfa,
       submittedAt: u.kycSubmittedAt?.toISOString() ?? null,
       required: requiredKyc(u),
       documents: docs.map(kycDocDto),
@@ -236,8 +242,7 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
       objectKey: key,
       contentType: file.mimetype,
     });
-    if (u.kycStatus === 'rejected')
-      await opts.users.update(u.id, { kycStatus: 'none', kycRejectionReason: null });
+    // Après un refus, le motif reste affiché jusqu'au nouvel envoi (effacé par /me/kyc/submit).
     return reply.code(201).send(kycDocDto(doc));
   });
 

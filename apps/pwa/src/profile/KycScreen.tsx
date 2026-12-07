@@ -1,27 +1,15 @@
+import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
-import { compressAvatar } from '../lib/image.js';
-import {
-  deleteKycDocument,
-  fetchKycImage,
-  getKyc,
-  submitKyc,
-  uploadKycDocument,
-  type KycDocType,
-} from '../lib/profile-api.js';
+import { fetchKycImage, getKyc, submitKyc, type KycDocType } from '../lib/profile-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
-
-const STEPS: { type: KycDocType; icon: string; capture: 'environment' | 'user' }[] = [
-  { type: 'cni_front', icon: '🪪', capture: 'environment' },
-  { type: 'cni_back', icon: '🪪', capture: 'environment' },
-  { type: 'selfie', icon: '🤳', capture: 'user' },
-  { type: 'farm', icon: '🌾', capture: 'environment' },
-];
+import { KycStep } from './kyc/KycStep.js';
+import { KYC_STEPS } from './kyc/steps.js';
 
 function Thumb({ url }: { url: string }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -33,164 +21,233 @@ function Thumb({ url }: { url: string }) {
     };
   }, [url]);
   return src ? (
-    <img src={src} alt="" className="h-12 w-12 rounded-button object-cover" />
+    <img src={src} alt="" className="h-11 w-11 shrink-0 rounded-button object-cover" />
   ) : (
-    <span className="h-12 w-12 rounded-button bg-bg" />
+    <span className="h-11 w-11 shrink-0 rounded-button bg-surface" />
   );
 }
 
-/** US-PROF-003 · Vérification d'identité : pièces par étape, soumission, statut de validation. */
+type RowState = 'done' | 'todo' | 'retake';
+const CHIP: Record<RowState, string> = {
+  done: 'bg-primary-soft text-primary-dark',
+  todo: 'bg-surface text-ink-secondary',
+  retake: 'bg-destructive-soft text-destructive',
+};
+
+/**
+ * US-PROF-003 · Vérification d'identité.
+ * Accueil : pourquoi et ce qu'il faut, statut du dossier, étapes (fait / à faire / à reprendre).
+ * Chaque étape s'ouvre en parcours guidé plein écran (consignes, caméra avec gabarit, vérification).
+ */
 export function KycScreen() {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const kyc = useQuery({ queryKey: ['me', 'kyc'], queryFn: getKyc });
-  const [pending, setPending] = useState<KycDocType | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [captureFor, setCaptureFor] = useState<(typeof STEPS)[number] | null>(null);
+  const [active, setActive] = useState<KycDocType | null>(null);
+  // Photos reprises pendant cette visite (après un refus, elles ne sont plus « à reprendre »).
+  const [redone, setRedone] = useState<Set<KycDocType>>(() => new Set());
 
-  const upload = useMutation({
-    mutationFn: async ({ type, file }: { type: KycDocType; file: File }) =>
-      uploadKycDocument(type, await compressAvatar(file, 1280)),
-    onSettled: () => {
-      setPending(null);
-      void qc.invalidateQueries({ queryKey: ['me', 'kyc'] });
-    },
-  });
-  const remove = useMutation({
-    mutationFn: deleteKycDocument,
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['me', 'kyc'] }),
-  });
   const submit = useMutation({
     mutationFn: submitKyc,
     onSuccess: () => {
       toast(t('kyc.submitted'));
+      setRedone(new Set());
       void qc.invalidateQueries({ queryKey: ['me'] });
     },
+    onError: () => toast(t('kyc.submitFailed')),
   });
 
   if (!kyc.data) return <main className="h-full bg-surface" />;
   const d = kyc.data;
   const locked = d.status === 'pending' || d.status === 'approved';
-  const steps = STEPS.filter((s) => d.required.includes(s.type));
-  const done = (type: KycDocType) => d.documents.find((x) => x.type === type);
-  const complete = steps.every((s) => done(s.type));
+  const steps = KYC_STEPS.filter((s) => d.required.includes(s.type));
+  const docOf = (type: KycDocType) => d.documents.find((x) => x.type === type);
+  const retake = new Set(d.status === 'rejected' ? (d.retake ?? []) : []);
+  const stateOf = (type: KycDocType): RowState =>
+    retake.has(type) && !redone.has(type) ? 'retake' : docOf(type) ? 'done' : 'todo';
+  const next = steps.find((s) => stateOf(s.type) !== 'done');
+  const doneCount = steps.filter((s) => stateOf(s.type) === 'done').length;
+  const cap = formatFcfa(d.withdrawalCapFcfa ?? 100_000);
+
+  const finishStep = (type: KycDocType) => {
+    setRedone((r) => new Set(r).add(type));
+    void qc.invalidateQueries({ queryKey: ['me', 'kyc'] });
+    const after = steps.find(
+      (s) => s.type !== type && (retake.has(s.type) && !redone.has(s.type) ? true : !docOf(s.type)),
+    );
+    if (after) setActive(after.type);
+    else {
+      setActive(null);
+      toast(t('kyc.allReady'));
+    }
+  };
+
+  const activeStep = steps.find((s) => s.type === active);
+  if (activeStep)
+    return (
+      <KycStep
+        key={activeStep.type}
+        step={activeStep}
+        index={steps.indexOf(activeStep)}
+        total={steps.length}
+        retake={stateOf(activeStep.type) === 'retake'}
+        onDone={() => finishStep(activeStep.type)}
+        onClose={() => setActive(null)}
+      />
+    );
+
+  const intro =
+    d.status === 'approved'
+      ? t('kyc.approvedBody')
+      : d.status === 'pending'
+        ? t('kyc.pendingBody')
+        : t('kyc.introBody', { cap });
 
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-surface px-page safe-top safe-bottom">
-      <ScreenHeader title={t('kyc.title')} onBack={() => void navigate({ to: '/profile' })} />
-      <p className="mt-4 rounded-card bg-primary-soft px-4 py-3 text-body text-primary-dark">
-        {t('kyc.intro')}
-      </p>
+      <ScreenHeader
+        title={t('kyc.title')}
+        onBack={() => void navigate({ to: '/profile' })}
+        listen={[t('kyc.title'), intro, locked ? '' : t('kyc.needs')].join('. ')}
+      />
 
-      {d.status === 'rejected' && d.rejectionReason ? (
-        <p
-          className="mt-3 rounded-card bg-destructive-soft px-4 py-3 text-body text-destructive"
-          role="alert"
-        >
-          {t('kyc.rejected', { reason: d.rejectionReason })}
-        </p>
-      ) : null}
+      {d.status === 'approved' ? (
+        <section className="mt-4 rounded-card bg-primary-soft px-4 py-4">
+          <p className="text-title2 text-primary-dark">🏅 {t('kyc.approvedTitle')}</p>
+          <p className="mt-1 text-body text-primary-dark">{intro}</p>
+        </section>
+      ) : d.status === 'pending' ? (
+        <section className="mt-4 rounded-card bg-gold-soft px-4 py-4">
+          <p className="text-title2">🕒 {t('kyc.pendingTitle')}</p>
+          <p className="mt-1 text-body">{intro}</p>
+        </section>
+      ) : d.status === 'rejected' ? (
+        <section className="mt-4 rounded-card bg-destructive-soft px-4 py-4" role="alert">
+          <p className="text-title2 text-destructive">{t('kyc.rejectedTitle')}</p>
+          <p className="mt-1 text-body text-destructive">
+            {t('kyc.rejectedReason', { reason: d.rejectionReason ?? '' })}
+          </p>
+          <p className="mt-2 text-body">
+            {retake.size
+              ? t('kyc.rejectedRetake', {
+                  docs: [...retake].map((r) => t(`kyc.steps.${r}.short`)).join(', '),
+                })
+              : t('kyc.rejectedAny')}
+          </p>
+        </section>
+      ) : (
+        <section className="mt-4 rounded-card bg-primary-soft px-4 py-4 text-primary-dark">
+          <p className="text-title2">{t('kyc.introTitle')}</p>
+          <p className="mt-1 text-body">{intro}</p>
+          <p className="mt-3 text-body font-semibold">{t('kyc.needs')}</p>
+        </section>
+      )}
 
-      <ol className="mt-5 flex flex-col gap-3">
+      <div className="mt-6 flex items-baseline justify-between">
+        <h2 className="text-body font-bold">{t('kyc.stepsTitle')}</h2>
+        <span className="text-caption text-ink-secondary">
+          {t('kyc.progress', { done: doneCount, total: steps.length })}
+        </span>
+      </div>
+      <ol className="mt-3 flex flex-col gap-2">
         {steps.map((s, i) => {
-          const doc = done(s.type);
-          return (
-            <li key={s.type} className="flex items-center gap-3 rounded-card bg-bg px-4 py-3">
-              <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-xl"
-                aria-hidden
-              >
-                {doc ? '✅' : s.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-body font-semibold">
+          const doc = docOf(s.type);
+          const state = stateOf(s.type);
+          const content = (
+            <>
+              {doc && state === 'done' ? (
+                <Thumb url={doc.url} />
+              ) : (
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-surface text-xl"
+                  aria-hidden
+                >
+                  {s.icon}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold">
                   {i + 1}. {t(`kyc.steps.${s.type}.title`)}
-                </p>
-                <p className="text-caption text-ink-secondary">
-                  {doc ? t('kyc.done') : t(`kyc.steps.${s.type}.hint`)}
-                </p>
-              </div>
-              {doc ? (
-                <div className="flex items-center gap-2">
-                  <Thumb url={doc.url} />
-                  {!locked ? (
-                    <button
-                      type="button"
-                      aria-label={t('common.delete')}
-                      className="text-destructive"
-                      onClick={() => remove.mutate(doc.id)}
-                    >
-                      ✕
-                    </button>
-                  ) : null}
+                </span>
+                <span className="block text-caption text-ink-secondary">
+                  {state === 'done' && !locked
+                    ? t('kyc.tapToReplace')
+                    : t(`kyc.steps.${s.type}.hint`)}
+                </span>
+              </span>
+              <span className={`shrink-0 rounded-pill px-2.5 py-1 text-badge ${CHIP[state]}`}>
+                {t(`kyc.state.${state}`)}
+              </span>
+              {!locked ? (
+                <span className="shrink-0 text-ink-secondary" aria-hidden>
+                  ›
+                </span>
+              ) : null}
+            </>
+          );
+          return (
+            <li key={s.type}>
+              {locked ? (
+                <div className="flex items-center gap-3 rounded-card bg-bg px-3 py-3">
+                  {content}
                 </div>
-              ) : !locked ? (
+              ) : (
                 <button
                   type="button"
-                  className="rounded-pill bg-primary px-3 py-2 text-caption font-bold text-white disabled:opacity-50"
-                  disabled={pending !== null}
-                  onClick={() => {
-                    setCaptureFor(s);
-                    setTimeout(() => fileRef.current?.click(), 0);
-                  }}
+                  onClick={() => setActive(s.type)}
+                  className="flex w-full items-center gap-3 rounded-card bg-bg px-3 py-3 text-left active:bg-primary-soft"
                 >
-                  {pending === s.type ? '…' : t('kyc.take')}
+                  {content}
                 </button>
-              ) : null}
+              )}
             </li>
           );
         })}
-        <li className="flex items-center gap-3 rounded-card bg-bg px-4 py-3">
+        <li className="flex items-center gap-3 rounded-card bg-bg px-3 py-3">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-surface text-xl"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-surface text-xl"
             aria-hidden
           >
             {d.status === 'approved' ? '🏅' : '🕒'}
           </span>
-          <div className="flex-1">
-            <p className="text-body font-semibold">
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-semibold">
               {steps.length + 1}. {t('kyc.validation')}
-            </p>
-            <p className="text-caption text-ink-secondary">{t('kyc.validationHint')}</p>
-          </div>
+            </span>
+            <span className="block text-caption text-ink-secondary">{t('kyc.validationHint')}</span>
+          </span>
           <span
-            className={`rounded-pill px-2.5 py-1 text-badge ${d.status === 'approved' ? 'bg-primary text-white' : d.status === 'pending' ? 'bg-gold-soft text-ink' : 'bg-surface text-ink-secondary'}`}
+            className={`shrink-0 rounded-pill px-2.5 py-1 text-badge ${d.status === 'approved' ? 'bg-primary text-white' : d.status === 'pending' ? 'bg-gold-soft text-ink' : d.status === 'rejected' ? 'bg-destructive-soft text-destructive' : 'bg-surface text-ink-secondary'}`}
           >
             {t(`kyc.status.${d.status}`)}
           </span>
         </li>
       </ol>
 
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        capture={captureFor?.capture}
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f && captureFor) {
-            setPending(captureFor.type);
-            upload.mutate({ type: captureFor.type, file: f });
-          }
-          e.target.value = '';
-        }}
-      />
+      {!locked ? (
+        <p className="mt-4 text-caption text-ink-secondary">🔒 {t('kyc.privacy')}</p>
+      ) : null}
 
       <div className="mt-auto pt-5">
         {!locked ? (
-          <Button
-            icon="✓"
-            disabled={!complete}
-            loading={submit.isPending}
-            onClick={() => submit.mutate()}
-          >
-            {t('kyc.submit')}
-          </Button>
+          next ? (
+            <Button icon="📷" onClick={() => setActive(next.type)}>
+              {t(ctaKey(next.type, stateOf, doneCount))}
+            </Button>
+          ) : (
+            <Button icon="✓" loading={submit.isPending} onClick={() => submit.mutate()}>
+              {t('kyc.submit')}
+            </Button>
+          )
         ) : null}
       </div>
     </main>
   );
+}
+
+function ctaKey(type: KycDocType, stateOf: (t: KycDocType) => RowState, doneCount: number) {
+  if (stateOf(type) === 'retake') return 'kyc.cta.retake';
+  return doneCount === 0 ? 'kyc.cta.start' : 'kyc.cta.continue';
 }

@@ -43,12 +43,13 @@ function multipart(
 }
 
 describe('Profil & paramètres (US-PROF-001..006)', () => {
+  const repo = new MemoryUsersRepo();
   const appP = buildApp({
     env,
     logger: false,
     otpStore: new MemoryOtpStore(),
     sms: { send: async () => {} },
-    usersRepo: new MemoryUsersRepo(),
+    usersRepo: repo,
     storage: new MemoryStorage(),
     sessionStore: new MemorySessionStore(),
   });
@@ -156,6 +157,40 @@ describe('Profil & paramètres (US-PROF-001..006)', () => {
       headers: auth,
     });
     expect(locked.statusCode).toBe(409);
+  });
+
+  it('garde le motif de refus pendant la reprise et indique les photos à refaire (PROF-003)', async () => {
+    const app = await appP;
+    const me = await app.inject({ method: 'GET', url: '/v1/me', headers: auth });
+    await repo.update(me.json().id, {
+      kycStatus: 'rejected',
+      kycRejectionReason: 'Photo illisible ou floue — reflet sur la carte',
+    });
+    const before = await app.inject({ method: 'GET', url: '/v1/me/kyc', headers: auth });
+    expect(before.json()).toMatchObject({
+      status: 'rejected',
+      rejectionCode: 'illisible',
+      retake: ['cni_front', 'cni_back'],
+      withdrawalCapFcfa: 100_000,
+    });
+    const png = Buffer.from('89504e470d0a1a0a', 'hex');
+    const m = multipart({ type: 'cni_front' }, { name: 'a.png', type: 'image/png', data: png });
+    const up = await app.inject({
+      method: 'POST',
+      url: '/v1/me/kyc/documents',
+      headers: { ...auth, 'content-type': m.type },
+      payload: m.body,
+    });
+    expect(up.statusCode).toBe(201);
+    const after = await app.inject({ method: 'GET', url: '/v1/me/kyc', headers: auth });
+    expect(after.json()).toMatchObject({
+      status: 'rejected',
+      rejectionReason: 'Photo illisible ou floue — reflet sur la carte',
+    });
+    const resubmit = await app.inject({ method: 'POST', url: '/v1/me/kyc/submit', headers: auth });
+    expect(resubmit.json()).toEqual({ status: 'pending' });
+    const pending = await app.inject({ method: 'GET', url: '/v1/me/kyc', headers: auth });
+    expect(pending.json()).toMatchObject({ rejectionReason: null, retake: [] });
   });
 
   it('exporte les données et programme la suppression avec rétractation (PROF-006)', async () => {

@@ -4,6 +4,7 @@ import {
   staffRoleOf,
   type PlatformSettings,
 } from '@bazila/shared';
+import { KYC_REASON_LABEL, KYC_REJECT_REASONS } from '../kyc/reasons.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getAuth } from '../auth/guards.js';
@@ -33,23 +34,6 @@ export interface AdminRoutesOptions {
   notify: Notifier;
   jwtSecret: string;
 }
-
-export const KYC_REJECT_REASONS = [
-  'illisible',
-  'non_conforme',
-  'selfie_mismatch',
-  'expire',
-  'incomplet',
-  'autre',
-] as const;
-const REASON_LABEL: Record<(typeof KYC_REJECT_REASONS)[number], string> = {
-  illisible: 'Photo illisible ou floue',
-  non_conforme: 'Pièce non conforme',
-  selfie_mismatch: 'Le selfie ne correspond pas à la pièce',
-  expire: 'Pièce expirée',
-  incomplet: 'Dossier incomplet',
-  autre: 'Autre motif',
-};
 
 const userSummary = (u: UserRecord) => ({
   id: u.id,
@@ -333,7 +317,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         user: userSummary(u),
         documents: docs.map(kycDocDto),
         history: history.filter((h) => h.action.startsWith('kyc_')).map(auditDto),
-        reasons: KYC_REJECT_REASONS.map((r) => ({ code: r, label: REASON_LABEL[r] })),
+        reasons: KYC_REJECT_REASONS.map((r) => ({ code: r, label: KYC_REASON_LABEL[r] })),
       };
     },
   );
@@ -410,8 +394,8 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       if (!u) return reply.code(404).send({ error: 'not_found' });
       if (u.kycStatus !== 'pending') return reply.code(409).send({ error: 'not_pending' });
       const reason = req.body.details
-        ? `${REASON_LABEL[req.body.reason]} — ${req.body.details}`
-        : REASON_LABEL[req.body.reason];
+        ? `${KYC_REASON_LABEL[req.body.reason]} — ${req.body.details}`
+        : KYC_REASON_LABEL[req.body.reason];
       const updated = await opts.users.update(u.id, {
         kycStatus: 'rejected',
         kycRejectionReason: reason,
