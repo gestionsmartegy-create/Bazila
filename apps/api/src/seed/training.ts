@@ -23,6 +23,7 @@ import {
   disputes,
   franchiseRequests,
   kioskChecks,
+  kioskStock,
   kiosks,
   kycDocuments,
   orderEvents,
@@ -316,6 +317,99 @@ for (const k of TRAINING_KIOSKS) {
     ? (await db.update(kiosks).set(values).where(eq(kiosks.id, existing.id)), existing.id)
     : (await db.insert(kiosks).values(values).returning({ id: kiosks.id }))[0]!.id;
   await setChecks(id, k.status);
+}
+
+// ---------- NINEA, stocks des kiosques, récoltes et promotions (rejoué à chaque seed)
+
+{
+  const all = await db.select().from(kiosks).orderBy(kiosks.name);
+  // NINEA : tous les kiosques ouverts ou en audit ; parmi les dossiers à valider, un seul l'a fourni
+  let waiting = 0;
+  for (const [i, k] of all.entries()) {
+    const has = k.networkStatus !== 'a_valider' || waiting++ === 0;
+    await db
+      .update(kiosks)
+      .set({ ninea: has ? `${String(4512300 + i * 137).padStart(7, '0')} 2G3` : null })
+      .where(eq(kiosks.id, k.id));
+  }
+  // Stock : huit produits de référence, avec des scénarios d'alerte voulus pour la formation
+  const REF = [
+    { key: 'tomates', productName: 'Tomates', category: 'legumes', price: 450 },
+    { key: 'oignons', productName: 'Oignons', category: 'legumes', price: 350 },
+    { key: 'pommes', productName: 'Pommes de terre', category: 'tubercules', price: 400 },
+    { key: 'mangues', productName: 'Mangues', category: 'fruits', price: 600 },
+    { key: 'gombo', productName: 'Gombo', category: 'legumes', price: 700 },
+    { key: 'arachides', productName: 'Arachides', category: 'legumineuses', price: 900 },
+    { key: 'mil', productName: 'Mil', category: 'cereales', price: 300 },
+    { key: 'piment', productName: 'Piment', category: 'epices', price: 1500 },
+  ] as const;
+  const PERISHABLE = new Set(['legumes', 'fruits', 'tubercules']);
+  const live = all.filter(
+    (k) => k.networkStatus === 'actif' || k.networkStatus === 'sous_surveillance',
+  );
+  for (const [i, k] of live.entries()) {
+    for (const [j, r] of REF.entries()) {
+      let stockKg = 25 + ((i * 37 + j * 53) % 160);
+      let harvestedDaysAgo = PERISHABLE.has(r.category) ? 1 + ((i + j) % 3) : null;
+      // Scénarios : rupture, sous le seuil, lot hors délai, lot à écouler sous 48 h
+      if (i === 0 && r.key === 'tomates') stockKg = 0;
+      if (i === 0 && r.key === 'oignons') stockKg = 12;
+      if (i === 0 && r.key === 'mangues') harvestedDaysAgo = 7;
+      if (i === 1 && r.key === 'gombo') harvestedDaysAgo = 6;
+      if (i === 2 && r.key === 'mil') stockKg = 0;
+      if (i === 3 && r.key === 'piment') stockKg = 6;
+      if (i === 4 && r.key === 'pommes') harvestedDaysAgo = 23;
+      const values = {
+        kioskId: k.id,
+        key: r.key,
+        productName: r.productName,
+        category: r.category,
+        stockKg,
+        capacityKg: 200,
+        minKg: r.key === 'piment' ? 10 : 20,
+        harvestedAt:
+          harvestedDaysAgo !== null && stockKg > 0 ? new Date(NOW - harvestedDaysAgo * DAY) : null,
+        sellWithinDays: null,
+        alertedAt: null,
+        lastPricePerKg: r.price,
+        updatedAt: new Date(NOW - ((i + j) % 6) * HOUR),
+      };
+      await db
+        .insert(kioskStock)
+        .values(values)
+        .onConflictDoUpdate({ target: [kioskStock.kioskId, kioskStock.key], set: values });
+    }
+  }
+  // Récolte des produits périssables en vente, et quatre invendus bradés
+  const selling = await db
+    .select({
+      id: products.id,
+      category: products.category,
+      price: products.pricePerKg,
+      kyc: users.kycStatus,
+    })
+    .from(products)
+    .innerJoin(users, eq(users.id, products.producerId))
+    .where(eq(products.status, 'active'))
+    .orderBy(products.name);
+  const NOTES = ['Récolte abondante', 'Fin de saison', 'Lot à écouler rapidement', null];
+  let promos = 0;
+  for (const [i, pr] of selling.entries()) {
+    const perishable = PERISHABLE.has(pr.category);
+    const promo = perishable && pr.kyc === 'approved' && promos < 4 && i % 2 === 0;
+    const pct = [25, 30, 20, 35][promos] ?? 25;
+    await db
+      .update(products)
+      .set({
+        harvestedAt: perishable ? new Date(NOW - (1 + (i % 4)) * DAY) : null,
+        promoPricePerKg: promo ? Math.round((pr.price * (100 - pct)) / 100 / 5) * 5 : null,
+        promoUntil: promo ? new Date(NOW + (2 + promos) * DAY) : null,
+        promoNote: promo ? NOTES[promos] : null,
+      })
+      .where(eq(products.id, pr.id));
+    if (promo) promos++;
+  }
+  console.log(`seed formation : stocks de ${live.length} kiosques, ${promos} promotions.`);
 }
 
 // ---------- Activité (une seule fois)

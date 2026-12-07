@@ -46,6 +46,7 @@ const kiosk = {
 const franchiseRepo = new MemoryFranchiseRepo([{ ...kiosk, franchiseeId: null }]);
 const kioskRepo = new MemoryKioskRepo();
 const sent: string[] = [];
+const notifications = new MemoryNotificationsRepo();
 
 describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/007)', () => {
   const appP = buildApp({
@@ -62,7 +63,7 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
     franchiseRepo,
     kioskRepo,
     ordersRepo: new MemoryOrdersRepo(),
-    notificationsRepo: new MemoryNotificationsRepo(),
+    notificationsRepo: notifications,
   });
   let franchise: Record<string, string> = {},
     producer: Record<string, string> = {};
@@ -186,7 +187,13 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
       method: 'POST',
       url: '/v1/me/franchise/stock',
       headers: franchise,
-      payload: { productName: 'Oignons', category: 'legumes', stockKg: 10, capacityKg: 100 },
+      payload: {
+        productName: 'Oignons',
+        category: 'legumes',
+        stockKg: 10,
+        capacityKg: 100,
+        minKg: 5,
+      },
     });
     expect(add.json()).toMatchObject({ key: 'oignons', stockKg: 10, level: 'low', missingKg: 90 });
     expect(
@@ -208,7 +215,11 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
           payload: { deltaKg: -6, note: 'Casse pendant le transport' },
         })
       ).json(),
-    ).toMatchObject({ stockKg: 4, level: 'critical' });
+    ).toMatchObject({
+      stockKg: 4,
+      level: 'critical',
+      alerts: [{ kind: 'below_min', message: 'Oignons : 4 kg, sous le seuil de 5 kg' }],
+    });
     expect(
       (
         await app.inject({
@@ -302,5 +313,114 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
         })
       ).json().revenueFcfa,
     ).toBe(0);
+  });
+
+  it('périssables : date de récolte, délai par catégorie, alerte automatique sous le seuil', async () => {
+    const app = await appP;
+    const day = 86_400_000;
+    const add = await app.inject({
+      method: 'POST',
+      url: '/v1/me/franchise/stock',
+      headers: franchise,
+      payload: {
+        productName: 'Gombo',
+        category: 'legumes',
+        stockKg: 30,
+        capacityKg: 60,
+        minKg: 10,
+        harvestedAt: new Date(Date.now() - 8 * day).toISOString(),
+      },
+    });
+    expect(add.statusCode).toBe(201);
+    expect(add.json()).toMatchObject({ freshness: 'overdue', level: 'ok' });
+    expect(add.json().alerts[0].kind).toBe('overdue');
+    // Délai propre au produit : 10 jours → à écouler bientôt
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: '/v1/me/franchise/stock/gombo',
+      headers: franchise,
+      payload: { sellWithinDays: 10 },
+    });
+    expect(patched.json()).toMatchObject({ freshness: 'soon', daysLeft: 2 });
+    // Passage sous le seuil : une seule notification, réarmée quand le stock remonte
+    const before = notifications.rows.length;
+    const sell = (qtyKg: number) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/me/franchise/sales',
+        headers: franchise,
+        payload: { items: [{ key: 'gombo', qtyKg, pricePerKg: 600 }], method: 'cash' },
+      });
+    await sell(22);
+    await sell(2);
+    const alerts = notifications.rows.slice(before);
+    expect(alerts.map((n) => n.title)).toEqual(['Stock sous le seuil']);
+    expect(alerts[0]!.body).toContain('Gombo : 8 kg');
+    const refill = await app.inject({
+      method: 'POST',
+      url: '/v1/me/franchise/stock/gombo/adjust',
+      headers: franchise,
+      payload: {
+        deltaKg: 40,
+        note: 'Réception du producteur',
+        harvestedAt: new Date().toISOString(),
+      },
+    });
+    // Le lot le plus ancien reste la référence tant qu'il reste du stock
+    expect(new Date(refill.json().harvestedAt).getTime()).toBeLessThan(Date.now() - 7 * day);
+    expect(kioskRepo.movements.at(-1)!.reason).toBe('reception');
+    await sell(40);
+    expect(notifications.rows.slice(before).length).toBe(2);
+  });
+
+  it('promotions : le producteur brade un invendu, mis en avant et appliqué au panier', async () => {
+    const app = await appP;
+    const promo = (payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/me/producer/products/p1/promotion',
+        headers: producer,
+        payload,
+      });
+    expect((await promo({ pricePerKg: 400, days: 3 })).json().error).toBe('not_a_discount');
+    expect((await promo({ pricePerKg: 100, days: 3 })).json().error).toBe('discount_too_deep');
+    expect((await promo({ pricePerKg: 300, days: 30 })).statusCode).toBe(400);
+    const ok = await promo({ pricePerKg: 300, days: 3, note: 'Récolte abondante' });
+    expect(ok.json().promo).toMatchObject({
+      pricePerKg: 300,
+      regularPricePerKg: 400,
+      discountPct: 25,
+      note: 'Récolte abondante',
+    });
+    const list = (await app.inject({ method: 'GET', url: '/v1/catalog/promotions' })).json();
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ id: 'p1', pricePerKg: 300, promo: { discountPct: 25 } });
+    // Le panier applique le prix bradé
+    const onb = await signOnboardingToken(
+      { phone: '+221778000009', isNewUser: true },
+      env.JWT_SECRET,
+    );
+    const buyer = await app.inject({
+      method: 'POST',
+      url: '/v1/register',
+      headers: { authorization: `Bearer ${onb}` },
+      payload: { firstName: 'Fatou', lastName: 'Test', language: 'fr', role: 'acheteur' },
+    });
+    const cart = await app.inject({
+      method: 'PUT',
+      url: '/v1/me/cart/items/p1',
+      headers: { authorization: `Bearer ${buyer.json().accessToken}` },
+      payload: { qtyKg: 5 },
+    });
+    expect(cart.json().summary.subtotal).toBe(1500);
+    // Fin de la promotion
+    await app.inject({
+      method: 'DELETE',
+      url: '/v1/me/producer/products/p1/promotion',
+      headers: producer,
+    });
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/catalog/promotions' })).json().items,
+    ).toHaveLength(0);
   });
 });

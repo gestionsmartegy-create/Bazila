@@ -31,6 +31,7 @@ export class DrizzleKioskNetworkRepo implements KioskNetworkRepo {
       activatedAt: r.activatedAt,
       followUpUntil: r.followUpUntil,
       surveillanceReason: r.surveillanceReason,
+      ninea: r.ninea,
       createdAt: r.createdAt,
       checks: checks
         .filter((c) => c.kioskId === r.id)

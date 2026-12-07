@@ -13,6 +13,7 @@ import {
   type TicketDto,
 } from '../lib/admin-api';
 import { useCan, useMe } from '../lib/auth';
+import { UserPanel } from './Users';
 import { ago } from '../lib/format';
 import {
   Badge,
@@ -50,6 +51,8 @@ export function Support() {
   const q = useQuery({ queryKey: ['support'], queryFn: getSupport });
   const [creating, setCreating] = useState(false);
   const [ticket, setTicket] = useState<TicketDto | null>(null);
+  // Fiche de la personne ; en venant d'un ticket, la fermer ramène au ticket
+  const [person, setPerson] = useState<{ id: string; from?: TicketDto } | null>(null);
   const d = q.data;
   const refresh = () =>
     Promise.all([
@@ -121,7 +124,13 @@ export function Support() {
                     <p className="font-medium">{t.reference}</p>
                     <p className="text-ink-muted">{ago(t.createdAt)}</p>
                   </td>
-                  <td>{t.user?.name ?? t.contactPhone ?? '—'}</td>
+                  <td>
+                    {t.user ? (
+                      <PersonLink name={t.user.name} onOpen={() => setPerson({ id: t.user!.id })} />
+                    ) : (
+                      (t.contactPhone ?? '—')
+                    )}
+                  </td>
                   <td className="max-w-[260px]">{t.request}</td>
                   <td>{CONTROL[t.control]}</td>
                   <td>
@@ -164,7 +173,8 @@ export function Support() {
             {d?.recoveries.map((r) => (
               <li key={r.id} className="rounded-card border border-line p-3">
                 <p className="font-medium">
-                  {r.user.name} → {r.newPhone}
+                  <PersonLink name={r.user.name} onOpen={() => setPerson({ id: r.user.id })} /> →{' '}
+                  {r.newPhone}
                 </p>
                 <p className="text-table">
                   {r.reason} · préparé par {r.requestedBy}, {ago(r.createdAt)}
@@ -192,7 +202,26 @@ export function Support() {
         </Card>
       </div>
       {creating && <CreateTicket onClose={() => setCreating(false)} onDone={refresh} />}
-      {ticket && <TicketPanel t={ticket} onClose={() => setTicket(null)} onDone={refresh} />}
+      {ticket && (
+        <TicketPanel
+          t={ticket}
+          onClose={() => setTicket(null)}
+          onDone={refresh}
+          onPerson={(id) => {
+            setPerson({ id, from: ticket });
+            setTicket(null);
+          }}
+        />
+      )}
+      {person && (
+        <UserPanel
+          id={person.id}
+          onClose={() => {
+            if (person.from) setTicket(person.from);
+            setPerson(null);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -293,10 +322,12 @@ function TicketPanel({
   t,
   onClose,
   onDone,
+  onPerson,
 }: {
   t: TicketDto;
   onClose: () => void;
   onDone: () => Promise<unknown>;
+  onPerson: (userId: string) => void;
 }) {
   const toast = useToast();
   const can = useCan();
@@ -347,9 +378,13 @@ function TicketPanel({
     >
       <div className="flex flex-col gap-4 pb-2 text-body">
         <p>
-          {t.user
-            ? `${t.user.name} · ${t.user.phone}`
-            : `Contact : ${t.contactPhone ?? '—'} (aucun compte BAZILA)`}{' '}
+          {t.user ? (
+            <>
+              <PersonLink name={t.user.name} onOpen={() => onPerson(t.user!.id)} /> · {t.user.phone}
+            </>
+          ) : (
+            `Contact : ${t.contactPhone ?? '—'} (aucun compte BAZILA)`
+          )}{' '}
           · {CONTROL[t.control]}
         </p>
         {uid && can('support.account_actions') && (
@@ -458,6 +493,19 @@ function Action({
       <span className="font-medium">{title}</span>
       <span className="text-table">{text}</span>
       <Badge tone="lavender">{badge}</Badge>
+    </button>
+  );
+}
+
+/** Nom cliquable : ouvre la fiche de la personne (le Super Admin y voit la fiche confidentielle). */
+function PersonLink({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="text-left font-medium underline decoration-line underline-offset-4 transition-colors hover:decoration-ink"
+    >
+      {name}
     </button>
   );
 }

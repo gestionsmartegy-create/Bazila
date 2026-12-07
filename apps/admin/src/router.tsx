@@ -4,6 +4,8 @@ import { LoginScreen } from './auth/LoginScreen';
 import { Shell } from './layout/Shell';
 import { useToken } from './lib/auth';
 import { Access } from './screens/Access';
+import { Promotions } from './screens/Promotions';
+import { Stocks } from './screens/Stocks';
 import { Kiosks } from './screens/Kiosks';
 import { Finance } from './screens/Finance';
 import { Payouts } from './screens/Payouts';
@@ -55,6 +57,8 @@ const m11 = [
   createRoute({ getParentRoute: () => shell, path: '/paiements', component: Payouts }),
   createRoute({ getParentRoute: () => shell, path: '/finance', component: Finance }),
   createRoute({ getParentRoute: () => shell, path: '/kiosques', component: Kiosks }),
+  createRoute({ getParentRoute: () => shell, path: '/stocks', component: Stocks }),
+  createRoute({ getParentRoute: () => shell, path: '/promotions', component: Promotions }),
   createRoute({ getParentRoute: () => shell, path: '/support', component: Support }),
   createRoute({ getParentRoute: () => shell, path: '/acces', component: Access }),
   createRoute({ getParentRoute: () => shell, path: '/securite', component: Security }),

@@ -1,5 +1,6 @@
 import type { ProductCategory } from '@bazila/shared';
 import { api } from './api.js';
+import type { Promo } from './promo.js';
 import { getAccessToken } from './session.js';
 
 const auth = () => ({ Authorization: `Bearer ${getAccessToken() ?? ''}` });
@@ -23,6 +24,10 @@ export interface MyProduct {
   ratingAvg: number | null;
   ratingCount: number;
   offersCount: number;
+  /** Date de récolte du lot en vente (AAAA-MM-JJ…), ou null. */
+  harvestedAt: string | null;
+  /** Promotion en cours ; `pricePerKg` reste le prix catalogue. */
+  promo: Promo | null;
   createdAt: string;
 }
 export interface Dashboard {
@@ -71,6 +76,7 @@ export const patchProduct = (
       | 'minOrderKg'
       | 'deliveryAvailable'
       | 'pickupAvailable'
+      | 'harvestedAt'
     >
   >,
 ) => api<MyProduct>(`${P}/products/${id}`, { method: 'PATCH', json: body, headers: auth() });
@@ -102,3 +108,9 @@ export const archiveProduct = (id: string) =>
 export const republishProduct = (id: string) =>
   api<MyProduct>(`${P}/products/${id}/republish`, { method: 'POST', headers: auth() });
 export const photoSrc = (url: string) => `${base()}${url}`;
+export const startPromotion = (
+  id: string,
+  body: { pricePerKg: number; days: number; note?: string },
+) => api<MyProduct>(`${P}/products/${id}/promotion`, { json: body, headers: auth() });
+export const stopPromotion = (id: string) =>
+  api<MyProduct>(`${P}/products/${id}/promotion`, { method: 'DELETE', headers: auth() });

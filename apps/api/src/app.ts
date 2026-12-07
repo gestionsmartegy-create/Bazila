@@ -369,12 +369,15 @@ export async function buildApp({
       const k = await franchiseStore.kioskOf(order.buyerId);
       if (!k) return;
       for (const it of items) {
+        // Date de récolte indiquée par le producteur : suit le lot jusqu'au kiosque
+        const product = it.productId ? await catalog.findById(it.productId) : null;
         await kioskStore.upsertStock(k.id, {
           key: stockKey(it.productName),
           productName: it.productName.split(' ')[0] ?? it.productName,
           category: it.category,
           deltaKg: it.qtyKg,
           lastPricePerKg: it.unitPricePerKg,
+          harvestedAt: product?.harvestedAt ?? null,
         });
         await kioskStore.addMovement({
           kioskId: k.id,
@@ -451,6 +454,7 @@ export async function buildApp({
     users,
     settings,
     sms: smsProvider,
+    notify,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(disputesRoutes, {
@@ -473,6 +477,7 @@ export async function buildApp({
     sessions,
     producer,
     offers: offersStore,
+    cart,
     settings,
     storage: objectStorage,
     notify,
@@ -534,6 +539,8 @@ export async function buildApp({
     withdrawals: withdrawalsStore,
     network: networkStore,
     kiosk: kioskStore,
+    catalog,
+    producer,
     support: supportStore,
     notify,
     sms: smsProvider,

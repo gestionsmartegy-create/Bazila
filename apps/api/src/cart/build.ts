@@ -1,4 +1,5 @@
 import type { Address, CartRepo, Kiosk } from './repo.js';
+import { effectivePrice } from '../catalog/promo.js';
 import { distanceKm } from './repo.js';
 import type { CatalogRepo } from '../catalog/repo.js';
 import { toCard } from '../routes/catalog.js';
@@ -35,7 +36,7 @@ export async function buildCart(deps: CartDeps, userId: string) {
       it.negotiatedPricePerKg && it.negotiatedUntil && it.negotiatedUntil > new Date()
         ? it.negotiatedPricePerKg
         : null;
-    const unitPricePerKg = negotiated ?? p.pricePerKg;
+    const unitPricePerKg = negotiated ?? effectivePrice(p);
     const lineTotal = qty * unitPricePerKg;
     subtotal += lineTotal;
     lines.push({

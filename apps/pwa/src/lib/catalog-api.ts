@@ -1,5 +1,6 @@
 import type { ProductCategory, Region } from '@bazila/shared';
 import { api } from './api.js';
+import type { Promo } from './promo.js';
 import { getAccessToken } from './session.js';
 
 const auth = () => (getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : {});
@@ -8,7 +9,11 @@ export interface ProductCard {
   id: string;
   name: string;
   category: ProductCategory;
+  /** Prix payé : prix bradé pendant une promotion. */
   pricePerKg: number;
+  /** Promotion en cours (`regularPricePerKg` = ancien prix), ou null. */
+  promo?: Promo | null;
+  harvestedAt?: string | null;
   quantityKg: number;
   available: boolean;
   region: Region | null;
@@ -73,6 +78,9 @@ export const searchProducts = (f: CatalogFilters, offset = 0, limit = 20) =>
   );
 export const countProducts = (f: CatalogFilters) =>
   api<{ total: number }>(`/v1/catalog/products/count?${toQuery(f)}`);
+/** Promotions en cours, mises en avant à l'ouverture de l'application. */
+export const getPromotions = () =>
+  api<{ items: ProductCard[] }>('/v1/catalog/promotions', { headers: auth() });
 export const getCategories = () =>
   api<{ key: ProductCategory; count: number }[]>('/v1/catalog/categories');
 export const getProduct = (id: string) =>

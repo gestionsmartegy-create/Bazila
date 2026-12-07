@@ -196,6 +196,46 @@ export interface UserDetail {
   }[];
   purchases: { orders: number; totalFcfa: number; lastAt: string | null };
   history: AuditDto[];
+  viewerRole: 'super_admin' | 'admin' | 'support';
+  /** Fiche confidentielle : présente seulement pour le Super Admin. */
+  confidential: UserConfidential | null;
+}
+export interface UserConfidential {
+  phone: string;
+  email: string | null;
+  department: string | null;
+  surfaceHa: number | null;
+  profileVisibility: 'all' | 'verified';
+  locationSharing: 'region' | 'none';
+  deletionRequestedAt: string | null;
+  hasPin: boolean;
+  addresses: {
+    id: string;
+    label: string;
+    line: string;
+    landmark: string | null;
+    contactPhone: string | null;
+    isDefault: boolean;
+  }[];
+  payoutDestinations: { kind: string; phone: string; count: number; lastAt: string }[];
+  recentOrders: {
+    id: string;
+    reference: string;
+    side: 'achat' | 'vente';
+    totalFcfa: number;
+    status: string;
+    createdAt: string;
+  }[];
+  disputes: {
+    id: string;
+    reference: string;
+    type: string;
+    status: string;
+    refundFcfa: number;
+    createdAt: string;
+  }[];
+  kycDocuments: { id: string; type: string; url: string; createdAt: string }[];
+  kiosk: { id: string; name: string; address: string } | null;
 }
 export const getUser = (id: string) => api<UserDetail>(`${A}/users/${id}`);
 export const suspendUser = (id: string, reason?: string) =>
@@ -447,6 +487,7 @@ export interface NetworkKiosk {
   surveillanceReason: string | null;
   checks: KioskCheck[];
   currentControl: string;
+  ninea: string | null;
   canActivate: boolean;
   updatedAt: string;
 }
@@ -467,10 +508,11 @@ export interface KioskList {
   coverage: { region: string; active: number; total: number }[];
   blockers: { kioskId: string; label: string; detail: string }[];
 }
-export const getKiosks = (tab?: KioskStatus, q?: string) => {
+export const getKiosks = (tab?: KioskStatus, q?: string, region?: string) => {
   const qs = new URLSearchParams();
   if (tab) qs.set('tab', tab);
   if (q) qs.set('q', q);
+  if (region) qs.set('region', region);
   return api<KioskList>(`${A}/kiosks?${qs}`);
 };
 export const createKiosk = (b: {
@@ -479,7 +521,102 @@ export const createKiosk = (b: {
   region: string;
   commune?: string;
   operatorPhone?: string;
+  ninea?: string;
 }) => api<NetworkKiosk>(`${A}/kiosks`, { json: b });
+export const setKioskNinea = (id: string, ninea: string) =>
+  api<NetworkKiosk>(`${A}/kiosks/${id}/ninea`, { method: 'PATCH', json: { ninea } });
+
+// ---------- Stocks du réseau
+
+export type StockLevel = 'ok' | 'low' | 'critical' | 'out';
+export type StockAlertKind = 'out' | 'below_min' | 'overdue' | 'sell_soon';
+export interface StockLineDto {
+  key: string;
+  productName: string;
+  category: string;
+  stockKg: number;
+  capacityKg: number;
+  minKg: number;
+  lastPricePerKg: number | null;
+  level: StockLevel;
+  harvestedAt: string | null;
+  sellWithinDays: number | null;
+  sellBy: string | null;
+  freshness: 'fresh' | 'soon' | 'overdue' | null;
+  daysLeft: number | null;
+  alerts: { kind: StockAlertKind; message: string }[];
+  updatedAt: string;
+}
+export interface NetworkStock {
+  summary: {
+    kiosks: number;
+    totalKg: number;
+    out: number;
+    belowMin: number;
+    overdue: number;
+    sellSoon: number;
+  };
+  alerts: {
+    kioskId: string;
+    kioskName: string;
+    region: string | null;
+    key: string;
+    productName: string;
+    stockKg: number;
+    minKg: number;
+    kind: StockAlertKind;
+    message: string;
+  }[];
+  products: {
+    key: string;
+    productName: string;
+    category: string;
+    totalKg: number;
+    kiosks: number;
+  }[];
+  kiosks: {
+    id: string;
+    name: string;
+    region: string | null;
+    commune: string | null;
+    status: KioskStatus;
+    totalKg: number;
+    alertCount: number;
+    lines: StockLineDto[];
+  }[];
+  options: { id: string; name: string; region: string | null }[];
+}
+export const getStocks = (f: { kioskId?: string; region?: string; q?: string }) => {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
+  return api<NetworkStock>(`${A}/stocks?${qs}`);
+};
+export const setStockRules = (
+  kioskId: string,
+  key: string,
+  b: { minKg?: number; sellWithinDays?: number | null },
+) => api<StockLineDto>(`${A}/kiosks/${kioskId}/stock/${key}`, { method: 'PATCH', json: b });
+
+// ---------- Promotions
+
+export interface PromotionDto {
+  id: string;
+  name: string;
+  category: string;
+  quantityKg: number;
+  harvestedAt: string | null;
+  producer: { id: string; name: string; region: string | null };
+  promo: {
+    pricePerKg: number;
+    regularPricePerKg: number;
+    discountPct: number;
+    until: string;
+    note: string | null;
+  } | null;
+}
+export const getPromotions = () => api<{ items: PromotionDto[] }>(`${A}/promotions`);
+export const stopPromotion = (productId: string, reason: string) =>
+  api<{ ok: true }>(`${A}/promotions/${productId}/stop`, { json: { reason } });
 export const setKioskCheck = (id: string, step: string, state: string, note?: string) =>
   api<NetworkKiosk>(`${A}/kiosks/${id}/checks/${step}`, {
     json: note ? { state, note } : { state },

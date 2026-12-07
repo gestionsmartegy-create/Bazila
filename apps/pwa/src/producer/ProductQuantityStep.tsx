@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { getMyProduct, patchProduct, suggestPrice } from '../lib/producer-api.js';
+import { todayIso } from '../lib/promo.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 const QTY_SHORTCUTS = [10, 50, 100, 500];
@@ -28,6 +29,8 @@ export function ProductQuantityStep() {
   });
   const [qty, setQty] = useState(0);
   const [price, setPrice] = useState(0);
+  /** Date de récolte (AAAA-MM-JJ), vide si non renseignée. */
+  const [harvest, setHarvest] = useState('');
   const [priceMode, setPriceMode] = useState<'market' | 'custom'>('custom');
   const [init, setInit] = useState(false);
 
@@ -35,6 +38,7 @@ export function ProductQuantityStep() {
     if (product.data && !init) {
       setQty(product.data.quantityKg);
       setPrice(product.data.pricePerKg);
+      setHarvest(product.data.harvestedAt?.slice(0, 10) ?? '');
       setInit(true);
     }
   }, [product.data, init]);
@@ -46,7 +50,8 @@ export function ProductQuantityStep() {
   }, [market.data, price]);
 
   const save = useMutation({
-    mutationFn: () => patchProduct(id, { quantityKg: qty, pricePerKg: price }),
+    mutationFn: () =>
+      patchProduct(id, { quantityKg: qty, pricePerKg: price, harvestedAt: harvest || null }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['producer'] });
       void navigate({ to: '/producer/products/$id/confirm', params: { id } });
@@ -54,7 +59,9 @@ export function ProductQuantityStep() {
   });
   const ref = market.data?.pricePerKg ?? null;
   const deviation = ref ? Math.round(((price - ref) / ref) * 100) : null;
-  const valid = qty > 0 && price > 0;
+  const today = todayIso();
+  const harvestInFuture = harvest !== '' && harvest > today;
+  const valid = qty > 0 && price > 0 && !harvestInFuture;
   const p = product.data;
 
   return (
@@ -207,6 +214,37 @@ export function ProductQuantityStep() {
             {deviation > 0
               ? t('pqty.tooHigh', { n: deviation })
               : t('pqty.tooLow', { n: Math.abs(deviation) })}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="mt-5">
+        <label className="text-body font-bold" htmlFor="harvest-date">
+          {t('pqty.harvest')}
+        </label>
+        <p className="text-caption text-ink-secondary">{t('pqty.harvestHint')}</p>
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            id="harvest-date"
+            type="date"
+            max={today}
+            value={harvest}
+            onChange={(e) => setHarvest(e.target.value)}
+            className="min-w-0 flex-1 rounded-button border border-black/10 bg-bg px-3 py-2 text-body"
+          />
+          {harvest ? (
+            <button
+              type="button"
+              className="text-caption font-bold text-primary"
+              onClick={() => setHarvest('')}
+            >
+              {t('pqty.harvestClear')}
+            </button>
+          ) : null}
+        </div>
+        {harvestInFuture ? (
+          <p className="mt-2 text-caption text-destructive" role="alert">
+            {t('pqty.harvestFuture')}
           </p>
         ) : null}
       </section>

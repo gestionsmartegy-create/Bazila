@@ -1,6 +1,7 @@
 import {
   PlatformSettingsPatch,
   ProductCategory,
+  maskPhone,
   staffRoleOf,
   type PlatformSettings,
 } from '@bazila/shared';
@@ -31,6 +32,8 @@ export interface AdminRoutesOptions {
   orders: import('../orders/repo.js').OrdersRepo;
   disputes: import('../disputes/repo.js').DisputesRepo;
   withdrawals?: import('../revenue/repo.js').WithdrawalsRepo;
+  /** Adresses de livraison (fiche confidentielle, Super Admin). */
+  cart?: import('../cart/repo.js').CartRepo;
   settings: SettingsService;
   storage: ObjectStorage | null;
   notify: Notifier;
@@ -466,10 +469,17 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       const offers = u.roles.includes('producteur')
         ? await opts.offers.listForProducer(u.id)
         : await opts.offers.listForBuyer(u.id);
+      const viewer = getStaff(req).role;
+      // Le support ne voit ni le numéro complet ni l'email ; le Super Admin voit la fiche complète.
+      const summary = userSummary(u);
+      if (viewer === 'super_admin') await log(req, 'user_confidential_viewed', u.id);
       return {
+        viewerRole: viewer,
+        confidential: viewer === 'super_admin' ? await confidentialOf(u, docs) : null,
         user: {
-          ...userSummary(u),
-          email: u.email,
+          ...summary,
+          phone: viewer === 'support' ? maskPhone(u.phone) : u.phone,
+          email: viewer === 'support' ? null : u.email,
           language: u.language,
           bio: u.bio,
           department: u.department,
@@ -496,6 +506,82 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       };
     },
   );
+  /**
+   * Fiche confidentielle (Super Admin seulement) : coordonnées complètes, adresses, numéros de
+   * versement, commandes récentes, litiges, pièces KYC et kiosque exploité. Chaque consultation
+   * est tracée dans le journal d'audit.
+   */
+  const confidentialOf = async (u: UserRecord, docs: KycDocument[]) => {
+    const isProducer = u.roles.includes('producteur');
+    const [addresses, buyerOrders, sellerOrders, withdrawals, disputesAsProducer, kiosk] =
+      await Promise.all([
+        opts.cart ? opts.cart.listAddresses(u.id) : Promise.resolve([]),
+        opts.orders.listForBuyer(u.id),
+        isProducer ? opts.orders.listForProducer(u.id) : Promise.resolve([]),
+        opts.withdrawals ? opts.withdrawals.list(u.id) : Promise.resolve([]),
+        isProducer ? opts.disputes.listForProducer(u.id) : Promise.resolve([]),
+        u.roles.includes('franchise') ? opts.franchise.kioskOf(u.id) : Promise.resolve(null),
+      ]);
+    const destinations = new Map<
+      string,
+      { kind: string; phone: string; count: number; lastAt: string }
+    >();
+    for (const w of withdrawals) {
+      const k = `${w.destinationKind}:${w.destinationPhone}`;
+      const d = destinations.get(k);
+      if (d) d.count += 1;
+      else
+        destinations.set(k, {
+          kind: w.destinationKind,
+          phone: w.destinationPhone,
+          count: 1,
+          lastAt: w.createdAt.toISOString(),
+        });
+    }
+    const orderRow = (o: (typeof buyerOrders)[number], side: 'achat' | 'vente') => ({
+      id: o.id,
+      reference: o.reference,
+      side,
+      totalFcfa: o.totalFcfa,
+      status: o.status,
+      createdAt: o.createdAt.toISOString(),
+    });
+    return {
+      phone: u.phone,
+      email: u.email,
+      department: u.department,
+      surfaceHa: u.surfaceDha === null ? null : u.surfaceDha / 10,
+      profileVisibility: u.profileVisibility,
+      locationSharing: u.locationSharing,
+      deletionRequestedAt: u.deletionRequestedAt?.toISOString() ?? null,
+      hasPin: Boolean(u.pinHash),
+      addresses: addresses.map((a) => ({
+        id: a.id,
+        label: a.label,
+        line: a.line,
+        landmark: a.landmark,
+        contactPhone: a.contactPhone,
+        isDefault: a.isDefault,
+      })),
+      payoutDestinations: [...destinations.values()],
+      recentOrders: [
+        ...buyerOrders.map((o) => orderRow(o, 'achat')),
+        ...sellerOrders.map((o) => orderRow(o, 'vente')),
+      ]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 12),
+      disputes: disputesAsProducer.slice(0, 10).map((d) => ({
+        id: d.id,
+        reference: `LIT-${String(d.number).padStart(3, '0')}`,
+        type: d.type,
+        status: d.status,
+        refundFcfa: d.refundFcfa,
+        createdAt: d.createdAt.toISOString(),
+      })),
+      kycDocuments: docs.map(kycDocDto),
+      kiosk: kiosk ? { id: kiosk.id, name: kiosk.name, address: kiosk.address } : null,
+    };
+  };
   /** Fiche utilisateur : ce qu'il vend (prix, stock), ses ventes, son solde et ses retraits ; ses achats. */
   const SOLD = ['delivered', 'picked_up'];
   const activityOf = async (

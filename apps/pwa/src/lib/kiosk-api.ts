@@ -5,6 +5,11 @@ import { getAccessToken } from './session.js';
 const auth = () => ({ Authorization: `Bearer ${getAccessToken() ?? ''}` });
 
 export type StockLevel = 'ok' | 'low' | 'critical' | 'out';
+export type Freshness = 'fresh' | 'soon' | 'overdue';
+export interface StockAlert {
+  kind: 'out' | 'below_min' | 'overdue' | 'sell_soon';
+  message: string;
+}
 export interface StockLineDto {
   key: string;
   productName: string;
@@ -12,8 +17,17 @@ export interface StockLineDto {
   stockKg: number;
   capacityKg: number;
   lastPricePerKg: number | null;
+  /** Seuil minimum : en dessous, alerte et notification automatiques. */
+  minKg: number;
   level: StockLevel;
   missingKg: number;
+  harvestedAt: string | null;
+  /** Délai d'écoulement après récolte (jours) ; null = délai par défaut de la catégorie. */
+  sellWithinDays: number | null;
+  sellBy: string | null;
+  freshness: Freshness | null;
+  daysLeft: number | null;
+  alerts: StockAlert[];
   updatedAt: string;
 }
 export interface SaleResult {
@@ -51,16 +65,23 @@ export const addStockLine = (body: {
   category: ProductCategory;
   stockKg: number;
   capacityKg: number;
+  minKg?: number;
+  harvestedAt?: string;
+  sellWithinDays?: number;
 }) => api<StockLineDto>('/v1/me/franchise/stock', { json: body, headers: auth() });
-export const setCapacity = (key: string, capacityKg: number) =>
+export const updateStockLine = (
+  key: string,
+  body: { capacityKg?: number; minKg?: number; sellWithinDays?: number | null },
+) =>
   api<StockLineDto>(`/v1/me/franchise/stock/${encodeURIComponent(key)}`, {
     method: 'PATCH',
-    json: { capacityKg },
+    json: body,
     headers: auth(),
   });
-export const adjustStock = (key: string, deltaKg: number, note: string) =>
+/** Ajustement tracé ; `harvestedAt` pour une réception (variation positive). */
+export const adjustStock = (key: string, deltaKg: number, note: string, harvestedAt?: string) =>
   api<StockLineDto>(`/v1/me/franchise/stock/${encodeURIComponent(key)}/adjust`, {
-    json: { deltaKg, note },
+    json: harvestedAt ? { deltaKg, note, harvestedAt } : { deltaKg, note },
     headers: auth(),
   });
 export const createSale = (body: {
@@ -74,7 +95,7 @@ export const getReport = (date?: string) =>
 export const LEVEL_LABEL: Record<StockLevel, string> = {
   ok: '',
   low: 'Bas',
-  critical: 'Critique',
+  critical: 'Sous le seuil',
   out: 'Rupture',
 };
 export const LEVEL_CLASS: Record<StockLevel, string> = {
@@ -91,3 +112,13 @@ export const LEVEL_BADGE: Record<StockLevel, string> = {
 };
 export const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const FRESHNESS_LABEL: Record<Freshness, string> = {
+  fresh: '',
+  soon: 'À écouler vite',
+  overdue: 'Délai dépassé',
+};
+export const FRESHNESS_BADGE: Record<Freshness, string> = {
+  fresh: '',
+  soon: 'bg-gold-soft text-ink',
+  overdue: 'bg-destructive-soft text-destructive',
+};
