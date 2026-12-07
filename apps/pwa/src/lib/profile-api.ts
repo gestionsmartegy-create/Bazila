@@ -41,6 +41,11 @@ export type KycDocType = 'cni_front' | 'cni_back' | 'selfie' | 'farm' | 'display
 export interface KycState {
   status: 'none' | 'pending' | 'approved' | 'rejected';
   rejectionReason: string | null;
+  /** Motif de refus et photos à reprendre (vides hors refus). Absents sur une API plus ancienne. */
+  rejectionCode?: string | null;
+  retake?: KycDocType[];
+  /** Plafond mensuel de retrait tant que l'identité n'est pas vérifiée. */
+  withdrawalCapFcfa?: number;
   submittedAt: string | null;
   required: KycDocType[];
   documents: { id: string; type: KycDocType; url: string; createdAt: string }[];

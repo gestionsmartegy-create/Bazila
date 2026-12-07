@@ -29,6 +29,7 @@ const preset: Omit<Config, 'content'> = {
       borderRadius: { card: '20px', button: '16px', pill: '100px' },
       spacing: { page: '20px', cardgap: '12px', section: '28px' },
       height: { cta: '56px', listitem: '64px', iconbtn: '44px' },
+      width: { iconbtn: '44px' },
       minHeight: { cta: '56px' },
       boxShadow: { card: '0 2px 12px rgba(29, 29, 31, 0.06)' },
     },

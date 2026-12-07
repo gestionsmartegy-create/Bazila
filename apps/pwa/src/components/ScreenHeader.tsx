@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { canSpeak, speak } from '../lib/speak.js';
 
 interface Props {
   title: string;
   onBack?: () => void;
   right?: ReactNode;
+  /** Texte lu par le bouton vocal 🔊 (par défaut : le titre de l'écran). */
+  listen?: string;
 }
 
 /** En-tête d'écran : retour, titre, bouton vocal 🔊 (ou action à droite). */
-export function ScreenHeader({ title, onBack, right }: Props) {
-  const { t } = useTranslation();
+export function ScreenHeader({ title, onBack, right, listen }: Props) {
+  const { t, i18n } = useTranslation();
   return (
     <header className="mt-4 flex items-center gap-3">
       {onBack ? (
@@ -22,17 +25,19 @@ export function ScreenHeader({ title, onBack, right }: Props) {
           ←
         </button>
       ) : null}
-      <h1 className="truncate text-title1">{title}</h1>
-      <div className="ml-auto shrink-0">
-        {right ?? (
-          <button
-            type="button"
-            aria-label={t('common.listen')}
-            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
-          >
-            🔊
-          </button>
-        )}
+      <h1 className="line-clamp-2 min-w-0 flex-1 text-title1">{title}</h1>
+      <div className="shrink-0">
+        {right ??
+          (canSpeak() ? (
+            <button
+              type="button"
+              aria-label={t('common.listen')}
+              onClick={() => speak(listen ?? title, i18n.language)}
+              className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+            >
+              🔊
+            </button>
+          ) : null)}
       </div>
     </header>
   );

@@ -217,36 +217,95 @@
   },
   "kyc": {
     "title": "Vérification d'identité",
-    "intro": "La vérification protège les acheteurs et vous permet de recevoir des paiements sans limite.",
-    "take": "Prendre la photo",
-    "done": "✓ Fait",
+    "introTitle": "Vérifiez votre identité en 5 minutes",
+    "introBody": "Sans vérification, vos retraits sont limités à {{cap}} par mois. Une fois vérifié : retraits sans limite et badge « Vérifié » sur votre profil.",
+    "needs": "Prévoyez votre carte d'identité (CNI) et un endroit bien éclairé.",
+    "privacy": "Vos photos sont vues uniquement par l'équipe BAZILA, pour vérifier votre identité. Elles ne sont jamais montrées aux acheteurs.",
+    "pendingTitle": "Dossier reçu",
+    "pendingBody": "Notre équipe vérifie vos photos sous 24 h. Vous recevrez une notification dès que c'est fait.",
+    "approvedTitle": "Identité vérifiée",
+    "approvedBody": "Vos retraits sont sans limite et le badge « Vérifié » est visible sur votre profil.",
+    "rejectedTitle": "Dossier à reprendre",
+    "rejectedReason": "Motif : {{reason}}",
+    "rejectedRetake": "Reprenez : {{docs}}. Puis renvoyez votre dossier.",
+    "rejectedAny": "Vérifiez vos photos, remplacez celles qui posent problème, puis renvoyez votre dossier.",
+    "stepsTitle": "Les étapes",
+    "progress": "{{done}} sur {{total}} faites",
+    "stepOf": "Étape {{n}} sur {{total}}",
+    "tapToReplace": "Fait · touchez pour remplacer",
+    "state": {
+      "done": "Fait",
+      "todo": "À faire",
+      "retake": "À reprendre"
+    },
+    "cta": {
+      "start": "Commencer",
+      "continue": "Continuer",
+      "retake": "Reprendre la photo"
+    },
+    "allReady": "Toutes les photos sont prêtes. Envoyez votre dossier.",
+    "retakeThis": "Cette photo a été refusée : reprenez-la en suivant les conseils ci-dessous.",
+    "openCamera": "Ouvrir la caméra",
+    "fromGallery": "Choisir une photo déjà prise",
+    "camera": {
+      "card": "Placez la carte dans le cadre jaune, à plat, bien éclairée",
+      "selfie": "Votre visage dans l'ovale, votre carte dans le rectangle",
+      "none": "Cadrez votre champ ou votre entrepôt",
+      "shoot": "Prendre la photo"
+    },
+    "review": {
+      "question": "La photo est-elle bonne ?",
+      "use": "Utiliser cette photo",
+      "again": "Reprendre la photo",
+      "retry": "Réessayer l'envoi",
+      "failed": "Envoi impossible. Vérifiez votre connexion puis réessayez : la photo est gardée.",
+      "blurry": "La photo semble floue. Tenez le téléphone immobile et reprenez-la.",
+      "dark": "La photo semble trop sombre. Mettez-vous près d'une fenêtre ou à la lumière.",
+      "bright": "La photo semble trop claire ou avec un reflet. Évitez le flash et le soleil direct."
+    },
     "submit": "Envoyer pour validation",
     "submitted": "Dossier envoyé. Réponse sous 24 h.",
+    "submitFailed": "Envoi impossible. Vérifiez votre connexion puis réessayez.",
     "validation": "Validation BAZILA",
-    "validationHint": "Notre équipe vérifie sous 24 h",
-    "rejected": "Dossier refusé : {{reason}}. Reprenez les photos concernées.",
+    "validationHint": "Réponse sous 24 h",
     "status": {
-      "none": "À faire",
+      "none": "Pas envoyé",
       "pending": "En attente",
       "approved": "Vérifié",
       "rejected": "Refusé"
     },
     "steps": {
       "cni_front": {
-        "title": "Photo de votre CNI (recto)",
-        "hint": "Carte Nationale d'Identité, bien lisible"
+        "title": "CNI, recto",
+        "short": "CNI recto",
+        "hint": "Le côté avec votre photo.",
+        "tip1": "Posez la carte à plat sur une surface sombre.",
+        "tip2": "Les 4 coins de la carte sont visibles.",
+        "tip3": "Pas de reflet, pas de doigt sur la carte."
       },
       "cni_back": {
-        "title": "Photo de votre CNI (verso)",
-        "hint": "Le verso de la carte"
+        "title": "CNI, verso",
+        "short": "CNI verso",
+        "hint": "Retournez la carte.",
+        "tip1": "Posez la carte à plat sur une surface sombre.",
+        "tip2": "Les 4 coins de la carte sont visibles.",
+        "tip3": "Le texte doit être net et lisible."
       },
       "selfie": {
         "title": "Selfie avec votre CNI",
-        "hint": "Tenez votre carte à côté de votre visage"
+        "short": "selfie",
+        "hint": "Vous, avec votre carte à côté du visage.",
+        "tip1": "Visage découvert : sans lunettes de soleil ni casquette.",
+        "tip2": "Tenez la carte près du visage, sans cacher votre photo.",
+        "tip3": "Face à la lumière, pas dos à une fenêtre."
       },
       "farm": {
         "title": "Photo de votre exploitation",
-        "hint": "Votre champ ou votre entrepôt"
+        "short": "photo de l'exploitation",
+        "hint": "Votre champ, verger ou entrepôt.",
+        "tip1": "On doit reconnaître le lieu : cultures, bâtiment ou stock.",
+        "tip2": "Prenez la photo en plein jour.",
+        "tip3": "Si possible, mettez-vous sur la photo ou montrez votre récolte."
       }
     }
   },
