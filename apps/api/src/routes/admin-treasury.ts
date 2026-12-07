@@ -285,7 +285,7 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
   };
 
   const buildTransactions = async (): Promise<Tx[]> => {
-    const orders = await opts.orders.listAll();
+    const orders = await opts.orders.listAll({ unlimited: true });
     const users = new Map<string, UserRecord | null>();
     const who = async (id: string | null) => {
       if (!id) return '—';

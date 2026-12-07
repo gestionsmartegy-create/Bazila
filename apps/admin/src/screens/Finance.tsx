@@ -127,7 +127,7 @@ export function Finance() {
                       className="size-3 rounded-full"
                       style={{ background: CHANNEL_DOT[a.channel] }}
                     />
-                    <h3 className="flex-1 text-table font-semibold">{a.label}</h3>
+                    <h3 className="flex-1 text-table font-medium">{a.label}</h3>
                     {a.gapFcfa === null ? (
                       <Badge tone="grey">Pas de relevé</Badge>
                     ) : a.gapFcfa === 0 ? (
@@ -136,7 +136,7 @@ export function Finance() {
                       <Badge tone="coral">Écart</Badge>
                     )}
                   </div>
-                  <p className="text-[24px] font-semibold tabular-nums">{fcfa(a.expectedFcfa)}</p>
+                  <p className="text-[24px] font-medium tabular-nums">{fcfa(a.expectedFcfa)}</p>
                   <p className="-mt-2 text-[12px] text-ink-muted">Solde attendu</p>
                   <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-body">
                     <dt>Encaissé</dt>
@@ -153,12 +153,12 @@ export function Finance() {
                         <dd className="border-t border-line pt-1 text-right tabular-nums">
                           {fcfa(a.statement.balanceFcfa)}
                         </dd>
-                        <dt className="font-semibold">Écart</dt>
+                        <dt className="font-medium">Écart</dt>
                         <dd
                           className={
                             a.gapFcfa === 0
-                              ? 'text-right font-semibold tabular-nums text-action'
-                              : 'text-right font-semibold tabular-nums text-coral-ink'
+                              ? 'text-right font-medium tabular-nums text-action'
+                              : 'text-right font-medium tabular-nums text-coral-ink'
                           }
                         >
                           {a.gapFcfa! > 0 ? '+' : ''}
@@ -225,7 +225,7 @@ export function Finance() {
                       <td>{CATEGORY[c.category] ?? c.category}</td>
                       <td className="tabular-nums">{num(Math.round(c.kg))}</td>
                       <td className="tabular-nums">{fcfa(c.gmvFcfa)}</td>
-                      <td className="font-semibold tabular-nums">{fcfa(c.commissionFcfa)}</td>
+                      <td className="font-medium tabular-nums">{fcfa(c.commissionFcfa)}</td>
                     </tr>
                   ))}
                 </Table>
@@ -240,7 +240,7 @@ export function Finance() {
                       <td>{p.name}</td>
                       <td className="tabular-nums">{num(p.orders)}</td>
                       <td className="tabular-nums">{fcfa(p.gmvFcfa)}</td>
-                      <td className="font-semibold tabular-nums">{fcfa(p.commissionFcfa)}</td>
+                      <td className="font-medium tabular-nums">{fcfa(p.commissionFcfa)}</td>
                     </tr>
                   ))}
                 </Table>
@@ -322,11 +322,11 @@ export function Finance() {
 function Breakdown({ d }: { d: FinanceData }) {
   const h = d.holdings;
   const rows: [string, number, string][] = [
-    ['Dû aux producteurs (ventes non retirées)', h.dueToProducersFcfa, '#007F40'],
-    ['Commissions BAZILA', h.commissionFcfa, '#6258A0'],
-    ['Frais de livraison', h.deliveryFeesFcfa, '#C9952B'],
-    ['Payé, pas encore livré', h.paidNotDeliveredFcfa, '#1DC8F2'],
-    ['Payé puis annulé (à rembourser)', h.paidCancelledFcfa, '#B24F59'],
+    ['Dû aux producteurs (ventes non retirées)', h.dueToProducersFcfa, '#00853F'],
+    ['Commissions BAZILA', h.commissionFcfa, '#171717'],
+    ['Frais de livraison', h.deliveryFeesFcfa, '#A3A3A3'],
+    ['Payé, pas encore livré', h.paidNotDeliveredFcfa, '#FDEF42'],
+    ['Payé puis annulé (à rembourser)', h.paidCancelledFcfa, '#E31B23'],
   ];
   const total = Math.max(
     1,
@@ -348,8 +348,8 @@ function Breakdown({ d }: { d: FinanceData }) {
           </div>
         ))}
         <span />
-        <dt className="border-t border-line pt-2 font-semibold">Total = fonds détenus</dt>
-        <dd className="border-t border-line pt-2 text-right font-semibold tabular-nums">
+        <dt className="border-t border-line pt-2 font-medium">Total = fonds détenus</dt>
+        <dd className="border-t border-line pt-2 text-right font-medium tabular-nums">
           {fcfa(h.heldFcfa)}
         </dd>
       </dl>

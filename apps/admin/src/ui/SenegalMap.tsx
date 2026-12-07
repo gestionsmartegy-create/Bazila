@@ -55,6 +55,9 @@ export function SenegalMap({
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       className: 'grayscale-[0.75]',
+      // Le site envoie « Referrer-Policy: no-referrer » ; OpenStreetMap refuse les tuiles sans
+      // référent (403). On envoie seulement l'origine (admin.bazila.sn) pour les tuiles.
+      referrerPolicy: 'strict-origin',
       maxZoom: 18,
     }).addTo(m);
     m.fitBounds(SENEGAL);
@@ -73,8 +76,9 @@ export function SenegalMap({
     for (const p of pins) {
       const marker = L.circleMarker([p.lat, p.lng], {
         radius: 7 * (p.weight ?? 1),
-        color: '#ffffff',
-        weight: 2,
+        color: '#171717',
+        opacity: 0.35,
+        weight: 1,
         fillColor: p.color,
         fillOpacity: 0.9,
       });

@@ -94,7 +94,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     const monthAgo = Date.now() - 30 * 86_400_000;
     const nameOf = (id: string) => all.find((u) => u.id === id);
     // Volumes (US-ADM-001) : commandes confirmées et au-delà, hors annulées / en attente de paiement
-    const orders = (await opts.orders.listAll()).filter(
+    const orders = (await opts.orders.listAll({ unlimited: true })).filter(
       (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
     );
     const now = Date.now();
@@ -173,7 +173,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       const now = new Date();
       const from = new Date(now.getTime() - days * 86_400_000);
       const prevFrom = new Date(from.getTime() - days * 86_400_000);
-      const valid = (await opts.orders.listAll()).filter(
+      const valid = (await opts.orders.listAll({ unlimited: true })).filter(
         (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
       );
       const inPeriod = valid.filter((o) => o.createdAt >= from);

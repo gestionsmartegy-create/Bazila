@@ -84,8 +84,7 @@ export function Support() {
       />
       <Banner
         tone="night"
-        eyebrow="Support contrôlé"
-        title="Aider vite, sans devenir une faille de sécurité."
+        title="Tickets et accès des utilisateurs"
         action={
           <Button variant="light" className="w-44" onClick={() => setCreating(true)}>
             Créer un ticket
@@ -96,14 +95,14 @@ export function Support() {
         chaque intervention.
       </Banner>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
-        <Banner tone="mint" title="Règle non négociable">
-          Les équipes BAZILA ne voient jamais le PIN, le code OTP ni les codes de récupération.
+        <Banner tone="mint" title="Ce que le support ne voit jamais">
+          Le PIN, le code SMS et les codes de récupération
         </Banner>
-        <Banner tone="lavender" title="Intervention sous contrôle">
-          Réinitialisation et changement de téléphone exigent une preuve et sont audités.
+        <Banner tone="lavender" title="Réinitialiser un accès">
+          Une preuve d’identité est exigée, chaque geste est inscrit au journal
         </Banner>
-        <Banner tone="amber" title="Double contrôle">
-          Un changement de téléphone préparé par le support est confirmé par un autre membre.
+        <Banner tone="amber" title="Changer de téléphone">
+          Préparé par un membre du support, confirmé par un autre
         </Banner>
       </div>
       {q.error ? <ErrorNote error={q.error} /> : null}
@@ -113,7 +112,7 @@ export function Support() {
           {!d ? (
             <Loading />
           ) : d.tickets.length === 0 ? (
-            <Empty title="Aucune demande en cours." />
+            <Empty title="Aucune demande en cours" />
           ) : (
             <Table head={['Ticket', 'Utilisateur', 'Demande', 'Contrôle', 'Priorité', '']}>
               {d.tickets.map((t) => (
@@ -143,7 +142,7 @@ export function Support() {
         <Card>
           <CardTitle>Qualité de service</CardTitle>
           <div className="p-5">
-            <p className="text-[24px] font-semibold">
+            <p className="text-[24px] font-medium">
               {d?.quality.avgFirstResponseMinutes === null || !d
                 ? '—'
                 : `${d.quality.avgFirstResponseMinutes} min`}
@@ -164,7 +163,7 @@ export function Support() {
             )}
             {d?.recoveries.map((r) => (
               <li key={r.id} className="rounded-card border border-line p-3">
-                <p className="font-semibold">
+                <p className="font-medium">
                   {r.user.name} → {r.newPhone}
                 </p>
                 <p className="text-table">
@@ -454,9 +453,9 @@ function Action({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex flex-col items-start gap-2 rounded-card border border-line p-3 text-left transition hover:border-action disabled:opacity-50"
+      className="flex flex-col items-start gap-2 rounded-card border border-line p-3 text-left transition-colors hover:border-ink-faint disabled:opacity-50"
     >
-      <span className="font-semibold">{title}</span>
+      <span className="font-medium">{title}</span>
       <span className="text-table">{text}</span>
       <Badge tone="lavender">{badge}</Badge>
     </button>

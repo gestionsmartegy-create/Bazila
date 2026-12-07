@@ -91,7 +91,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
 
   /** Commandes qui comptent (confirmées et au-delà, hors annulées). */
   const countedOrders = async () =>
-    (await opts.orders.listAll()).filter(
+    (await opts.orders.listAll({ unlimited: true })).filter(
       (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
     );
   /** Retraits qui attendent une décision de l'équipe, et ceux qui exigent une attention particulière. */
@@ -309,7 +309,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
       const canKyc = s.permissions.includes('kyc.view');
       const canDisputes = s.permissions.includes('disputes.manage');
       const ref = req.query.q.toUpperCase().replace(/\s+/g, '');
-      const orders = (await opts.orders.listAll())
+      const orders = (await opts.orders.listAll({ unlimited: true }))
         .filter((o) => o.reference.toUpperCase().includes(ref.replace(/^#/, '')))
         .slice(0, 5);
       const disputes = canDisputes
@@ -368,7 +368,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
       const { q, role, state, page, pageSize } = req.query;
       const now = Date.now();
       const all = await opts.users.listAll();
-      const orders = await opts.orders.listAll();
+      const orders = await opts.orders.listAll({ unlimited: true });
       const lastOrder = new Map<string, number>();
       for (const o of orders)
         lastOrder.set(o.buyerId, Math.max(lastOrder.get(o.buyerId) ?? 0, o.createdAt.getTime()));

@@ -85,7 +85,7 @@ export function Disputes() {
               selected={selected?.id}
               onSelect={select}
             />
-            <section className="self-start rounded-card border border-action-line bg-mint p-5">
+            <section className="self-start rounded-card border border-line bg-surface p-5 shadow-card">
               <h2 className="text-h2">Résolus aujourd’hui · {d.stats.resolvedToday}</h2>
               <p className="mt-3 text-body">
                 {d.stats.resolvedToday} dossier{d.stats.resolvedToday > 1 ? 's' : ''} clôturé
@@ -149,13 +149,11 @@ function Column({
             onClick={() => onSelect(x.id)}
             aria-pressed={selected === x.id}
             className={clsx(
-              'rounded-card border p-3 text-left transition',
-              selected === x.id
-                ? 'border-action bg-action-soft/40'
-                : 'border-line hover:border-action',
+              'rounded-card border p-3 text-left transition-colors',
+              selected === x.id ? 'border-action bg-line-soft' : 'border-line hover:border-action',
             )}
           >
-            <p className="font-semibold">
+            <p className="font-medium">
               {x.reference} · {x.urgent ? 'Haute' : 'Moyenne'}
             </p>
             <p className="mt-2 text-table">{x.typeLabel}</p>
@@ -164,7 +162,7 @@ function Column({
                 ? `Commande #${x.order.reference}${x.order.product ? ` · ${x.order.product}` : ''}`
                 : '—'}
             </p>
-            <p className="mt-2 text-[12px] font-semibold">
+            <p className="mt-2 text-[12px] font-medium">
               {x.assignee?.name ?? 'Non assigné'} · {age(x.createdAt)}
             </p>
           </button>
@@ -210,8 +208,8 @@ function Selected({ d }: { d: DisputeDto }) {
     <Card className="p-5">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-eyebrow uppercase">Dossier sélectionné · {d.reference}</p>
-          <h2 className="mt-2 text-[22px] font-semibold">{d.typeLabel}</h2>
+          <p className="text-[12px] text-ink-faint">Dossier sélectionné · {d.reference}</p>
+          <h2 className="mt-2 text-[22px] font-medium">{d.typeLabel}</h2>
         </div>
         {d.urgent && <Badge tone="coral">Urgent</Badge>}
         <Badge tone={d.firstResponseAt ? 'green' : 'amber'}>
@@ -235,8 +233,8 @@ function Selected({ d }: { d: DisputeDto }) {
       )}
 
       {mode === 'info' && (
-        <div className="mt-4 rounded-card bg-amber/60 p-4">
-          <p className="text-body font-semibold">Demander un complément</p>
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Demander un complément</p>
           <div className="mt-2 flex gap-2">
             {(['buyer', 'producer', 'both'] as const).map((t) => (
               <button
@@ -245,7 +243,7 @@ function Selected({ d }: { d: DisputeDto }) {
                 onClick={() => setTo(t)}
                 className={clsx(
                   'rounded-ctl border px-3 py-1.5 text-table',
-                  to === t ? 'border-action bg-surface font-semibold' : 'border-line bg-surface',
+                  to === t ? 'border-action bg-surface font-medium' : 'border-line bg-surface',
                 )}
               >
                 {t === 'buyer' ? 'Acheteur' : t === 'producer' ? 'Producteur' : 'Les deux'}
@@ -262,8 +260,8 @@ function Selected({ d }: { d: DisputeDto }) {
         </div>
       )}
       {mode === 'mediate' && (
-        <div className="mt-4 rounded-card bg-lavender p-4">
-          <p className="text-body font-semibold">Message de médiation aux deux parties</p>
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Message de médiation aux deux parties</p>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -273,8 +271,8 @@ function Selected({ d }: { d: DisputeDto }) {
         </div>
       )}
       {mode === 'resolve' && (
-        <div className="mt-4 rounded-card bg-mint p-4">
-          <p className="text-body font-semibold">Proposer une résolution</p>
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Proposer une résolution</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {(
               [
@@ -290,7 +288,7 @@ function Selected({ d }: { d: DisputeDto }) {
                 className={clsx(
                   'rounded-ctl border px-3 py-1.5 text-table',
                   resolution === v
-                    ? 'border-action bg-surface font-semibold'
+                    ? 'border-action bg-surface font-medium'
                     : 'border-line bg-surface',
                 )}
               >

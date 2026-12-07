@@ -122,7 +122,7 @@ export function Access() {
       />
       <Banner
         tone="plum"
-        title="Un rôle donne le minimum nécessaire, jamais un accès permanent à tout."
+        title="Chaque collaborateur reçoit le rôle minimum pour son travail"
         action={
           <Button variant="light" className="w-56" onClick={() => setInviting(true)}>
             Inviter un collaborateur
@@ -174,24 +174,24 @@ export function Access() {
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card className="p-5">
-          <p className="text-eyebrow uppercase">Rôle sélectionné · {r.title}</p>
-          <h2 className="mt-2 text-[22px] font-semibold">
+          <p className="text-[12px] text-ink-faint">Rôle sélectionné · {r.title}</p>
+          <h2 className="mt-2 text-[22px] font-medium">
             {role === 'super_admin' ? 'Super Admin' : role === 'admin' ? 'Admin' : 'Support'}
           </h2>
           <p className="mt-2 text-body">{r.text}</p>
-          <h3 className="mt-4 font-semibold">Autorisé</h3>
+          <h3 className="mt-4 font-medium">Autorisé</h3>
           <ul className="mt-1 list-disc pl-5 text-table">
             {r.allowed.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
-          <h3 className="mt-4 font-semibold">Interdit ou limité</h3>
+          <h3 className="mt-4 font-medium">Interdit ou limité</h3>
           <ul className="mt-1 list-disc pl-5 text-table">
             {r.denied.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
-          <p className="mt-4 text-table font-semibold">{r.footer}</p>
+          <p className="mt-4 text-table font-medium">{r.footer}</p>
           <p className="mt-2 text-[12px] text-ink-muted">
             Permissions techniques : {ROLE_PERMISSIONS[role].length} (appliquées par le serveur).
           </p>
@@ -255,7 +255,7 @@ export function Access() {
       {!d ? (
         <Loading />
       ) : d.members.length === 0 ? (
-        <Empty title="Aucun membre." />
+        <Empty title="Aucun membre" />
       ) : (
         <Table head={['Collaborateur', 'Rôle', 'Protection', 'Dernière activité', 'Revue d’accès']}>
           {d.members.map((m) => (
@@ -314,7 +314,7 @@ function LinkResult({ link }: { link: SetupLink }) {
     <div
       className={`flex flex-col gap-2 rounded-ctl p-3 text-table ${link.emailSent === false ? 'bg-amber text-amber-ink' : 'bg-mint text-mint-ink'}`}
     >
-      <p className="font-semibold">
+      <p className="font-medium">
         {link.emailSent === false
           ? 'L’email n’a pas pu partir : transmettez ce lien au collaborateur'
           : 'Lien d’activation envoyé par email au collaborateur'}
@@ -543,7 +543,7 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
             </label>
             {m.role !== 'super_admin' && (
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 font-semibold">Habilitations individuelles</legend>
+                <legend className="mb-1 font-medium">Habilitations individuelles</legend>
                 {GRANTS.map(([k, label]) => (
                   <label key={k} className="flex items-center gap-2">
                     <input
@@ -602,7 +602,7 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
   return (
     <section className="flex flex-col gap-3 rounded-ctl border border-line p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">Accès à la console</h3>
+        <h3 className="font-medium">Accès à la console</h3>
         <Badge tone={protectionTone(m)}>{m.protection}</Badge>
       </div>
       <p className="text-table text-ink-muted">

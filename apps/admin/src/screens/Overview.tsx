@@ -1,14 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { getOverview, type Overview as O } from '../lib/admin-api';
-import { useMe } from '../lib/auth';
 import { fcfa, millions, num, pct, time } from '../lib/format';
 import { Badge, Button, Card, CardTitle, ErrorNote, Kpi, Loading, PageHeader, Table } from '../ui';
 import { PROFILE_LABEL, RISK } from './labels';
 
 /** US-WEB-002 · Vue d'ensemble (A01). */
 export function Overview() {
-  const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const q = useQuery({ queryKey: ['overview'], queryFn: () => getOverview() });
@@ -19,8 +17,8 @@ export function Overview() {
     <>
       <PageHeader
         eyebrow="A01 · Pilotage"
-        title={me.data?.firstName ? `Bonjour, ${me.data.firstName}.` : 'Vue d’ensemble'}
-        subtitle="Voici l’activité BAZILA MARKET aujourd’hui."
+        title="Vue d’ensemble"
+        subtitle={`Activité du marché BAZILA · ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`}
         actions={
           <Button onClick={() => void refresh()} className="w-40">
             Actualiser
@@ -61,37 +59,38 @@ export function Overview() {
             />
           </div>
 
-          <section className="rounded-card bg-action p-6 text-white">
-            <p className="text-table font-semibold">
-              {d.kpis.casesToHandle} actions demandent une décision
-            </p>
-            <h2 className="mt-3 text-[22px] font-semibold">Votre file de priorité</h2>
-            <p className="mt-3 text-body">
-              Traitez les validations à fort impact avant la fin de journée.
-            </p>
+          <Card className="flex flex-wrap items-center gap-4 p-5">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-h2">
+                {d.kpis.casesToHandle} décision{d.kpis.casesToHandle > 1 ? 's' : ''} en attente
+              </h2>
+              <p className="mt-1 text-body text-ink-muted">
+                Dossiers KYC, retraits et litiges, les plus urgents d’abord
+              </p>
+            </div>
             <Button
-              variant="light"
-              className="mt-4 w-60"
+              variant="primary"
+              className="w-48"
               onClick={() => void navigate({ to: '/kyc' })}
             >
-              Ouvrir les files d’action
+              Ouvrir les files
             </Button>
-          </section>
+          </Card>
 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Card>
               <CardTitle>Volume de transactions</CardTitle>
-              <p className="px-5 pt-3 text-[22px] font-semibold tabular-nums">
+              <p className="px-5 pt-3 text-[28px] font-medium tabular-nums">
                 {fcfa(d.series.at(-1)?.gmvFcfa ?? 0)}{' '}
-                <span className="text-ink-muted">· ce mois</span>
+                <span className="text-[15px] text-ink-muted">ce mois</span>
               </p>
               <Bars series={d.series} />
             </Card>
             <Card>
               <CardTitle>À surveiller</CardTitle>
-              <div className="flex flex-col gap-3 p-5">
+              <div className="flex flex-col p-2 pt-3">
                 <Watch
-                  tone="bg-amber"
+                  tone="amber"
                   title={
                     d.watch.unusualPayments === null
                       ? 'Paiements inhabituels'
@@ -106,26 +105,20 @@ export function Overview() {
                   onClick={() => void navigate({ to: '/paiements' })}
                 />
                 <Watch
-                  tone="bg-coral"
+                  tone="coral"
                   title={`${d.watch.highRiskKyc} KYC à risque élevé`}
                   text="Document ou cohérence à revoir"
                   action="Décision humaine"
                   onClick={() => void navigate({ to: '/kyc', search: { onglet: 'risque' } })}
                 />
-                <Watch
-                  tone="bg-lavender"
-                  title={
-                    d.watch.kiosksUnderStock === null
-                      ? 'Kiosques sous seuil'
-                      : `${d.watch.kiosksUnderStock} kiosques sous seuil`
-                  }
-                  text={
-                    d.watch.kiosksUnderStock === null
-                      ? 'Disponible avec le réseau de kiosques'
-                      : 'Rupture de stock probable'
-                  }
-                  onClick={() => void navigate({ to: '/kiosques' })}
-                />
+                {d.watch.kiosksUnderStock !== null && (
+                  <Watch
+                    tone="amber"
+                    title={`${d.watch.kiosksUnderStock} kiosques sous seuil`}
+                    text="Rupture de stock probable"
+                    onClick={() => void navigate({ to: '/kiosques' })}
+                  />
+                )}
               </div>
             </Card>
           </div>
@@ -176,7 +169,7 @@ export function Overview() {
                 {d.activity.map((a, i) => (
                   <li key={i} className="grid grid-cols-[52px_1fr] gap-3">
                     <time className="tabular-nums text-ink-muted">{time(a.at)}</time>
-                    <span className="font-semibold">
+                    <span>
                       {a.label}
                       {a.detail ? ` · ${a.detail}` : ''}
                     </span>
@@ -201,7 +194,7 @@ function Watch({
   action,
   onClick,
 }: {
-  tone: string;
+  tone: 'amber' | 'coral';
   title: string;
   text: string;
   action?: string;
@@ -211,11 +204,17 @@ function Watch({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-card p-4 text-left transition hover:brightness-[.98] ${tone}`}
+      className="grid grid-cols-[8px_1fr] items-start gap-x-3 rounded-ctl p-3 text-left transition-colors hover:bg-line-soft"
     >
-      <p className="text-body font-semibold">{title}</p>
-      <p className="mt-2 text-table">{text}</p>
-      {action && <p className="mt-2 text-[12px] font-semibold">{action}</p>}
+      <span
+        aria-hidden
+        className={`mt-1.5 size-2 rounded-full ${tone === 'coral' ? 'bg-flag-red' : 'bg-flag-yellow ring-1 ring-black/15'}`}
+      />
+      <p className="text-body font-medium">{title}</p>
+      <p className="col-start-2 mt-1 text-table text-ink-muted">
+        {text}
+        {action ? ` · ${action}` : ''}
+      </p>
     </button>
   );
 }
@@ -234,7 +233,7 @@ function Bars({ series }: { series: O['series'] }) {
           <div key={s.label + i} className="flex flex-1 flex-col items-center gap-2">
             <div
               title={`${s.label} : ${fcfa(s.gmvFcfa)}`}
-              className={`w-full rounded-t ${i === series.length - 1 ? 'bg-action' : 'bg-action-soft'}`}
+              className={`w-full rounded-t ${i === series.length - 1 ? 'bg-action' : 'bg-line'}`}
               style={{ height: `${Math.max(4, (s.gmvFcfa / max) * 160)}px` }}
             />
           </div>

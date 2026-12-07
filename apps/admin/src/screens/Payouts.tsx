@@ -27,6 +27,9 @@ const STATUS: Record<Payout['status'], { label: string; tone: BadgeTone }> = {
   failed: { label: 'Échec', tone: 'coral' },
   rejected: { label: 'Refusé', tone: 'coral' },
 };
+const channelLabel = (c: string) =>
+  c === 'wave' ? 'Wave' : c === 'orange_money' ? 'Orange Money' : c;
+
 const controlTone = (p: Payout): BadgeTone =>
   p.control === 'Contrôles OK'
     ? 'green'
@@ -48,7 +51,7 @@ export function Payouts() {
         p.reference,
         p.createdAt,
         p.beneficiary.name,
-        `${p.channel} ${p.destination}`,
+        `${channelLabel(p.channel)} ${p.destination}`,
         p.amountFcfa,
         p.control,
         STATUS[p.status].label,
@@ -65,9 +68,9 @@ export function Payouts() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       {d && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
-          <section className="rounded-card border border-amber-ink/20 bg-amber p-6">
-            <p className="text-table font-semibold">Demandes à valider</p>
-            <p className="mt-2 text-[28px] font-semibold tabular-nums">
+          <section className="rounded-card border border-line bg-surface p-6 shadow-card">
+            <p className="text-table font-medium">Demandes à valider</p>
+            <p className="mt-2 text-[28px] font-medium tabular-nums">
               {fcfa(d.totals.toReviewFcfa)}
             </p>
             <p className="mt-2 text-body">
@@ -128,10 +131,10 @@ export function Payouts() {
               </td>
               <td>{p.beneficiary.name}</td>
               <td>
-                <p>{p.channel === 'wave' ? 'Wave' : p.channel}</p>
+                <p>{channelLabel(p.channel)}</p>
                 <p className="text-ink-muted">{p.destination}</p>
               </td>
-              <td className="font-semibold tabular-nums">{fcfa(p.amountFcfa)}</td>
+              <td className="font-medium tabular-nums">{fcfa(p.amountFcfa)}</td>
               <td>
                 <Badge tone={controlTone(p)}>{p.control}</Badge>
               </td>
@@ -257,18 +260,18 @@ function Review({ p, onClose }: { p: Payout; onClose: () => void }) {
         </p>
         <dl className="grid grid-cols-2 gap-y-2">
           <dt>Référence</dt>
-          <dd className="font-semibold">{p.reference}</dd>
+          <dd className="font-medium">{p.reference}</dd>
           <dt>Bénéficiaire</dt>
-          <dd className="font-semibold">
+          <dd className="font-medium">
             {p.beneficiary.name}
             {p.beneficiary.kycStatus === 'approved' ? ' · vérifié' : ''}
           </dd>
           <dt>Canal</dt>
-          <dd className="font-semibold">
-            {p.channel === 'wave' ? 'Wave' : p.channel} · {p.destination}
+          <dd className="font-medium">
+            {channelLabel(p.channel)} · {p.destination}
           </dd>
           <dt>Montant</dt>
-          <dd className="font-semibold tabular-nums">{fcfa(p.amountFcfa)}</dd>
+          <dd className="font-medium tabular-nums">{fcfa(p.amountFcfa)}</dd>
         </dl>
         <ul className="flex flex-col gap-1">
           <Check
@@ -296,7 +299,7 @@ function Review({ p, onClose }: { p: Payout; onClose: () => void }) {
           )}
         </ul>
         {p.firstApproval && (
-          <p className="rounded-ctl bg-lavender px-3 py-2 text-lavender-ink">
+          <p className="rounded-ctl bg-line-soft px-3 py-2 text-ink-muted">
             Première approbation par {p.firstApproval.name}
             {p.firstApproval.at ? ` à ${time(p.firstApproval.at)}` : ''}.
             {mineFirst ? ' Un autre membre de l’équipe doit confirmer.' : ''}
