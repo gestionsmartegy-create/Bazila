@@ -72,6 +72,11 @@ export function ProducerRevenueScreen() {
             <p className="text-body font-bold">+{formatFcfa(d?.monthFcfa ?? 0, false)}</p>
           </div>
         </div>
+        {d && d.cashCollectedFcfa > 0 ? (
+          <p className="mt-2 text-caption text-white/80">
+            {t('revenue.cashCollected', { amount: formatFcfa(d.cashCollectedFcfa) })}
+          </p>
+        ) : null}
         <Button
           className="mt-3 !bg-white !text-primary-dark"
           icon="💸"

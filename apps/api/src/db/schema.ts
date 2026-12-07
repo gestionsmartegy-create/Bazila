@@ -6,6 +6,7 @@ import {
   uuid,
   boolean,
   integer,
+  jsonb,
   bigint,
   index,
   primaryKey,
@@ -588,6 +589,13 @@ export const orders = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    /** Espèces : l'acheteur confirme avoir reçu la marchandise et payé. */
+    buyerConfirmedAt: timestamp('buyer_confirmed_at', { withTimezone: true }),
+    /** Espèces : chaque producteur confirme avoir reçu l'argent (id producteur → date ISO). */
+    cashConfirmations: jsonb('cash_confirmations')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

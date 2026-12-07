@@ -24,6 +24,8 @@ export interface OrderRecord {
   confirmedAt: Date | null;
   deliveredAt: Date | null;
   cancelledAt: Date | null;
+  buyerConfirmedAt: Date | null;
+  cashConfirmations: Record<string, string>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -63,7 +65,14 @@ export interface PaymentRecord {
 
 export type NewOrder = Omit<
   OrderRecord,
-  'id' | 'createdAt' | 'updatedAt' | 'confirmedAt' | 'deliveredAt' | 'cancelledAt'
+  | 'id'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'confirmedAt'
+  | 'deliveredAt'
+  | 'cancelledAt'
+  | 'buyerConfirmedAt'
+  | 'cashConfirmations'
 >;
 export type NewOrderItem = Omit<OrderItemRecord, 'id' | 'orderId'>;
 export type OrderPatch = Partial<
@@ -76,6 +85,8 @@ export type OrderPatch = Partial<
     | 'confirmedAt'
     | 'deliveredAt'
     | 'cancelledAt'
+    | 'buyerConfirmedAt'
+    | 'cashConfirmations'
   >
 >;
 
@@ -123,6 +134,8 @@ export class MemoryOrdersRepo implements OrdersRepo {
       confirmedAt: null,
       deliveredAt: null,
       cancelledAt: null,
+      buyerConfirmedAt: null,
+      cashConfirmations: {},
       createdAt: now,
       updatedAt: now,
     };

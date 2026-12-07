@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentMethod } from '@bazila/shared';
+import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth } from '../auth/guards.js';
@@ -6,6 +7,7 @@ import { kioskDto } from '../cart/build.js';
 import type { CartRepo } from '../cart/repo.js';
 import type { FranchiseRepo } from '../franchise/repo.js';
 import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
+import { buildReceipt, receiptFileName, type ReceiptAudience } from '../orders/receipt.js';
 import { ACTIVE_STATUSES, OrderService, type CheckoutError } from '../orders/service.js';
 import type { PaymentProvider } from '../payments/provider.js';
 import type { UsersRepo } from '../users/repo.js';
@@ -32,6 +34,7 @@ const ERR: Record<CheckoutError, number> = {
   forbidden: 403,
   bad_transition: 409,
   already_paid: 409,
+  not_cash: 409,
 };
 
 export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (app, opts) => {
@@ -39,6 +42,21 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
   const svc = opts.service;
   const name = (u: Awaited<ReturnType<UsersRepo['findById']>>) =>
     [u?.firstName, u?.lastName].filter(Boolean).join(' ') || '—';
+
+  /** Espèces : qui a confirmé (acheteur : marchandise reçue ; producteurs : argent reçu). */
+  const cashDto = (o: OrderRecord, items: { producerId: string }[]) => {
+    if (o.paymentMethod !== 'cash_on_delivery') return null;
+    const producerIds = [...new Set(items.map((i) => i.producerId))];
+    const producers = producerIds.map((id) => ({
+      id,
+      confirmedAt: o.cashConfirmations[id] ?? null,
+    }));
+    return {
+      buyerConfirmedAt: o.buyerConfirmedAt?.toISOString() ?? null,
+      producers,
+      settled: Boolean(o.buyerConfirmedAt) && producers.every((p) => p.confirmedAt),
+    };
+  };
 
   const dto = async (o: OrderRecord, detail = false) => {
     const items = await opts.orders.listItems(o.id);
@@ -68,6 +86,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
+      cash: cashDto(o, items),
     };
     if (!detail) return base;
     const [events, kiosk, payments, buyer] = await Promise.all([
@@ -113,6 +132,14 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           }
         : null,
     };
+  };
+  const sendReceipt = async (reply: FastifyReply, o: OrderRecord, audience: ReceiptAudience) => {
+    const pdf = await buildReceipt(opts, o, audience);
+    return reply
+      .header('content-type', 'application/pdf')
+      .header('content-disposition', `attachment; filename="${receiptFileName(o)}"`)
+      .header('cache-control', 'no-store')
+      .send(pdf);
   };
   const fail = (
     reply: { code: (n: number) => { send: (b: unknown) => unknown } },
@@ -179,6 +206,30 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     async (req, reply) => {
       const r = await svc.cancelByBuyer(req.params.id, getAuth(req).userId);
       return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  /** Espèces : l'acheteur confirme avoir reçu la marchandise et payé le livreur / producteur. */
+  app.post(
+    '/me/orders/:id/confirm-receipt',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || o.buyerId !== getAuth(req).userId)
+        return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.confirmCash(o, { role: 'buyer' });
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  app.get(
+    '/me/orders/:id/receipt.pdf',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || o.buyerId !== getAuth(req).userId)
+        return reply.code(404).send({ error: 'not_found' });
+      if (o.status === 'pending_payment' || o.status === 'cancelled')
+        return reply.code(409).send({ error: 'no_receipt' });
+      return sendReceipt(reply, o, { kind: 'buyer' });
     },
   );
   /** Nouvelle tentative après abandon/échec : réutilise la session en attente ou en crée une. */
@@ -322,6 +373,35 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         req.body.status === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null,
       );
       return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+
+  /** Espèces : le producteur confirme avoir reçu l'argent de sa part de la commande. */
+  app.post(
+    '/me/producer/orders/:id/confirm-cash',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.confirmCash(o, { role: 'producer', producerId: u.id });
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  app.get(
+    '/me/producer/orders/:id/receipt.pdf',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      if (o.status === 'pending_payment' || o.status === 'cancelled')
+        return reply.code(409).send({ error: 'no_receipt' });
+      return sendReceipt(reply, o, { kind: 'producer', producerId: u.id });
     },
   );
 

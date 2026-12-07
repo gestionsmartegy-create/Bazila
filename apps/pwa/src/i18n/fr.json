@@ -1188,7 +1188,8 @@
     "filterMonth": "Mois",
     "allMonths": "Tous",
     "txTotal": "{{n}} transaction(s) · {{total}} net",
-    "noTx": "Aucune transaction pour ces filtres."
+    "noTx": "Aucune transaction pour ces filtres.",
+    "cashCollected": "Dont {{amount}} déjà reçus en espèces : seule la commission est déduite de votre solde."
   },
   "withdraw": {
     "title": "Retirer mes gains",
@@ -1391,5 +1392,24 @@
     "noteSuggestion1": "Récolte abondante",
     "noteSuggestion2": "Fin de saison",
     "noteSuggestion3": "À consommer vite"
+  },
+  "cash": {
+    "title": "Paiement en espèces",
+    "buyer": "{{name}} (acheteur)",
+    "producer": "Producteur",
+    "confirmedAt": "Confirmé · {{day}} {{time}}",
+    "waiting": "En attente",
+    "settled": "Paiement espèces validé",
+    "waitingProducer": "En attente de la confirmation du producteur",
+    "waitingBuyer": "En attente de la confirmation de l'acheteur",
+    "buyerHint": "Le producteur confirme aussi de son côté avoir reçu l'argent.",
+    "producerHint": "L'acheteur confirme aussi de son côté avoir reçu sa commande et payé.",
+    "confirmReceipt": "J'ai reçu ma commande et payé",
+    "confirmCash": "J'ai reçu l'argent",
+    "receiptConfirmed": "Réception confirmée",
+    "cashConfirmed": "Paiement reçu confirmé",
+    "confirmError": "Confirmation impossible pour le moment.",
+    "downloadReceipt": "Télécharger le reçu (PDF)",
+    "receiptError": "Impossible de télécharger le reçu."
   }
 }

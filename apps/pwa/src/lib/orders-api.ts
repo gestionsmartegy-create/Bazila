@@ -1,6 +1,7 @@
 import type { FulfilmentMode, OrderStatus, PaymentMethod, ProductCategory } from '@bazila/shared';
-import { api } from './api.js';
+import { api, ApiError, base } from './api.js';
 import type { KioskDto } from './cart-api.js';
+import { nativeDeviceToken } from './platform.js';
 import { getAccessToken } from './session.js';
 
 const auth = () => ({ Authorization: `Bearer ${getAccessToken() ?? ''}` });
@@ -32,6 +33,13 @@ export interface OrderDto {
   createdAt: string;
   confirmedAt: string | null;
   deliveredAt: string | null;
+  /** Double confirmation du paiement en espèces ; null hors paiement à la livraison. */
+  cash: CashConfirmation | null;
+}
+export interface CashConfirmation {
+  buyerConfirmedAt: string | null;
+  producers: { id: string; confirmedAt: string | null }[];
+  settled: boolean;
 }
 export interface OrderDetail extends OrderDto {
   address: {
@@ -70,6 +78,9 @@ export const getOrder = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}`, { headers: auth() });
 export const cancelOrder = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}/cancel`, { method: 'POST', headers: auth() });
+/** Espèces : l'acheteur confirme avoir reçu sa commande et payé. */
+export const confirmReceipt = (id: string) =>
+  api<OrderDetail>(`/v1/me/orders/${id}/confirm-receipt`, { method: 'POST', headers: auth() });
 export const payAgain = (id: string) =>
   api<{ paymentId: string; launchUrl: string | null }>(`/v1/me/orders/${id}/pay`, {
     method: 'POST',
@@ -102,6 +113,53 @@ export const setProducerOrderStatus = (
     etaLabel?: string;
   },
 ) => api<OrderDetail>(`/v1/me/producer/orders/${id}/status`, { json: body, headers: auth() });
+/** Espèces : le producteur confirme avoir reçu l'argent de sa part. */
+export const confirmCash = (id: string) =>
+  api<OrderDetail>(`/v1/me/producer/orders/${id}/confirm-cash`, {
+    method: 'POST',
+    headers: auth(),
+  });
+
+/** Statuts pour lesquels la confirmation espèces est possible. */
+export const CASH_CONFIRMABLE: OrderStatus[] = ['in_transit', 'delivered', 'picked_up'];
+/** Pas de reçu tant que la commande n'est pas payée/confirmée, ni pour une commande annulée. */
+export const hasReceipt = (status: OrderStatus) =>
+  status !== 'pending_payment' && status !== 'cancelled';
+
+/**
+ * Télécharge le reçu PDF. Le endpoint exige le jeton Bearer : on passe par fetch → blob →
+ * URL objet → lien <a download> temporaire plutôt qu'un simple lien.
+ */
+export async function downloadReceipt(
+  id: string,
+  audience: 'buyer' | 'producer',
+  reference: string,
+): Promise<void> {
+  const path =
+    audience === 'buyer'
+      ? `/v1/me/orders/${id}/receipt.pdf`
+      : `/v1/me/producer/orders/${id}/receipt.pdf`;
+  const device = nativeDeviceToken();
+  const res = await fetch(`${base()}${path}`, {
+    headers: { ...auth(), ...(device ? { 'X-Bazila-Device': device } : {}) },
+    credentials: 'include',
+  });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  const blob = await res.blob();
+  const name =
+    /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') ?? '')?.[1] ??
+    `recu-${reference}.pdf`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 // Franchisé
 export const getKioskOrders = () =>
   api<{
