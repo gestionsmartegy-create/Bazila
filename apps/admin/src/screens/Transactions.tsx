@@ -278,7 +278,7 @@ function TxModal({ id, onClose }: { id: string; onClose: () => void }) {
               </div>
             ))}
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
             <section className="rounded-card border border-line p-4">
               <h3 className="text-h2">Qui est impliqué ?</h3>
               <p className="mt-2">

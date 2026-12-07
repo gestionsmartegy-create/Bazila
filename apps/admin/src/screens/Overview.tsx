@@ -78,7 +78,7 @@ export function Overview() {
             </Button>
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Card>
               <CardTitle>Volume de transactions</CardTitle>
               <p className="px-5 pt-3 text-[22px] font-semibold tabular-nums">
@@ -130,7 +130,7 @@ export function Overview() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Card>
               <CardTitle>Derniers dossiers reçus</CardTitle>
               <div className="p-5">
@@ -240,9 +240,9 @@ function Bars({ series }: { series: O['series'] }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 flex gap-2 text-[11px] text-ink-muted">
+      <div className="mt-2 flex gap-1 text-[11px] text-ink-muted md:gap-2">
         {series.map((s, i) => (
-          <span key={s.label + i} className="flex-1 text-center capitalize">
+          <span key={s.label + i} className="min-w-0 flex-1 truncate text-center capitalize">
             {s.label}
           </span>
         ))}
