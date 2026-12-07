@@ -1,5 +1,5 @@
 import type { ProductCategory, Region } from '@bazila/shared';
-import { and, desc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { favorites, products, users } from '../db/schema.js';
 import {
@@ -29,6 +29,10 @@ const toRecord = ({ p, u }: Row): ProductRecord => ({
   status: p.status,
   ratingAvgX10: p.ratingAvg,
   ratingCount: p.ratingCount,
+  harvestedAt: p.harvestedAt,
+  promoPricePerKg: p.promoPricePerKg,
+  promoUntil: p.promoUntil,
+  promoNote: p.promoNote,
   createdAt: p.createdAt,
   producer: {
     id: u.id,
@@ -93,6 +97,22 @@ export class DrizzleCatalogRepo implements CatalogRepo {
       .where(eq(products.id, id))
       .limit(1);
     return row ? toRecord(row) : null;
+  }
+  async listPromotions() {
+    const rows = await this.db
+      .select({ p: products, u: users })
+      .from(products)
+      .innerJoin(users, eq(users.id, products.producerId))
+      .where(
+        and(
+          eq(products.status, 'active'),
+          gt(products.promoUntil, new Date()),
+          sql`${products.promoPricePerKg} < ${products.pricePerKg}`,
+        ),
+      )
+      .orderBy(sql`${products.promoPricePerKg}::float / nullif(${products.pricePerKg}, 0)`)
+      .limit(100);
+    return rows.map(toRecord);
   }
   async categoryCounts() {
     const rows = await this.db

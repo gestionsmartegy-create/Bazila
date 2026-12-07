@@ -30,6 +30,7 @@ const LABEL: Partial<Record<Key, string>> = Object.fromEntries([
   ['dailySummaryEnabled', 'Résumé opérationnel du matin'],
   ['kioskStockAlertEnabled', 'Alerte stock des kiosques'],
   ['supportPhone', 'Numéro du support'],
+  ['oversupplyThresholdKg', 'Seuil de suroffre (kg)'],
 ]);
 
 /** US-WEB-013 · Paramètres (A16). */
@@ -64,7 +65,7 @@ export function Settings() {
       {!cur ? (
         <Loading />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
           <div className="flex flex-col gap-4">
             <Card>
               <CardTitle>Contrôles et alertes</CardTitle>
@@ -116,7 +117,7 @@ export function Settings() {
               <div className="grid gap-3 p-5 sm:grid-cols-2">
                 {NUMBERS.map((n) => (
                   <div key={n.key} className="rounded-card border border-line p-4">
-                    <p className="text-table font-semibold">{n.label}</p>
+                    <p className="text-table font-medium">{n.label}</p>
                     <div className="mt-2">
                       <NumberInput
                         value={cur[n.key] as number}
@@ -154,7 +155,7 @@ export function Settings() {
                 )}
                 {h.data?.items.map((c, i) => (
                   <li key={i}>
-                    <p className="font-semibold">{LABEL[c.key as Key] ?? c.key}</p>
+                    <p className="font-medium">{LABEL[c.key as Key] ?? c.key}</p>
                     <p className="text-ink-muted">
                       {fmt(c.oldValue)} → {fmt(c.newValue)} · {c.changedBy ?? '—'} ·{' '}
                       {dateTime(c.changedAt)}
@@ -182,7 +183,7 @@ function Rule({ title, text, children }: { title: string; text: string; children
   return (
     <div className="flex items-center gap-4 rounded-card border border-line p-4">
       <div className="min-w-0 flex-1">
-        <p className="text-body font-semibold">{title}</p>
+        <p className="text-body font-medium">{title}</p>
         <p className="mt-1 text-table">{text}</p>
       </div>
       {children}

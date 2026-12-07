@@ -25,11 +25,10 @@ export function Button({ variant = 'secondary', size = 'md', className, ...rest 
       type="button"
       {...rest}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded-ctl font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'md' ? 'h-11 px-5 text-body' : 'h-8 px-3 text-table',
+        'inline-flex items-center justify-center gap-2 rounded-ctl font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
+        size === 'md' ? 'h-10 px-4 text-body' : 'h-8 px-3 text-table',
         variant === 'primary' && 'bg-action text-white hover:bg-action-dark',
-        variant === 'secondary' &&
-          'border border-line bg-surface text-ink hover:border-action hover:text-action',
+        variant === 'secondary' && 'border border-line bg-surface text-ink hover:bg-line-soft',
         variant === 'danger' &&
           'border border-coral-ink/30 bg-surface text-coral-ink hover:bg-coral',
         variant === 'ghost' && 'text-action hover:underline',
@@ -55,10 +54,12 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-end gap-4">
-      <div className="min-w-0 flex-1">
-        <p className="text-eyebrow uppercase text-ink">{eyebrow}</p>
-        <h1 className="mt-4 text-title">{title}</h1>
-        <p className="mt-4 text-[15px] text-ink">{subtitle}</p>
+      <div className="min-w-0 flex-1 basis-[280px]">
+        {/* Le code Figma (A01…) reste dans le code : l'eyebrow n'est plus affiché, le fil d'Ariane suffit */}
+        <h1 data-eyebrow={eyebrow} className="text-[24px] font-medium leading-[30px] md:text-title">
+          {title}
+        </h1>
+        <p className="mt-2 text-[15px] text-ink-muted">{subtitle.replace(/\.$/, '')}</p>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -83,17 +84,18 @@ export function CardTitle({ children, action }: { children: ReactNode; action?: 
 
 // ---------- Bandeau coloré (lavande, ambre, corail, menthe, vert)
 
-const TONE_BG = {
-  lavender: 'bg-lavender',
-  amber: 'bg-amber',
-  coral: 'bg-coral',
-  mint: 'bg-mint',
-  green: 'bg-action text-white',
-  night: 'bg-night text-white',
-  forest: 'bg-forest text-white',
-  plum: 'bg-plum text-white',
+const TONE_DOT = {
+  lavender: null,
+  amber: 'bg-flag-yellow ring-1 ring-black/10',
+  coral: 'bg-flag-red',
+  mint: 'bg-flag-green',
+  green: null,
+  night: null,
+  forest: null,
+  plum: null,
 } as const;
-export type Tone = keyof typeof TONE_BG;
+export type Tone = keyof typeof TONE_DOT;
+/** Encadré d'information : surface calme ; un point aux couleurs du drapeau quand il signale un état. */
 export function Banner({
   tone,
   title,
@@ -107,11 +109,15 @@ export function Banner({
   action?: ReactNode;
   eyebrow?: string;
 }) {
+  const dot = TONE_DOT[tone];
   return (
-    <section className={clsx('rounded-card p-5', TONE_BG[tone])}>
-      {eyebrow && <p className="mb-2 text-table font-semibold">{eyebrow}</p>}
-      <h2 className="text-[20px] font-semibold leading-7">{title}</h2>
-      {children && <div className="mt-3 text-body">{children}</div>}
+    <section className="rounded-card border border-line bg-surface p-5 shadow-card">
+      {eyebrow && <p className="mb-1 text-[12px] text-ink-faint">{eyebrow}</p>}
+      <h2 className="flex items-center gap-2 text-[16px] font-medium leading-6">
+        {dot && <span aria-hidden className={clsx('size-2 shrink-0 rounded-full', dot)} />}
+        {title.replace(/\.$/, '')}
+      </h2>
+      {children && <div className="mt-2 text-body text-ink-muted">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
     </section>
   );
@@ -119,22 +125,19 @@ export function Banner({
 
 // ---------- Pastilles d'état (risque, état, priorité)
 
-const BADGE = {
-  green: 'bg-mint text-mint-ink',
-  amber: 'bg-amber text-amber-ink',
-  coral: 'bg-coral text-coral-ink',
-  lavender: 'bg-lavender text-lavender-ink',
-  grey: 'bg-line-soft text-ink-muted',
+const DOT = {
+  green: 'bg-flag-green',
+  amber: 'bg-flag-yellow ring-1 ring-black/15',
+  coral: 'bg-flag-red',
+  lavender: 'bg-ink-faint',
+  grey: 'bg-line',
 } as const;
-export type BadgeTone = keyof typeof BADGE;
+export type BadgeTone = keyof typeof DOT;
+/** État : un point aux couleurs du drapeau (vert, jaune, rouge) et le libellé. */
 export function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
   return (
-    <span
-      className={clsx(
-        'inline-flex items-center whitespace-nowrap rounded-badge px-2 py-1 text-[12px] font-semibold',
-        BADGE[tone],
-      )}
-    >
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink">
+      <span aria-hidden className={clsx('size-2 shrink-0 rounded-full', DOT[tone])} />
       {children}
     </span>
   );
@@ -143,11 +146,11 @@ export function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode
 // ---------- Indicateur (KPI) : chiffre coloré, libellé, précision
 
 const KPI_INK = {
-  green: 'text-action',
-  lavender: 'text-lavender-ink',
-  amber: 'text-amber-ink',
+  green: 'text-ink-muted',
+  lavender: 'text-ink-muted',
+  amber: 'text-ink-muted',
   coral: 'text-coral-ink',
-  ink: 'text-ink',
+  ink: 'text-ink-muted',
 } as const;
 export function Kpi({
   value,
@@ -171,10 +174,8 @@ export function Kpi({
         onClick && 'transition hover:border-action',
       )}
     >
-      <span className={clsx('text-[24px] font-semibold leading-7 tabular-nums', KPI_INK[tone])}>
-        {value}
-      </span>
-      <span className="mt-1 text-table font-semibold text-ink">{label}</span>
+      <span className="text-table text-ink-muted">{label}</span>
+      <span className="mt-2 text-[28px] font-medium leading-8 tabular-nums text-ink">{value}</span>
       {hint && <span className={clsx('mt-3 text-[12px]', KPI_INK[tone])}>{hint}</span>}
     </Tag>
   );
@@ -194,7 +195,11 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-2">
+    <div
+      role="tablist"
+      aria-label={label}
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0"
+    >
       {items.map((it) => (
         <button
           key={it.value}
@@ -203,14 +208,18 @@ export function Tabs<T extends string>({
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={clsx(
-            'h-9 min-w-[128px] rounded-ctl border px-4 text-body transition',
+            'h-9 shrink-0 whitespace-nowrap rounded-ctl border px-4 text-body transition-colors md:min-w-[128px]',
             value === it.value
-              ? 'border-action-line bg-action-soft font-semibold text-action'
-              : 'border-line bg-surface text-ink hover:border-action',
+              ? 'border-ink/20 bg-surface font-medium text-ink shadow-card'
+              : 'border-transparent bg-line-soft text-ink-muted hover:text-ink',
           )}
         >
           {it.label}
-          {it.count !== undefined && <span className="ml-1 tabular-nums">· {it.count}</span>}
+          {it.count !== undefined && (
+            <span className="ml-2 font-mono text-[12px] tabular-nums text-ink-faint">
+              {it.count}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -225,7 +234,7 @@ export function SearchField({
 }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex min-w-[260px] flex-1 flex-col gap-2 text-body">
+    <label htmlFor={id} className="flex min-w-[min(260px,100%)] flex-1 flex-col gap-2 text-body">
       <span>{label}</span>
       <input
         id={id}
@@ -288,13 +297,13 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={clsx(
-        'relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50',
+        'relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50',
         checked ? 'bg-action' : 'bg-line',
       )}
     >
       <span
         className={clsx(
-          'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all',
+          'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-150',
           checked ? 'left-[22px]' : 'left-0.5',
         )}
       />
@@ -302,13 +311,13 @@ export function Toggle({
   );
 }
 
-export function Avatar({ name, tone = 'green' }: { name: string; tone?: BadgeTone }) {
+/** Initiales sur fond neutre (le ton est accepté pour compatibilité, sans effet). */
+export function Avatar({ name }: { name: string; tone?: BadgeTone }) {
   return (
     <span
       aria-hidden
       className={clsx(
-        'grid h-9 w-9 shrink-0 place-items-center rounded-full text-[12px] font-semibold',
-        BADGE[tone],
+        'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-line-soft text-[12px] font-medium text-ink-muted',
       )}
     >
       {initials(name)}
@@ -319,7 +328,7 @@ export function Avatar({ name, tone = 'green' }: { name: string; tone?: BadgeTon
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="px-5 py-10 text-center">
-      <p className="text-body font-semibold">{title}</p>
+      <p className="text-body font-medium">{title}</p>
       {children && <p className="mt-1 text-table text-ink-muted">{children}</p>}
     </div>
   );
@@ -347,9 +356,9 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
     <div className="overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full min-w-[760px] border-collapse text-table">
         <thead>
-          <tr className="bg-action-soft text-left">
+          <tr className="bg-page text-left text-ink-muted">
             {head.map((h) => (
-              <th key={h} scope="col" className="px-3 py-3 font-semibold">
+              <th key={h} scope="col" className="px-3 py-2.5 font-normal">
                 {h}
               </th>
             ))}
@@ -429,8 +438,8 @@ export function Modal({
       >
         <div className="flex items-start gap-4 px-6 pt-6">
           <div className="min-w-0 flex-1">
-            {eyebrow && <p className="text-eyebrow uppercase">{eyebrow}</p>}
-            <h2 id={titleId} className="mt-2 text-[22px] font-semibold leading-7">
+            {eyebrow && <p className="text-[12px] text-ink-faint">{eyebrow}</p>}
+            <h2 id={titleId} className="mt-1 text-[22px] font-medium leading-7">
               {title}
             </h2>
           </div>

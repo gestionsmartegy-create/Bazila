@@ -12,7 +12,11 @@ import { emojiFor } from '../lib/catalog-api.js';
 import {
   cancelOrder,
   requestCancel,
+  CASH_CONFIRMABLE,
+  confirmReceipt,
+  downloadReceipt,
   getOrder,
+  hasReceipt,
   METHOD_LABEL,
   STATUS_LABEL,
   timeOf,
@@ -22,6 +26,7 @@ import { getMyDispute, openDispute } from '../lib/admin-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { BrandMark } from './BrandMark.js';
 import { brandOf } from './payment-brand.js';
+import { CashConfirmationPanel } from './CashConfirmationPanel.js';
 
 const DELIVERY_STEPS: OrderStatus[] = ['confirmed', 'preparing', 'in_transit', 'delivered'];
 const PICKUP_STEPS: OrderStatus[] = [
@@ -92,6 +97,19 @@ export function OrderTrackingScreen() {
       toast(d.status === 'cancelled' ? t('track.cancelledRefund') : t('track.cancelRequested'));
     },
     onError: () => toast(t('track.cancelRequestError')),
+  });
+  const confirm = useMutation({
+    mutationFn: () => confirmReceipt(id),
+    onSuccess: (d) => {
+      qc.setQueryData(['orders', 'detail', id], d);
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      toast(d.cash?.settled ? t('cash.settled') : t('cash.receiptConfirmed'));
+    },
+    onError: () => toast(t('cash.confirmError')),
+  });
+  const receipt = useMutation({
+    mutationFn: (ref: string) => downloadReceipt(id, 'buyer', ref),
+    onError: () => toast(t('cash.receiptError')),
   });
   const dispute = useQuery({
     queryKey: ['orders', 'dispute', id],
@@ -363,6 +381,31 @@ export function OrderTrackingScreen() {
           {METHOD_LABEL[o.paymentMethod]} · {STATUS_LABEL[o.status]}
         </p>
       </section>
+
+      {o.cash ? (
+        <CashConfirmationPanel order={o} viewer="buyer" className="mx-page mt-3">
+          {!o.cash.buyerConfirmedAt && CASH_CONFIRMABLE.includes(o.status) ? (
+            <>
+              <p className="mt-3 text-caption text-ink-secondary">{t('cash.buyerHint')}</p>
+              <Button className="mt-2" loading={confirm.isPending} onClick={() => confirm.mutate()}>
+                {t('cash.confirmReceipt')}
+              </Button>
+            </>
+          ) : null}
+        </CashConfirmationPanel>
+      ) : null}
+
+      {hasReceipt(o.status) ? (
+        <div className="mx-page mt-3">
+          <Button
+            variant="secondary"
+            loading={receipt.isPending}
+            onClick={() => receipt.mutate(o.reference)}
+          >
+            {t('cash.downloadReceipt')}
+          </Button>
+        </div>
+      ) : null}
 
       {o.status === 'delivered' || o.status === 'picked_up' ? (
         <div className="mx-page mt-4">

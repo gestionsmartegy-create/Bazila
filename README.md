@@ -28,23 +28,27 @@ Pour les rôles Acheteur, Producteur et Franchisé, la référence est la frame 
 
 ## Démarrer en local
 
-Prérequis : Node 22+, Docker. pnpm est fourni par Corepack.
+Prérequis : Node 22.9+, Docker. pnpm est fourni par Corepack.
 
 ```bash
 corepack enable
 pnpm install
 pnpm db:up                 # Postgres + Garage (S3) en conteneurs
 pnpm s3:init               # bucket et clé S3 de dev (une fois)
-cp .env.example apps/api/.env
+cp .env.example apps/api/.env  # lu automatiquement par l'API (`pnpm dev`, `seed:demo`)
 pnpm --filter @bazila/api db:migrate
+pnpm --filter @bazila/api seed:demo   # facultatif : données de démo
+pnpm --filter @bazila/shared build    # l'API et Vite importent `@bazila/shared/dist`
 pnpm dev                   # API sur :3001, PWA sur :5173, administration web sur :5174 (proxy /api → API)
 ```
+
+L'API charge `apps/api/.env` via `--env-file-if-exists` (Node ≥ 22.9) ; sans ce fichier, elle démarre en mémoire et logue « DATABASE_URL absent ». Une variable exportée dans le shell avant `pnpm dev` est transmise par Turbo et l'emporte sur le fichier (par exemple `PORT=3011 pnpm dev`).
 
 Vérifications : `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. La CI rejoue les mêmes commandes et vérifie le budget JS (< 300 Ko gzip au premier chargement).
 
 ## Déploiement
 
-- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA et l'administration web par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io (PWA), https://admin-bazila.2-24-110-184.sslip.io (administration web) et https://api-bazila.2-24-110-184.sslip.io (API).
+- **Staging** : chaque push sur `main` construit l'image `ghcr.io/gestionsmartegy-create/bazila-api`, publie la PWA et l'administration web par rsync et relance la stack Compose sur le VPS Hostinger partagé (voir [ADR 002](docs/decisions/002-stack-technique.md)). URLs : https://bazila.2-24-110-184.sslip.io (PWA), https://admin.bazila.sn (administration web ; l’ancienne adresse admin-bazila.2-24-110-184.sslip.io y redirige) et https://api-bazila.2-24-110-184.sslip.io (API).
 - **Production** : VPS dédié, même stack, domaine définitif. À venir.
 
 ## Workflow produit

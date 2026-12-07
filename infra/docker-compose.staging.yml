@@ -11,7 +11,7 @@ services:
       NODE_ENV: staging
       PORT: '3001'
       # Origine de l'administration web autorisée par CORS (API-WEB-001)
-      ADMIN_PUBLIC_URL: https://admin-bazila.2-24-110-184.sslip.io
+      ADMIN_PUBLIC_URL: https://admin.bazila.sn
       DATABASE_URL: postgres://bazila:${POSTGRES_PASSWORD}@postgres:5432/bazila
       S3_ENDPOINT: http://garage:3900
       S3_REGION: garage

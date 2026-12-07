@@ -36,6 +36,8 @@ export interface Revenue {
   balanceFcfa: number;
   pendingFcfa: number;
   monthFcfa: number;
+  /** Espèces déjà encaissées en main propre (brut) ; seule la commission est débitée du solde. */
+  cashCollectedFcfa: number;
   months: { month: number; netFcfa: number; count: number }[];
   last6: { year: number; month: number; netFcfa: number; count: number }[];
   recent: RevenueTx[];

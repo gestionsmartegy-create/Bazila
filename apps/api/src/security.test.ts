@@ -34,12 +34,20 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /v1/auth/session': 'comptes mémorisés : identifiés par le cookie d’appareil HttpOnly',
   'POST /v1/auth/forget': 'oubli des comptes de l’appareil courant (cookie)',
   'POST /v1/auth/pin/login': 'connexion (rate-limitée, verrouillage après 5 échecs)',
+  'POST /v1/auth/staff/password-login':
+    'connexion équipe (rate-limitée, verrouillage après 5 échecs, 2FA ensuite)',
+  'POST /v1/auth/staff/totp':
+    'second facteur : jeton de défi signé (5 min), verrouillage après 5 échecs',
+  'POST /v1/auth/staff/forgot-password':
+    'lien de réinitialisation par email ; réponse identique pour un email inconnu, rate-limité',
+  'POST /v1/auth/staff/setup-password': 'lien d’activation signé (72 h, usage unique), rate-limité',
   'POST /v1/auth/passkey/login/options': 'défi WebAuthn signé',
   'POST /v1/auth/passkey/login/verify': 'vérification WebAuthn',
   'GET /v1/avatars/:userId': 'avatar public par identifiant aléatoire',
   'GET /v1/catalog/products': 'catalogue public',
   'GET /v1/catalog/products/count': 'catalogue public',
   'GET /v1/catalog/categories': 'catalogue public',
+  'GET /v1/catalog/promotions': 'promotions publiques (accueil)',
   'GET /v1/catalog/products/:id': 'catalogue public',
   'GET /v1/catalog/products/:id/photos/:index': 'photos produit publiques',
   'GET /v1/kiosks': 'points de retrait publics',

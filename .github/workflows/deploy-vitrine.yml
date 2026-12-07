@@ -1,0 +1,38 @@
+name: Deploy vitrine Hostinger
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/vitrine/**'
+      - 'infra/caddy/bazila-staging.caddy'
+      - '.github/workflows/deploy-vitrine.yml'
+  workflow_dispatch:
+concurrency: { group: deploy-vitrine, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.STAGING_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+      - name: Publish static site
+        env:
+          DEPLOY_HOST: ${{ secrets.STAGING_HOST }}
+        run: |
+          ssh bazila@"$DEPLOY_HOST" 'mkdir -p /opt/bazila/vitrine /opt/bazila/caddy'
+          rsync -az apps/vitrine/public/ bazila@"$DEPLOY_HOST":/opt/bazila/vitrine/
+          rsync -az infra/caddy/bazila-staging.caddy bazila@"$DEPLOY_HOST":/opt/bazila/caddy/
+          ssh bazila@"$DEPLOY_HOST" 'caddy validate --config /opt/bazila/caddy/bazila-staging.caddy --adapter caddyfile && sudo /usr/bin/install -m 644 -o root -g root /opt/bazila/caddy/bazila-staging.caddy /etc/caddy/sites/bazila-staging.caddy && sudo /usr/bin/systemctl reload caddy'
+      - name: Verify public site
+        run: |
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors https://vitrine-bazila.2-24-110-184.sslip.io/ -o /tmp/vitrine.html
+          grep -q 'Made by Love by Smartegy' /tmp/vitrine.html
+          curl -fsS https://vitrine-bazila.2-24-110-184.sslip.io/bazila.css -o /dev/null

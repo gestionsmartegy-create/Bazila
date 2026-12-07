@@ -205,36 +205,95 @@
   },
   "kyc": {
     "title": "Vérification d'identité",
-    "intro": "La vérification protège les acheteurs et vous permet de recevoir des paiements sans limite.",
-    "take": "Prendre la photo",
-    "done": "✓ Fait",
+    "introTitle": "Vérifiez votre identité en 5 minutes",
+    "introBody": "Sans vérification, vos retraits sont limités à {{cap}} par mois. Une fois vérifié : retraits sans limite et badge « Vérifié » sur votre profil.",
+    "needs": "Prévoyez votre carte d'identité (CNI) et un endroit bien éclairé.",
+    "privacy": "Vos photos sont vues uniquement par l'équipe BAZILA, pour vérifier votre identité. Elles ne sont jamais montrées aux acheteurs.",
+    "pendingTitle": "Dossier reçu",
+    "pendingBody": "Notre équipe vérifie vos photos sous 24 h. Vous recevrez une notification dès que c'est fait.",
+    "approvedTitle": "Identité vérifiée",
+    "approvedBody": "Vos retraits sont sans limite et le badge « Vérifié » est visible sur votre profil.",
+    "rejectedTitle": "Dossier à reprendre",
+    "rejectedReason": "Motif : {{reason}}",
+    "rejectedRetake": "Reprenez : {{docs}}. Puis renvoyez votre dossier.",
+    "rejectedAny": "Vérifiez vos photos, remplacez celles qui posent problème, puis renvoyez votre dossier.",
+    "stepsTitle": "Les étapes",
+    "progress": "{{done}} sur {{total}} faites",
+    "stepOf": "Étape {{n}} sur {{total}}",
+    "tapToReplace": "Fait · touchez pour remplacer",
+    "state": {
+      "done": "Fait",
+      "todo": "À faire",
+      "retake": "À reprendre"
+    },
+    "cta": {
+      "start": "Commencer",
+      "continue": "Continuer",
+      "retake": "Reprendre la photo"
+    },
+    "allReady": "Toutes les photos sont prêtes. Envoyez votre dossier.",
+    "retakeThis": "Cette photo a été refusée : reprenez-la en suivant les conseils ci-dessous.",
+    "openCamera": "Ouvrir la caméra",
+    "fromGallery": "Choisir une photo déjà prise",
+    "camera": {
+      "card": "Placez la carte dans le cadre jaune, à plat, bien éclairée",
+      "selfie": "Votre visage dans l'ovale, votre carte dans le rectangle",
+      "none": "Cadrez votre champ ou votre entrepôt",
+      "shoot": "Prendre la photo"
+    },
+    "review": {
+      "question": "La photo est-elle bonne ?",
+      "use": "Utiliser cette photo",
+      "again": "Reprendre la photo",
+      "retry": "Réessayer l'envoi",
+      "failed": "Envoi impossible. Vérifiez votre connexion puis réessayez : la photo est gardée.",
+      "blurry": "La photo semble floue. Tenez le téléphone immobile et reprenez-la.",
+      "dark": "La photo semble trop sombre. Mettez-vous près d'une fenêtre ou à la lumière.",
+      "bright": "La photo semble trop claire ou avec un reflet. Évitez le flash et le soleil direct."
+    },
     "submit": "Envoyer pour validation",
     "submitted": "Dossier envoyé. Réponse sous 24 h.",
+    "submitFailed": "Envoi impossible. Vérifiez votre connexion puis réessayez.",
     "validation": "Validation BAZILA",
-    "validationHint": "Notre équipe vérifie sous 24 h",
-    "rejected": "Dossier refusé : {{reason}}. Reprenez les photos concernées.",
+    "validationHint": "Réponse sous 24 h",
     "status": {
-      "none": "À faire",
+      "none": "Pas envoyé",
       "pending": "En attente",
       "approved": "Vérifié",
       "rejected": "Refusé"
     },
     "steps": {
       "cni_front": {
-        "title": "Photo de votre CNI (recto)",
-        "hint": "Carte Nationale d'Identité, bien lisible"
+        "title": "CNI, recto",
+        "short": "CNI recto",
+        "hint": "Le côté avec votre photo.",
+        "tip1": "Posez la carte à plat sur une surface sombre.",
+        "tip2": "Les 4 coins de la carte sont visibles.",
+        "tip3": "Pas de reflet, pas de doigt sur la carte."
       },
       "cni_back": {
-        "title": "Photo de votre CNI (verso)",
-        "hint": "Le verso de la carte"
+        "title": "CNI, verso",
+        "short": "CNI verso",
+        "hint": "Retournez la carte.",
+        "tip1": "Posez la carte à plat sur une surface sombre.",
+        "tip2": "Les 4 coins de la carte sont visibles.",
+        "tip3": "Le texte doit être net et lisible."
       },
       "selfie": {
         "title": "Selfie avec votre CNI",
-        "hint": "Tenez votre carte à côté de votre visage"
+        "short": "selfie",
+        "hint": "Vous, avec votre carte à côté du visage.",
+        "tip1": "Visage découvert : sans lunettes de soleil ni casquette.",
+        "tip2": "Tenez la carte près du visage, sans cacher votre photo.",
+        "tip3": "Face à la lumière, pas dos à une fenêtre."
       },
       "farm": {
         "title": "Photo de votre exploitation",
-        "hint": "Votre champ ou votre entrepôt"
+        "short": "photo de l'exploitation",
+        "hint": "Votre champ, verger ou entrepôt.",
+        "tip1": "On doit reconnaître le lieu : cultures, bâtiment ou stock.",
+        "tip2": "Prenez la photo en plein jour.",
+        "tip3": "Si possible, mettez-vous sur la photo ou montrez votre récolte."
       }
     }
   },
@@ -321,7 +380,13 @@
     "addedToCart": "{{name}} ajouté au panier",
     "addFavorite": "Ajouter aux favoris",
     "removeFavorite": "Retirer des favoris",
-    "favoriteAdded": "Ajouté à vos favoris"
+    "favoriteAdded": "Ajouté à vos favoris",
+    "promotions": "Promotions",
+    "promotionsHint": "Prix bradés par les producteurs, pour quelques jours",
+    "wasPrice": "Au lieu de {{price}}",
+    "endsIn_one": "Encore {{count}} jour",
+    "endsIn_other": "Encore {{count}} jours",
+    "lastDay": "Dernier jour"
   },
   "search": {
     "field": "Recherche",
@@ -351,7 +416,10 @@
     "pro": "Acheteur professionnel ?",
     "proHint": "Négociez le prix pour +{{n}} kg",
     "negotiate": "Négocier",
-    "added": "{{q}} kg de {{name}} ajoutés au panier"
+    "added": "{{q}} kg de {{name}} ajoutés au panier",
+    "promo": "Promotion {{pct}}",
+    "promoUntil": "Prix bradé jusqu'au {{date}}",
+    "harvested": "Récolté le {{date}}"
   },
   "favorites": {
     "title": "Mes favoris",
@@ -446,7 +514,10 @@
     "seeAll": "Voir tout",
     "empty": "Publiez votre premier produit pour commencer à recevoir des offres.",
     "market": "Prix du marché",
-    "label": "Label BAZILA"
+    "label": "Label BAZILA",
+    "promotions": "Promotions",
+    "promotionsCount": "{{n}} en cours",
+    "promotionsNone": "Brader un invendu"
   },
   "pempty": {
     "title": "Votre première récolte",
@@ -485,7 +556,10 @@
       "publish": "Produit remis en vente",
       "archive": "Produit archivé",
       "republish": ""
-    }
+    },
+    "promote": "Brader les invendus",
+    "seePromo": "Voir la promotion",
+    "harvested": "Récolté le {{date}}"
   },
   "pcreate": {
     "title": "Nouveau produit",
@@ -507,7 +581,11 @@
     "noMarket": "Pas de référence de marché pour ce produit : fixez votre prix.",
     "yourPrice": "Votre prix",
     "tooHigh": "Votre prix est {{n}} % au-dessus du marché : les acheteurs risquent de passer leur chemin.",
-    "tooLow": "Votre prix est {{n}} % en dessous du marché : vérifiez qu'il couvre vos coûts."
+    "tooLow": "Votre prix est {{n}} % en dessous du marché : vérifiez qu'il couvre vos coûts.",
+    "harvest": "Date de récolte",
+    "harvestHint": "Facultatif. Indiquez quand ce lot a été récolté : les acheteurs voient sa fraîcheur.",
+    "harvestClear": "Effacer la date",
+    "harvestFuture": "La date de récolte ne peut pas être dans le futur"
   },
   "pconfirm": {
     "title": "Vérifier et publier",
@@ -1118,7 +1196,8 @@
     "filterMonth": "Mois",
     "allMonths": "Tous",
     "txTotal": "{{n}} transaction(s) · {{total}} net",
-    "noTx": "Aucune transaction pour ces filtres."
+    "noTx": "Aucune transaction pour ces filtres.",
+    "cashCollected": "Dont {{amount}} déjà reçus en espèces : seule la commission est déduite de votre solde."
   },
   "withdraw": {
     "title": "Retirer mes gains",
@@ -1179,10 +1258,10 @@
     "initialStock": "Stock initial (kg)",
     "capacity": "Capacité cible (kg)",
     "added": "Produit ajouté au stock",
-    "alertBanner": "{{n}} produit(s) en rupture imminente",
-    "editCapacity": "Modifier la cible",
-    "capacityTitle": "Capacité cible · {{name}}",
-    "capacitySaved": "Capacité enregistrée",
+    "alertBanner": "{{n}} produit(s) à surveiller",
+    "editCapacity": "Réglages",
+    "capacityTitle": "Réglages · {{name}}",
+    "capacitySaved": "Réglages enregistrés",
     "order": "Commander auprès des producteurs",
     "adjust": "Ajuster",
     "adjustTitle": "Ajuster le stock · {{name}}",
@@ -1193,7 +1272,17 @@
     "confirmAdjust": "Enregistrer l'ajustement",
     "adjusted": "Stock ajusté",
     "error": "Opération impossible.",
-    "empty": "Aucun produit en stock. Vos réceptions de commandes producteurs alimentent ce stock automatiquement, ou ajoutez une ligne."
+    "empty": "Aucun produit en stock. Vos réceptions de commandes producteurs alimentent ce stock automatiquement, ou ajoutez une ligne.",
+    "minKg": "Seuil minimum (kg)",
+    "minHint": "En dessous de ce seuil, vous recevez une alerte.",
+    "minShort": "Seuil {{n}} kg",
+    "sellWithin": "À écouler en (jours)",
+    "sellWithinHint": "Délai après la récolte. Laissez vide pour le délai habituel de la catégorie.",
+    "harvest": "Date de récolte",
+    "harvested": "Récolté le {{date}}",
+    "sellBy": "À écouler avant le {{date}}",
+    "receptionHarvest": "Date de récolte du lot reçu (facultatif)",
+    "alerts": "Alertes"
   },
   "fsale": {
     "title": "Nouvelle vente",
@@ -1308,5 +1397,62 @@
     "failed": "L'activation n'a pas abouti. Vous pourrez réessayer depuis Confidentialité & Sécurité.",
     "invalidated": "La biométrie du téléphone a changé : entrez votre code PIN pour continuer.",
     "enterPin": "Entrez votre code PIN pour activer la connexion rapide"
+  },
+  "ppromo": {
+    "title": "Brader les invendus",
+    "listTitle": "Promotions",
+    "listEmpty": "Aucun produit en promotion. Bradez un invendu depuis Mes produits pour l'écouler plus vite.",
+    "listCta": "Choisir un produit à brader",
+    "intro": "Baissez le prix pour quelques jours : votre produit est mis en avant dès l'ouverture de l'application chez les acheteurs.",
+    "regularPrice": "Prix habituel",
+    "promoPrice": "Prix bradé",
+    "off": "{{n}} % de remise",
+    "cap": "Remise maximale {{max}} % : pas moins de {{min}}",
+    "duration": "Durée",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "note": "Message aux acheteurs (facultatif)",
+    "notePlaceholder": "Récolte abondante",
+    "start": "Lancer la promotion",
+    "started": "Promotion lancée",
+    "current": "Promotion en cours",
+    "stop": "Arrêter la promotion",
+    "stopped": "Promotion arrêtée",
+    "endsIn_one": "Se termine dans {{count}} jour",
+    "endsIn_other": "Se termine dans {{count}} jours",
+    "endsOn": "Jusqu'au {{date}}",
+    "lastDay": "Dernier jour",
+    "inactive": "Remettez ce produit en vente pour lancer une promotion",
+    "harvest": "Date de récolte",
+    "harvestSaved": "Date de récolte enregistrée",
+    "errors": {
+      "notADiscount": "Le prix bradé doit être inférieur à votre prix habituel",
+      "tooDeep": "Remise trop forte : 70 % maximum",
+      "notActive": "Ce produit n'est pas en vente : remettez-le en vente avant de le brader",
+      "notFound": "Produit introuvable",
+      "generic": "Impossible d'enregistrer la promotion. Vérifiez votre connexion."
+    },
+    "noteSuggestion1": "Récolte abondante",
+    "noteSuggestion2": "Fin de saison",
+    "noteSuggestion3": "À consommer vite"
+  },
+  "cash": {
+    "title": "Paiement en espèces",
+    "buyer": "{{name}} (acheteur)",
+    "producer": "Producteur",
+    "confirmedAt": "Confirmé · {{day}} {{time}}",
+    "waiting": "En attente",
+    "settled": "Paiement espèces validé",
+    "waitingProducer": "En attente de la confirmation du producteur",
+    "waitingBuyer": "En attente de la confirmation de l'acheteur",
+    "buyerHint": "Le producteur confirme aussi de son côté avoir reçu l'argent.",
+    "producerHint": "L'acheteur confirme aussi de son côté avoir reçu sa commande et payé.",
+    "confirmReceipt": "J'ai reçu ma commande et payé",
+    "confirmCash": "J'ai reçu l'argent",
+    "receiptConfirmed": "Réception confirmée",
+    "cashConfirmed": "Paiement reçu confirmé",
+    "confirmError": "Confirmation impossible pour le moment.",
+    "downloadReceipt": "Télécharger le reçu (PDF)",
+    "receiptError": "Impossible de télécharger le reçu."
   }
 }

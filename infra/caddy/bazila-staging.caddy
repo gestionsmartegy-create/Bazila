@@ -31,8 +31,9 @@ api-bazila.2-24-110-184.sslip.io {
 }
 
 # Administration web (apps/admin, API-WEB-016) : un site statique, pas une PWA. Jamais indexé,
-# jamais encadré par un autre site.
-admin-bazila.2-24-110-184.sslip.io {
+# jamais encadré par un autre site. Adresse publique : admin.bazila.sn (lien « Accès
+# administrateur » de la vitrine). L'API n'autorise que cette origine (ADMIN_PUBLIC_URL).
+admin.bazila.sn {
     root * /opt/bazila/admin
     encode zstd gzip
 
@@ -53,4 +54,41 @@ admin-bazila.2-24-110-184.sslip.io {
 
     try_files {path} /index.html
     file_server
+}
+
+# Ancienne adresse de l'administration : redirigée vers le domaine définitif.
+admin-bazila.2-24-110-184.sslip.io {
+    redir https://admin.bazila.sn{uri} permanent
+}
+
+# Vitrine de démonstration, séparée de la PWA et de l’administration réelle.
+vitrine-bazila.2-24-110-184.sslip.io {
+    root * /opt/bazila/vitrine
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Robots-Tag "noindex, nofollow"
+        Cache-Control "no-cache"
+        -Server
+    }
+    file_server
+}
+
+# Domaine public de la vitrine Bazila.
+bazila.sn {
+    root * /opt/bazila/vitrine
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Robots-Tag "noindex, nofollow"
+        Cache-Control "no-cache"
+        -Server
+    }
+    file_server
+}
+
+www.bazila.sn {
+    redir https://bazila.sn{uri} permanent
 }

@@ -72,10 +72,17 @@ export class DrizzleOrdersRepo implements OrdersRepo {
         .orderBy(desc(orders.createdAt))
     ).map(toOrder);
   }
-  async listAll() {
-    return (await this.db.select().from(orders).orderBy(desc(orders.createdAt)).limit(500)).map(
-      toOrder,
-    );
+  async listAll(opts?: { unlimited?: boolean }) {
+    const q = this.db.select().from(orders).orderBy(desc(orders.createdAt));
+    return (await (opts?.unlimited ? q : q.limit(500))).map(toOrder);
+  }
+  async listEverything() {
+    const [o, i, p] = await Promise.all([
+      this.db.select().from(orders).orderBy(desc(orders.createdAt)),
+      this.db.select().from(orderItems),
+      this.db.select().from(payments).orderBy(asc(payments.createdAt)),
+    ]);
+    return { orders: o.map(toOrder), items: i.map(toItem), payments: p.map(toPayment) };
   }
   async update(id: string, patch: OrderPatch) {
     const [r] = await this.db

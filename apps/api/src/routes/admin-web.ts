@@ -15,6 +15,7 @@ import { normalize } from '../catalog/repo.js';
 import type { DisputesRepo } from '../disputes/repo.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
+import type { SmsProvider } from '../sms/provider.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
 import type { WithdrawalsRepo } from '../revenue/repo.js';
 import type { KioskNetworkRepo } from '../network/repo.js';
@@ -31,6 +32,8 @@ export interface AdminWebRoutesOptions {
   withdrawals: WithdrawalsRepo;
   network: KioskNetworkRepo;
   support: SupportRepo;
+  /** SMS de demande de complément KYC (US-WEB-004). */
+  sms?: SmsProvider;
   jwtSecret: string;
 }
 
@@ -88,7 +91,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
 
   /** Commandes qui comptent (confirmées et au-delà, hors annulées). */
   const countedOrders = async () =>
-    (await opts.orders.listAll()).filter(
+    (await opts.orders.listAll({ unlimited: true })).filter(
       (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
     );
   /** Retraits qui attendent une décision de l'équipe, et ceux qui exigent une attention particulière. */
@@ -320,7 +323,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
       const canKyc = s.permissions.includes('kyc.view');
       const canDisputes = s.permissions.includes('disputes.manage');
       const ref = req.query.q.toUpperCase().replace(/\s+/g, '');
-      const orders = (await opts.orders.listAll())
+      const orders = (await opts.orders.listAll({ unlimited: true }))
         .filter((o) => o.reference.toUpperCase().includes(ref.replace(/^#/, '')))
         .slice(0, 5);
       const disputes = canDisputes
@@ -379,7 +382,7 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
       const { q, role, state, page, pageSize } = req.query;
       const now = Date.now();
       const all = await opts.users.listAll();
-      const orders = await opts.orders.listAll();
+      const orders = await opts.orders.listAll({ unlimited: true });
       const lastOrder = new Map<string, number>();
       for (const o of orders)
         lastOrder.set(o.buyerId, Math.max(lastOrder.get(o.buyerId) ?? 0, o.createdAt.getTime()));
@@ -588,6 +591,10 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
         body: `${req.body.message} Pièce attendue : ${label}.`,
         link: '/profile/kyc',
       });
+      await opts.sms?.send(
+        u.phone,
+        `BAZILA : votre dossier d'identité est incomplet. Pièce attendue : ${label}. Ouvrez l'application, rubrique Profil > Vérification.`,
+      );
       return { userId: u.id, status: 'a_completer' as const };
     },
   );

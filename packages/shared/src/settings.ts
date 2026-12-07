@@ -20,7 +20,7 @@ export const PlatformSettings = z.object({
   /** Admin web A16 (API-WEB-014) : second contrôle des dossiers KYC à risque élevé. */
   kycDualControlHighRisk: z.boolean().default(false),
   /** Au-delà de ce montant, un retrait exige deux approbateurs distincts (décision du 2026-10-07). */
-  payoutDualApprovalThresholdFcfa: z.number().int().nonnegative().default(500_000),
+  payoutDualApprovalThresholdFcfa: z.number().int().min(10_000).max(5_000_000).default(500_000),
   /** Résumé opérationnel envoyé chaque matin à l'équipe. */
   dailySummaryEnabled: z.boolean().default(true),
   /** Alerte automatique quand le stock d'un kiosque passe sous le seuil. */
@@ -30,3 +30,21 @@ export const PlatformSettings = z.object({
 });
 export type PlatformSettings = z.infer<typeof PlatformSettings>;
 export const DEFAULT_SETTINGS: PlatformSettings = PlatformSettings.parse({});
+
+/**
+ * Modification partielle des règles : uniquement les champs envoyés. Avec Zod 4, `.partial()` garde
+ * les `.default()` et remplirait tous les champs absents avec leur valeur par défaut : chaque
+ * enregistrement d'un réglage écraserait alors tous les autres. On retire donc les défauts.
+ */
+export const PlatformSettingsPatch = z
+  .object(
+    Object.fromEntries(
+      Object.entries(PlatformSettings.shape).map(([k, v]) => [k, v.unwrap().optional()]),
+    ) as {
+      [K in keyof typeof PlatformSettings.shape]: z.ZodOptional<
+        ReturnType<(typeof PlatformSettings.shape)[K]['unwrap']>
+      >;
+    },
+  )
+  .strict();
+export type PlatformSettingsPatch = z.infer<typeof PlatformSettingsPatch>;

@@ -29,6 +29,22 @@ const Env = z.object({
   AFRICASTALKING_API_KEY: blank(z.string().optional()),
   /** Nom d'expéditeur validé par Africa's Talking (ex. BAZILA) ; sinon leur numéro par défaut. */
   AFRICASTALKING_SENDER_ID: blank(z.string().max(11).optional()),
+  /**
+   * Emails transactionnels : `console` (logs), `smtp` (boîte OVH noreply@bazila.sn) ou `resend`.
+   */
+  EMAIL_PROVIDER: z.enum(['console', 'smtp', 'resend']).default('console'),
+  /** SMTP OVH : smtp.mail.ovh.net, port 465 (TLS) ; identifiant = adresse email complète. */
+  SMTP_HOST: z.string().default('smtp.mail.ovh.net'),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  /** Expéditeur, sur un domaine vérifié dans Resend. */
+  EMAIL_FROM: z.string().default('BAZILA <noreply@bazila.sn>'),
+  /** Adresse de réponse facultative (ex. support@bazila.sn). */
+  EMAIL_REPLY_TO: z.preprocess((v) => (v === '' ? undefined : v), z.string().email().optional()),
+  /** Équipe de contrôle : destinataire par défaut des reçus envoyés depuis la Control Room. */
+  CONTROL_EMAIL: z.preprocess((v) => (v === '' ? undefined : v), z.string().email().optional()),
   /** Secret HMAC pour hacher les codes OTP. Obligatoire hors développement/test. */
   OTP_PEPPER: z.string().min(32).default('dev-only-pepper-dev-only-pepper-dev-only'),
   /** Secret des jetons JWT (HS256). Obligatoire hors développement/test. */
@@ -107,6 +123,11 @@ if (
 if (env.WAVE_PROVIDER === 'wave' && (!env.WAVE_API_KEY || !env.WAVE_WEBHOOK_SECRET))
   throw new Error('WAVE_PROVIDER=wave exige WAVE_API_KEY et WAVE_WEBHOOK_SECRET');
 
+if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY)
+  throw new Error('RESEND_API_KEY est obligatoire avec EMAIL_PROVIDER=resend');
+if (env.EMAIL_PROVIDER === 'smtp' && (!env.SMTP_USER || !env.SMTP_PASSWORD))
+  throw new Error('SMTP_USER et SMTP_PASSWORD sont obligatoires avec EMAIL_PROVIDER=smtp');
+
 if (env.NODE_ENV === 'production') {
   if (env.OTP_PEPPER.startsWith('dev-only') || env.JWT_SECRET.startsWith('dev-only')) {
     throw new Error('OTP_PEPPER et JWT_SECRET doivent être définis en production');
@@ -129,5 +150,9 @@ if (env.NODE_ENV === 'production') {
   if (env.SMS_PROVIDER === 'console')
     throw new Error(
       'SMS_PROVIDER=console est interdit en production (les codes OTP seraient journalisés)',
+    );
+  if (env.EMAIL_PROVIDER === 'console')
+    throw new Error(
+      'EMAIL_PROVIDER=console est interdit en production (les liens d’accès seraient journalisés)',
     );
 }

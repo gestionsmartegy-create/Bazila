@@ -26,6 +26,7 @@ import { notificationsRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
 import { adminWebRoutes } from './routes/admin-web.js';
 import { adminTreasuryRoutes } from './routes/admin-treasury.js';
+import { adminFinanceRoutes } from './routes/admin-finance.js';
 import { adminOpsRoutes } from './routes/admin-ops.js';
 import { adminOrdersRoutes } from './routes/admin-orders.js';
 import { MemoryKioskNetworkRepo, type KioskNetworkRepo } from './network/repo.js';
@@ -82,9 +83,19 @@ import { MemoryUsersRepo, type UsersRepo } from './users/repo.js';
 import multipart from '@fastify/multipart';
 import cookie from '@fastify/cookie';
 import { sessionRoutes } from './routes/session.js';
+import { staffAuthRoutes } from './routes/staff-auth.js';
 import { DrizzleSessionStore } from './auth/session-store.drizzle.js';
 import { MemorySessionStore, type SessionStore } from './auth/session-store.js';
-import { ConsoleEmailProvider, ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
+import { DrizzleStaffCredentialsRepo } from './auth/staff-credentials.drizzle.js';
+import { MemoryStaffCredentialsRepo, type StaffCredentialsRepo } from './auth/staff-credentials.js';
+import {
+  ConsoleEmailProvider,
+  ConsoleSmsProvider,
+  ResendEmailProvider,
+  SmtpEmailProvider,
+  type EmailProvider,
+  type SmsProvider,
+} from './sms/provider.js';
 import { installRouteInventory, type RouteInfo } from './auth/route-inventory.js';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
@@ -94,9 +105,11 @@ export interface AppOptions {
   /** Surcharges pour les tests. */
   otpStore?: OtpStore;
   sms?: SmsProvider;
+  email?: EmailProvider;
   usersRepo?: UsersRepo;
   storage?: ObjectStorage | null;
   sessionStore?: SessionStore;
+  staffCredentialsRepo?: StaffCredentialsRepo;
   catalogRepo?: CatalogRepo;
   cartRepo?: CartRepo;
   producerRepo?: ProducerRepo;
@@ -133,9 +146,11 @@ export async function buildApp({
   logger = true,
   otpStore,
   sms,
+  email,
   usersRepo,
   storage,
   sessionStore,
+  staffCredentialsRepo,
   catalogRepo,
   cartRepo,
   producerRepo,
@@ -253,10 +268,27 @@ export async function buildApp({
         app.log.error({ err }, 'SMS d’information non envoyé');
       }),
   };
+  const emailProvider: EmailProvider =
+    email ??
+    (env.EMAIL_PROVIDER === 'smtp' && env.SMTP_USER && env.SMTP_PASSWORD
+      ? new SmtpEmailProvider(
+          {
+            host: env.SMTP_HOST,
+            port: env.SMTP_PORT,
+            user: env.SMTP_USER,
+            password: env.SMTP_PASSWORD,
+          },
+          env.EMAIL_FROM,
+          app.log,
+          env.EMAIL_REPLY_TO,
+        )
+      : env.EMAIL_PROVIDER === 'resend' && env.RESEND_API_KEY
+        ? new ResendEmailProvider(env.RESEND_API_KEY, env.EMAIL_FROM, app.log, env.EMAIL_REPLY_TO)
+        : new ConsoleEmailProvider(app.log));
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
     sms: smsProvider,
-    email: new ConsoleEmailProvider(app.log),
+    email: emailProvider,
     pepper: env.OTP_PEPPER,
     webOtpDomain: new URL(env.PWA_PUBLIC_URL).host,
     exposeCode: env.OTP_EXPOSE_CODE,
@@ -397,12 +429,15 @@ export async function buildApp({
       const k = await franchiseStore.kioskOf(order.buyerId);
       if (!k) return;
       for (const it of items) {
+        // Date de récolte indiquée par le producteur : suit le lot jusqu'au kiosque
+        const product = it.productId ? await catalog.findById(it.productId) : null;
         await kioskStore.upsertStock(k.id, {
           key: stockKey(it.productName),
           productName: it.productName.split(' ')[0] ?? it.productName,
           category: it.category,
           deltaKg: it.qtyKg,
           lastPricePerKg: it.unitPricePerKg,
+          harvestedAt: product?.harvestedAt ?? null,
         });
         await kioskStore.addMovement({
           kioskId: k.id,
@@ -482,6 +517,7 @@ export async function buildApp({
     users,
     settings,
     sms: noticeSms,
+    notify,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(disputesRoutes, {
@@ -499,10 +535,12 @@ export async function buildApp({
     franchise: franchiseStore,
     orders: ordersStore,
     disputes: disputesStore,
+    withdrawals: withdrawalsStore,
     users,
     sessions,
     producer,
     offers: offersStore,
+    cart,
     settings,
     storage: objectStorage,
     notify,
@@ -524,6 +562,7 @@ export async function buildApp({
     withdrawals: withdrawalsStore,
     network: networkStore,
     support: supportStore,
+    sms: noticeSms,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminTreasuryRoutes, {
@@ -537,6 +576,9 @@ export async function buildApp({
     payout,
     notify,
     sms: noticeSms,
+    email: emailProvider,
+    cart,
+    controlEmail: env.CONTROL_EMAIL ?? null,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminOrdersRoutes, {
@@ -547,8 +589,23 @@ export async function buildApp({
     service: orderService,
     jwtSecret: env.JWT_SECRET,
   });
+  await app.register(adminFinanceRoutes, {
+    prefix: '/v1/admin',
+    admin: adminStore,
+    users,
+    orders: ordersStore,
+    disputes: disputesStore,
+    withdrawals: withdrawalsStore,
+    settings,
+    jwtSecret: env.JWT_SECRET,
+  });
+  const staffCredentials =
+    staffCredentialsRepo ??
+    (db ? new DrizzleStaffCredentialsRepo(db) : new MemoryStaffCredentialsRepo());
   await app.register(adminOpsRoutes, {
     prefix: '/v1/admin',
+    credentials: staffCredentials,
+    email: emailProvider,
     admin: adminStore,
     users,
     sessions,
@@ -556,6 +613,8 @@ export async function buildApp({
     withdrawals: withdrawalsStore,
     network: networkStore,
     kiosk: kioskStore,
+    catalog,
+    producer,
     support: supportStore,
     notify,
     sms: noticeSms,
@@ -570,6 +629,16 @@ export async function buildApp({
     rememberDays: env.REMEMBER_DAYS,
     pwaOrigin: env.PWA_PUBLIC_URL,
     secureCookies: env.PWA_PUBLIC_URL.startsWith('https://'),
+    audit: adminStore,
+  });
+  await app.register(staffAuthRoutes, {
+    prefix: '/v1/auth',
+    users,
+    sessions,
+    credentials: staffCredentials,
+    email: emailProvider,
+    adminUrl: env.ADMIN_PUBLIC_URL ?? null,
+    jwtSecret: env.JWT_SECRET,
     audit: adminStore,
   });
   await app.register(usersRoutes, {

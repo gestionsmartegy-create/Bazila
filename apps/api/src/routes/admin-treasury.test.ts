@@ -226,4 +226,13 @@ describe('trésorerie : retraits validés, double approbation, journal (API-WEB-
     });
     expect(review.json()).toEqual({ error: 'not_to_verify' });
   });
+  it('deux validations simultanées : un seul décaissement', async () => {
+    const r = await withdraw(20_000);
+    const id = r.json().id as string;
+    const before = sms.length;
+    const [a, b] = await Promise.all([approve('Awa', id), approve('Ousmane', id)]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    expect((a.statusCode === 409 ? a : b).json()).toEqual({ error: 'not_in_review' });
+    expect(sms.slice(before).filter((m) => /effectué/.test(m))).toHaveLength(1);
+  });
 });

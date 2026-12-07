@@ -1,8 +1,15 @@
-import { PlatformSettings, ProductCategory } from '@bazila/shared';
+import {
+  PlatformSettingsPatch,
+  ProductCategory,
+  maskPhone,
+  staffRoleOf,
+  type PlatformSettings,
+} from '@bazila/shared';
+import { KYC_REASON_LABEL, KYC_REJECT_REASONS } from '../kyc/reasons.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { adminGuard } from '../auth/admin-guard.js';
 import { getAuth } from '../auth/guards.js';
+import { getStaff, staffGuard } from '../auth/staff-guard.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { normalize } from '../catalog/repo.js';
 import type { AdminRepo } from '../admin/repo.js';
@@ -11,6 +18,7 @@ import type { SettingsService } from '../admin/settings.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OffersRepo } from '../offers/repo.js';
 import type { ProducerRepo } from '../producer/repo.js';
+import { RELEASED } from '../revenue/repo.js';
 import type { ObjectStorage } from '../storage/s3.js';
 import type { KycDocument, UserRecord, UsersRepo } from '../users/repo.js';
 
@@ -23,28 +31,14 @@ export interface AdminRoutesOptions {
   offers: OffersRepo;
   orders: import('../orders/repo.js').OrdersRepo;
   disputes: import('../disputes/repo.js').DisputesRepo;
+  withdrawals?: import('../revenue/repo.js').WithdrawalsRepo;
+  /** Adresses de livraison (fiche confidentielle, Super Admin). */
+  cart?: import('../cart/repo.js').CartRepo;
   settings: SettingsService;
   storage: ObjectStorage | null;
   notify: Notifier;
   jwtSecret: string;
 }
-
-export const KYC_REJECT_REASONS = [
-  'illisible',
-  'non_conforme',
-  'selfie_mismatch',
-  'expire',
-  'incomplet',
-  'autre',
-] as const;
-const REASON_LABEL: Record<(typeof KYC_REJECT_REASONS)[number], string> = {
-  illisible: 'Photo illisible ou floue',
-  non_conforme: 'Pièce non conforme',
-  selfie_mismatch: 'Le selfie ne correspond pas à la pièce',
-  expire: 'Pièce expirée',
-  incomplet: 'Dossier incomplet',
-  autre: 'Autre motif',
-};
 
 const userSummary = (u: UserRecord) => ({
   id: u.id,
@@ -68,7 +62,8 @@ const isPriority = (u: UserRecord) =>
   u.roles.includes('franchise') || u.roles.includes('producteur');
 
 export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app, opts) => {
-  const guard = adminGuard(opts.jwtSecret, opts.users);
+  // Chaque route exige la permission précise de la matrice (API-WEB-002), relue en base.
+  const g = (p: Parameters<typeof staffGuard>[2]) => staffGuard(opts.jwtSecret, opts.users, p);
   const log = (
     req: Parameters<typeof getAuth>[0],
     action: string,
@@ -94,7 +89,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   });
 
   // ---- US-ADM-001 · Tableau de bord (volumes financiers branchés avec les commandes)
-  app.get('/dashboard', { preHandler: guard }, async () => {
+  app.get('/dashboard', { preHandler: g('dashboard.view') }, async () => {
     const all = await opts.users.listAll();
     const pendingKyc = all.filter((u) => u.kycStatus === 'pending');
     const pendingFranchise = await opts.sessions.listFranchiseRequests('pending');
@@ -102,7 +97,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     const monthAgo = Date.now() - 30 * 86_400_000;
     const nameOf = (id: string) => all.find((u) => u.id === id);
     // Volumes (US-ADM-001) : commandes confirmées et au-delà, hors annulées / en attente de paiement
-    const orders = (await opts.orders.listAll()).filter(
+    const orders = (await opts.orders.listAll({ unlimited: true })).filter(
       (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
     );
     const now = Date.now();
@@ -173,7 +168,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/analytics',
     {
-      preHandler: guard,
+      preHandler: g('dashboard.view'),
       schema: { querystring: z.object({ period: z.enum(['7d', '30d', '1y']).default('30d') }) },
     },
     async (req) => {
@@ -181,7 +176,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       const now = new Date();
       const from = new Date(now.getTime() - days * 86_400_000);
       const prevFrom = new Date(from.getTime() - days * 86_400_000);
-      const valid = (await opts.orders.listAll()).filter(
+      const valid = (await opts.orders.listAll({ unlimited: true })).filter(
         (o) => o.status !== 'cancelled' && o.status !== 'pending_payment',
       );
       const inPeriod = valid.filter((o) => o.createdAt >= from);
@@ -280,7 +275,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/kyc',
     {
-      preHandler: guard,
+      preHandler: g('kyc.view'),
       schema: {
         querystring: z.object({
           status: z.enum(['pending', 'approved', 'rejected']).default('pending'),
@@ -315,7 +310,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.get(
     '/kyc/:userId',
-    { preHandler: guard, schema: { params: z.object({ userId: z.string() }) } },
+    { preHandler: g('kyc.view'), schema: { params: z.object({ userId: z.string() }) } },
     async (req, reply) => {
       const u = await opts.users.findById(req.params.userId);
       if (!u) return reply.code(404).send({ error: 'not_found' });
@@ -327,13 +322,16 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         user: userSummary(u),
         documents: docs.map(kycDocDto),
         history: history.filter((h) => h.action.startsWith('kyc_')).map(auditDto),
-        reasons: KYC_REJECT_REASONS.map((r) => ({ code: r, label: REASON_LABEL[r] })),
+        reasons: KYC_REJECT_REASONS.map((r) => ({ code: r, label: KYC_REASON_LABEL[r] })),
       };
     },
   );
   app.get(
     '/kyc/:userId/documents/:docId',
-    { preHandler: guard, schema: { params: z.object({ userId: z.string(), docId: z.string() }) } },
+    {
+      preHandler: g('kyc.view'),
+      schema: { params: z.object({ userId: z.string(), docId: z.string() }) },
+    },
     async (req, reply) => {
       if (!opts.storage) return reply.code(404).send();
       const doc = (await opts.users.listKycDocuments(req.params.userId)).find(
@@ -348,12 +346,13 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/kyc/:userId/approve',
-    { preHandler: guard, schema: { params: z.object({ userId: z.string() }) } },
+    { preHandler: g('kyc.decide'), schema: { params: z.object({ userId: z.string() }) } },
     async (req, reply) => {
       const u = await opts.users.findById(req.params.userId);
       if (!u) return reply.code(404).send({ error: 'not_found' });
-      if (u.kycStatus !== 'pending' && u.kycStatus !== 'rejected')
-        return reply.code(409).send({ error: 'not_pending' });
+      // Un dossier refusé ou « à compléter » repasse en attente seulement quand l'utilisateur renvoie
+      // ses pièces : on ne valide jamais un dossier sans nouvelle soumission.
+      if (u.kycStatus !== 'pending') return reply.code(409).send({ error: 'not_pending' });
       // API-WEB-005 · Second contrôle des dossiers à risque élevé, si activé (A16) : la première
       // validation est notée, un autre membre de l'équipe confirme. Appliqué ici pour que ni la
       // PWA ni l'administration web ne puissent le contourner.
@@ -386,7 +385,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.post(
     '/kyc/:userId/reject',
     {
-      preHandler: guard,
+      preHandler: g('kyc.decide'),
       schema: {
         params: z.object({ userId: z.string() }),
         body: z.object({
@@ -400,8 +399,8 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       if (!u) return reply.code(404).send({ error: 'not_found' });
       if (u.kycStatus !== 'pending') return reply.code(409).send({ error: 'not_pending' });
       const reason = req.body.details
-        ? `${REASON_LABEL[req.body.reason]} — ${req.body.details}`
-        : REASON_LABEL[req.body.reason];
+        ? `${KYC_REASON_LABEL[req.body.reason]} — ${req.body.details}`
+        : KYC_REASON_LABEL[req.body.reason];
       const updated = await opts.users.update(u.id, {
         kycStatus: 'rejected',
         kycRejectionReason: reason,
@@ -425,7 +424,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/users',
     {
-      preHandler: guard,
+      preHandler: g('users.view'),
       schema: {
         querystring: z.object({
           q: z.string().trim().max(60).default(''),
@@ -455,7 +454,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.get(
     '/users/:id',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.view'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => {
       const u = await opts.users.findById(req.params.id);
       if (!u) return reply.code(404).send({ error: 'not_found' });
@@ -470,10 +469,17 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       const offers = u.roles.includes('producteur')
         ? await opts.offers.listForProducer(u.id)
         : await opts.offers.listForBuyer(u.id);
+      const viewer = getStaff(req).role;
+      // Le support ne voit ni le numéro complet ni l'email ; le Super Admin voit la fiche complète.
+      const summary = userSummary(u);
+      if (viewer === 'super_admin') await log(req, 'user_confidential_viewed', u.id);
       return {
+        viewerRole: viewer,
+        confidential: viewer === 'super_admin' ? await confidentialOf(u, docs) : null,
         user: {
-          ...userSummary(u),
-          email: u.email,
+          ...summary,
+          phone: viewer === 'support' ? maskPhone(u.phone) : u.phone,
+          email: viewer === 'support' ? null : u.email,
           language: u.language,
           bio: u.bio,
           department: u.department,
@@ -495,10 +501,162 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         })),
         productsCount: products.length,
         offersCount: offers.length,
+        ...(await activityOf(u, products)),
         history: history.map(auditDto),
       };
     },
   );
+  /**
+   * Fiche confidentielle (Super Admin seulement) : coordonnées complètes, adresses, numéros de
+   * versement, commandes récentes, litiges, pièces KYC et kiosque exploité. Chaque consultation
+   * est tracée dans le journal d'audit.
+   */
+  const confidentialOf = async (u: UserRecord, docs: KycDocument[]) => {
+    const isProducer = u.roles.includes('producteur');
+    const [addresses, buyerOrders, sellerOrders, withdrawals, disputesAsProducer, kiosk] =
+      await Promise.all([
+        opts.cart ? opts.cart.listAddresses(u.id) : Promise.resolve([]),
+        opts.orders.listForBuyer(u.id),
+        isProducer ? opts.orders.listForProducer(u.id) : Promise.resolve([]),
+        opts.withdrawals ? opts.withdrawals.list(u.id) : Promise.resolve([]),
+        isProducer ? opts.disputes.listForProducer(u.id) : Promise.resolve([]),
+        u.roles.includes('franchise') ? opts.franchise.kioskOf(u.id) : Promise.resolve(null),
+      ]);
+    const destinations = new Map<
+      string,
+      { kind: string; phone: string; count: number; lastAt: string }
+    >();
+    for (const w of withdrawals) {
+      const k = `${w.destinationKind}:${w.destinationPhone}`;
+      const d = destinations.get(k);
+      if (d) d.count += 1;
+      else
+        destinations.set(k, {
+          kind: w.destinationKind,
+          phone: w.destinationPhone,
+          count: 1,
+          lastAt: w.createdAt.toISOString(),
+        });
+    }
+    const orderRow = (o: (typeof buyerOrders)[number], side: 'achat' | 'vente') => ({
+      id: o.id,
+      reference: o.reference,
+      side,
+      totalFcfa: o.totalFcfa,
+      status: o.status,
+      createdAt: o.createdAt.toISOString(),
+    });
+    return {
+      phone: u.phone,
+      email: u.email,
+      department: u.department,
+      surfaceHa: u.surfaceDha === null ? null : u.surfaceDha / 10,
+      profileVisibility: u.profileVisibility,
+      locationSharing: u.locationSharing,
+      deletionRequestedAt: u.deletionRequestedAt?.toISOString() ?? null,
+      hasPin: Boolean(u.pinHash),
+      addresses: addresses.map((a) => ({
+        id: a.id,
+        label: a.label,
+        line: a.line,
+        landmark: a.landmark,
+        contactPhone: a.contactPhone,
+        isDefault: a.isDefault,
+      })),
+      payoutDestinations: [...destinations.values()],
+      recentOrders: [
+        ...buyerOrders.map((o) => orderRow(o, 'achat')),
+        ...sellerOrders.map((o) => orderRow(o, 'vente')),
+      ]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 12),
+      disputes: disputesAsProducer.slice(0, 10).map((d) => ({
+        id: d.id,
+        reference: `LIT-${String(d.number).padStart(3, '0')}`,
+        type: d.type,
+        status: d.status,
+        refundFcfa: d.refundFcfa,
+        createdAt: d.createdAt.toISOString(),
+      })),
+      kycDocuments: docs.map(kycDocDto),
+      kiosk: kiosk ? { id: kiosk.id, name: kiosk.name, address: kiosk.address } : null,
+    };
+  };
+  /** Fiche utilisateur : ce qu'il vend (prix, stock), ses ventes, son solde et ses retraits ; ses achats. */
+  const SOLD = ['delivered', 'picked_up'];
+  const activityOf = async (
+    u: UserRecord,
+    products: Awaited<ReturnType<ProducerRepo['listByProducer']>>,
+  ) => {
+    const isProducer = u.roles.includes('producteur');
+    const [items, sellerOrders, buyerOrders, withdrawals, disputes] = await Promise.all([
+      isProducer ? opts.orders.listItemsForProducer(u.id) : Promise.resolve([]),
+      isProducer ? opts.orders.listForProducer(u.id) : Promise.resolve([]),
+      opts.orders.listForBuyer(u.id),
+      isProducer && opts.withdrawals ? opts.withdrawals.list(u.id) : Promise.resolve([]),
+      isProducer ? opts.disputes.listForProducer(u.id) : Promise.resolve([]),
+    ]);
+    const byOrder = new Map(sellerOrders.map((o) => [o.id, o]));
+    const sold = items.filter((i) => SOLD.includes(byOrder.get(i.orderId)?.status ?? ''));
+    const byProduct = new Map<string, { kg: number; fcfa: number }>();
+    for (const i of sold) {
+      if (!i.productId) continue;
+      const p = byProduct.get(i.productId) ?? { kg: 0, fcfa: 0 };
+      p.kg += i.qtyKg;
+      p.fcfa += i.lineTotalFcfa;
+      byProduct.set(i.productId, p);
+    }
+    const earned = sold.reduce((n, i) => n + i.lineTotalFcfa - i.commissionFcfa, 0);
+    const withdrawn = withdrawals
+      .filter((w) => !RELEASED.includes(w.status))
+      .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
+    const refunded = disputes
+      .filter((d) => d.status === 'resolved')
+      .reduce((n, d) => n + d.refundFcfa, 0);
+    const soldOrders = new Set(sold.map((i) => i.orderId));
+    const lastSale = [...soldOrders]
+      .map((id) => byOrder.get(id)!)
+      .map((o) => (o.deliveredAt ?? o.updatedAt).getTime())
+      .sort((a, b) => b - a)[0];
+    const bought = buyerOrders.filter((o) => SOLD.includes(o.status));
+    return {
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        pricePerKg: p.pricePerKg,
+        quantityKg: p.quantityKg,
+        status: p.status,
+        soldKg: Math.round(byProduct.get(p.id)?.kg ?? 0),
+        soldFcfa: byProduct.get(p.id)?.fcfa ?? 0,
+      })),
+      activeProductsCount: products.filter((p) => p.status === 'active').length,
+      sales: isProducer
+        ? {
+            orders: soldOrders.size,
+            kg: Math.round(sold.reduce((n, i) => n + i.qtyKg, 0)),
+            grossFcfa: sold.reduce((n, i) => n + i.lineTotalFcfa, 0),
+            commissionFcfa: sold.reduce((n, i) => n + i.commissionFcfa, 0),
+            netFcfa: earned,
+            balanceFcfa: Math.max(0, earned - withdrawn - refunded),
+            refundedFcfa: refunded,
+            lastSaleAt: lastSale ? new Date(lastSale).toISOString() : null,
+          }
+        : null,
+      withdrawals: withdrawals.slice(0, 10).map((w) => ({
+        id: w.id,
+        amountFcfa: w.amountFcfa,
+        destinationKind: w.destinationKind,
+        status: w.status,
+        createdAt: w.createdAt.toISOString(),
+      })),
+      purchases: {
+        orders: bought.length,
+        totalFcfa: bought.reduce((n, o) => n + o.totalFcfa, 0),
+        lastAt: bought[0] ? bought[0].createdAt.toISOString() : null,
+      },
+    };
+  };
   const act = async (
     req: Parameters<typeof getAuth>[0],
     reply: { code: (n: number) => { send: (b: unknown) => unknown } },
@@ -508,13 +666,18 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     const u = await opts.users.findById(id);
     if (!u) return reply.code(404).send({ error: 'not_found' });
     if (u.id === getAuth(req).userId) return reply.code(409).send({ error: 'self' });
+    // Un membre de l'équipe n'agit pas sur un compte plus élevé que le sien (ex. admin → Super Admin).
+    const rank = { support: 1, admin: 2, super_admin: 3 } as const;
+    const target = staffRoleOf(u.roles);
+    if (target && rank[target] > rank[getStaff(req).role])
+      return reply.code(403).send({ error: 'higher_role' });
     await fn(u);
     return userSummary((await opts.users.findById(id))!);
   };
   app.post(
     '/users/:id/suspend',
     {
-      preHandler: guard,
+      preHandler: g('users.manage'),
       schema: {
         params: z.object({ id: z.string() }),
         body: z.object({ reason: z.string().trim().max(300).optional() }).optional(),
@@ -530,7 +693,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/users/:id/reactivate',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) =>
       act(req, reply, req.params.id, async (u) => {
         await opts.users.setSuspended(u.id, false);
@@ -546,7 +709,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/users/:id/logout-all',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) =>
       act(req, reply, req.params.id, async (u) => {
         const devices = await opts.sessions.listRemembered(u.id);
@@ -557,7 +720,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.post(
     '/users/:id/roles',
     {
-      preHandler: guard,
+      preHandler: g('users.manage'),
       schema: {
         params: z.object({ id: z.string() }),
         body: z.object({
@@ -579,7 +742,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.post(
     '/users/:id/certify',
     {
-      preHandler: guard,
+      preHandler: g('users.manage'),
       schema: { params: z.object({ id: z.string() }), body: z.object({ certified: z.boolean() }) },
     },
     async (req, reply) =>
@@ -598,7 +761,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/visit-requests/:id/done',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => {
       const v = await opts.franchise.setVisitStatus(req.params.id, 'done');
       if (!v) return reply.code(404).send({ error: 'not_found' });
@@ -618,7 +781,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/franchise-requests',
     {
-      preHandler: guard,
+      preHandler: g('users.view'),
       schema: {
         querystring: z.object({
           status: z.enum(['pending', 'approved', 'rejected']).default('pending'),
@@ -672,23 +835,23 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   };
   app.post(
     '/franchise-requests/:id/approve',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => decideFranchise(req, reply, req.params.id, 'approved'),
   );
   app.post(
     '/franchise-requests/:id/reject',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => decideFranchise(req, reply, req.params.id, 'rejected'),
   );
 
   // ---- US-ADM-006 · Paramètres et prix du marché
-  app.get('/settings', { preHandler: guard }, async () => ({
+  app.get('/settings', { preHandler: g('settings.view') }, async () => ({
     current: await opts.settings.get(),
     overrides: await opts.admin.getSettings(),
   }));
   app.put(
     '/settings',
-    { preHandler: guard, schema: { body: PlatformSettings.partial() } },
+    { preHandler: g('settings.manage'), schema: { body: PlatformSettingsPatch } },
     async (req) => {
       const patch = Object.fromEntries(
         Object.entries(req.body).filter(([, v]) => v !== undefined),
@@ -698,7 +861,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       return { current };
     },
   );
-  app.get('/market-prices', { preHandler: guard }, async () => ({
+  app.get('/market-prices', { preHandler: g('settings.view') }, async () => ({
     items: (await opts.producer.listMarketPrices()).map((m) => ({
       ...m,
       updatedAt: m.updatedAt.toISOString(),
@@ -707,7 +870,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.put(
     '/market-prices',
     {
-      preHandler: guard,
+      preHandler: g('settings.manage'),
       schema: {
         body: z.object({
           productName: z.string().trim().min(2).max(60),

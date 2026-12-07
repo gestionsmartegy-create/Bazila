@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS, ProductCategory, applyCommission } from '@bazila/shar
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth } from '../auth/guards.js';
+import { activePromo, promoDto } from '../catalog/promo.js';
 import { matchesQuery, normalize, type ProductRecord } from '../catalog/repo.js';
 import { completeness, missingForPublish, type ProducerRepo } from '../producer/repo.js';
 import type { ObjectStorage } from '../storage/s3.js';
@@ -35,6 +36,8 @@ export const toMine = (p: ProductRecord, offersCount = 0) => ({
   ratingAvg: p.ratingAvgX10 === null ? null : p.ratingAvgX10 / 10,
   ratingCount: p.ratingCount,
   offersCount,
+  harvestedAt: p.harvestedAt?.toISOString() ?? null,
+  promo: promoDto(p),
   createdAt: p.createdAt.toISOString(),
 });
 
@@ -145,6 +148,11 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
             minOrderKg: z.number().int().positive().max(100_000),
             deliveryAvailable: z.boolean(),
             pickupAvailable: z.boolean(),
+            /** Date de récolte du lot en vente (périssables). */
+            harvestedAt: z.coerce
+              .date()
+              .max(new Date(Date.now() + 86_400_000))
+              .nullable(),
           })
           .partial(),
       },
@@ -154,6 +162,55 @@ export const producerRoutes: FastifyPluginAsyncZod<ProducerRoutesOptions> = asyn
       const p = await opts.producer.update(req.params.id, getAuth(req).userId, patch);
       if (!p) return reply.code(404).send({ error: 'not_found' });
       return toMine(p);
+    },
+  );
+
+  /**
+   * Promotion : le producteur brade un invendu pour 1 à 14 jours.
+   * Le prix bradé doit être inférieur au prix catalogue ; la remise est plafonnée à 70 %.
+   */
+  app.post(
+    '/products/:id/promotion',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          pricePerKg: z.number().int().positive().max(1_000_000),
+          days: z.number().int().min(1).max(14),
+          note: z.string().trim().max(80).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      if (p.status !== 'active') return reply.code(409).send({ error: 'not_active' });
+      if (req.body.pricePerKg >= p.pricePerKg)
+        return reply.code(400).send({ error: 'not_a_discount' });
+      if (req.body.pricePerKg < Math.ceil(p.pricePerKg * 0.3))
+        return reply.code(400).send({ error: 'discount_too_deep', maxPct: 70 });
+      const updated = await opts.producer.update(p.id, p.producerId, {
+        promoPricePerKg: req.body.pricePerKg,
+        promoUntil: new Date(Date.now() + req.body.days * 86_400_000),
+        promoNote: req.body.note ?? null,
+      });
+      return toMine(updated!);
+    },
+  );
+  app.delete(
+    '/products/:id/promotion',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const p = await opts.producer.findOwned(req.params.id, getAuth(req).userId);
+      if (!p) return reply.code(404).send({ error: 'not_found' });
+      if (!activePromo(p)) return toMine(p);
+      const updated = await opts.producer.update(p.id, p.producerId, {
+        promoPricePerKg: null,
+        promoUntil: null,
+        promoNote: null,
+      });
+      return toMine(updated!);
     },
   );
 

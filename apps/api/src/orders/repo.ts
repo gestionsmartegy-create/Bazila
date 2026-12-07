@@ -29,6 +29,8 @@ export interface OrderRecord {
   refundStatus: RefundStatus;
   refundedAt: Date | null;
   refundRef: string | null;
+  buyerConfirmedAt: Date | null;
+  cashConfirmations: Record<string, string>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -83,6 +85,8 @@ export type NewOrder = Omit<
   | 'refundStatus'
   | 'refundedAt'
   | 'refundRef'
+  | 'buyerConfirmedAt'
+  | 'cashConfirmations'
 >;
 export type NewOrderItem = Omit<OrderItemRecord, 'id' | 'orderId' | 'status' | 'fulfilledAt'>;
 export type OrderPatch = Partial<
@@ -100,6 +104,8 @@ export type OrderPatch = Partial<
     | 'refundStatus'
     | 'refundedAt'
     | 'refundRef'
+    | 'buyerConfirmedAt'
+    | 'cashConfirmations'
   >
 >;
 
@@ -110,7 +116,14 @@ export interface OrdersRepo {
   listForBuyer(buyerId: string): Promise<OrderRecord[]>;
   listForProducer(producerId: string): Promise<OrderRecord[]>;
   listForKiosk(kioskId: string): Promise<OrderRecord[]>;
-  listAll(): Promise<OrderRecord[]>;
+  /** Les plus récentes d'abord ; 500 au plus sauf `unlimited` (tableaux de bord, rapports). */
+  listAll(opts?: { unlimited?: boolean }): Promise<OrderRecord[]>;
+  /** Finance : toutes les commandes, lignes et paiements, sans limite (3 lectures). */
+  listEverything(): Promise<{
+    orders: OrderRecord[];
+    items: OrderItemRecord[];
+    payments: PaymentRecord[];
+  }>;
   update(id: string, patch: OrderPatch): Promise<OrderRecord | null>;
   listItems(orderId: string): Promise<OrderItemRecord[]>;
   listItemsForProducer(producerId: string): Promise<OrderItemRecord[]>;
@@ -152,6 +165,8 @@ export class MemoryOrdersRepo implements OrdersRepo {
       refundStatus: 'none',
       refundedAt: null,
       refundRef: null,
+      buyerConfirmedAt: null,
+      cashConfirmations: {},
       createdAt: now,
       updatedAt: now,
     };
@@ -191,6 +206,9 @@ export class MemoryOrdersRepo implements OrdersRepo {
   }
   async listAll() {
     return this.sorted(this.orders);
+  }
+  async listEverything() {
+    return { orders: this.sorted(this.orders), items: this.items, payments: this.payments };
   }
   async update(id: string, patch: OrderPatch) {
     const o = this.orders.find((x) => x.id === id);

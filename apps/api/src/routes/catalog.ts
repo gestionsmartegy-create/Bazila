@@ -2,6 +2,7 @@ import { ProductCategory, Region } from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth } from '../auth/guards.js';
+import { effectivePrice, promoDto } from '../catalog/promo.js';
 import type { CatalogFilters, CatalogRepo, ProductRecord } from '../catalog/repo.js';
 
 export interface CatalogRoutesOptions {
@@ -39,7 +40,10 @@ export const toCard = (p: ProductRecord, favs?: Set<string>) => ({
   id: p.id,
   name: p.name,
   category: p.category,
-  pricePerKg: p.pricePerKg,
+  /** Prix payé : prix bradé pendant une promotion. */
+  pricePerKg: effectivePrice(p),
+  promo: promoDto(p),
+  harvestedAt: p.harvestedAt?.toISOString() ?? null,
   quantityKg: p.quantityKg,
   available: p.quantityKg > 0,
   region: p.producer.region,
@@ -111,6 +115,14 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
   app.get('/products/count', { schema: { querystring: Query } }, async (req) => {
     const { total } = await opts.catalog.search({ ...toFilters(req.query), limit: 1, offset: 0 });
     return { total };
+  });
+
+  /** Promotions en cours : mises en avant à l'ouverture de l'application. */
+  app.get('/promotions', async (req) => {
+    const userId = await optionalUser(req, opts.jwtSecret);
+    const favs = userId ? await opts.catalog.favoriteIds(userId) : undefined;
+    const items = (await opts.catalog.listPromotions()).filter((p) => p.quantityKg > 0);
+    return { items: items.map((p) => toCard(p, favs)) };
   });
 
   app.get('/categories', async () => {

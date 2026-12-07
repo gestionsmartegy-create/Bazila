@@ -54,10 +54,20 @@ export type WithdrawalPatch = Partial<
 export interface WithdrawalsRepo {
   list(userId: string): Promise<WithdrawalRecord[]>;
   /** Administration : tous les retraits, les plus récents d'abord. */
-  listAll(): Promise<WithdrawalRecord[]>;
+  listAll(opts?: { unlimited?: boolean }): Promise<WithdrawalRecord[]>;
   findById(id: string): Promise<WithdrawalRecord | null>;
   create(w: NewWithdrawal): Promise<WithdrawalRecord>;
   update(id: string, patch: WithdrawalPatch): Promise<WithdrawalRecord | null>;
+  /**
+   * Change le statut seulement si le retrait est encore dans l'un des statuts attendus (une seule
+   * écriture conditionnelle) : deux validations simultanées ne peuvent pas décaisser deux fois.
+   * Renvoie null si un autre membre de l'équipe est passé avant.
+   */
+  transition(
+    id: string,
+    from: readonly WithdrawalStatus[],
+    patch: WithdrawalPatch,
+  ): Promise<WithdrawalRecord | null>;
   settle(
     id: string,
     status: WithdrawalStatus,
@@ -97,6 +107,12 @@ export class MemoryWithdrawalsRepo implements WithdrawalsRepo {
   async update(id: string, patch: WithdrawalPatch) {
     const w = this.rows.find((x) => x.id === id);
     if (!w) return null;
+    Object.assign(w, patch);
+    return w;
+  }
+  async transition(id: string, from: readonly WithdrawalStatus[], patch: WithdrawalPatch) {
+    const w = this.rows.find((x) => x.id === id);
+    if (!w || !from.includes(w.status)) return null;
     Object.assign(w, patch);
     return w;
   }

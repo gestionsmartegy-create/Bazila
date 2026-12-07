@@ -13,7 +13,12 @@ import { clearFailures } from '../auth/pin.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { getStaff, staffGuard } from '../auth/staff-guard.js';
 import { normalize } from '../catalog/repo.js';
+import { activePromo, promoDto } from '../catalog/promo.js';
+import type { CatalogRepo } from '../catalog/repo.js';
+import { alertsOf } from '../kiosk/alerts.js';
 import type { KioskRepo } from '../kiosk/repo.js';
+import type { ProducerRepo } from '../producer/repo.js';
+import { stockDto } from './kiosk.js';
 import { KIOSK_STEPS, type KioskNetworkRepo, type NetworkKiosk } from '../network/repo.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
@@ -21,6 +26,16 @@ import type { WithdrawalsRepo } from '../revenue/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { SupportRepo, Ticket } from '../support/repo.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
+import { normalizeEmail, type StaffCredentialsRepo } from '../auth/staff-credentials.js';
+import {
+  SETUP_LINK_TTL_HOURS,
+  setupUrl,
+  signSetupToken,
+  unusablePassword,
+} from '../auth/staff-setup.js';
+import { hashPassword } from './staff-auth.js';
+import { sendAccessEmail } from '../auth/staff-mail.js';
+import type { EmailProvider } from '../sms/provider.js';
 
 export interface AdminOpsRoutesOptions {
   admin: AdminRepo;
@@ -30,11 +45,18 @@ export interface AdminOpsRoutesOptions {
   withdrawals: WithdrawalsRepo;
   network: KioskNetworkRepo;
   kiosk: KioskRepo;
+  /** Promotions des producteurs (modération). */
+  catalog?: CatalogRepo;
+  producer?: ProducerRepo;
   support: SupportRepo;
   notify: Notifier;
   sms: SmsProvider;
   /** Adresse de l'administration web, citée dans le SMS d'invitation. */
   adminUrl: string | null;
+  /** Identifiants email + 2FA de l'équipe (API-WEB-017). */
+  credentials: StaffCredentialsRepo;
+  /** Envoi du lien d'activation par email (Resend en staging/production). */
+  email: EmailProvider;
   jwtSecret: string;
 }
 
@@ -48,7 +70,29 @@ const STEP_LABEL = {
   test_encaissement: "Test d'encaissement",
   activation: 'Activation',
 } as const;
-const REGIONS = ['Dakar', 'Thiès', 'Saint-Louis', 'Kaolack', 'Ziguinchor'];
+/** Les 14 régions administratives du Sénégal. */
+const REGIONS = [
+  'Dakar',
+  'Thiès',
+  'Saint-Louis',
+  'Louga',
+  'Kaolack',
+  'Fatick',
+  'Kaffrine',
+  'Diourbel',
+  'Tambacounda',
+  'Kédougou',
+  'Kolda',
+  'Sédhiou',
+  'Ziguinchor',
+  'Matam',
+];
+/** NINEA : 7 à 9 chiffres, suivis éventuellement du code de cotation fiscale (ex. 0012345 2G3). */
+const NINEA = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[0-9]{7,9}( ?[0-9][A-Z][0-9])?$/, 'NINEA invalide');
 const parse = (a: AuditEntry) =>
   a.details ? (JSON.parse(a.details) as Record<string, unknown>) : {};
 
@@ -112,8 +156,11 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
               : 'Réseau opérationnel'
             : missing.length
               ? `${STEP_LABEL[missing[0]!]} : ${k.checks.find((c) => c.step === missing[0])?.note ?? 'à contrôler'}`
-              : 'Prêt pour activation',
-      canActivate: k.networkStatus !== 'actif' && missing.length === 0,
+              : !k.ninea
+                ? 'NINEA à renseigner'
+                : 'Prêt pour activation',
+      ninea: k.ninea ?? null,
+      canActivate: k.networkStatus !== 'actif' && missing.length === 0 && Boolean(k.ninea),
       updatedAt: (lastCheck?.updatedAt ?? k.activatedAt ?? k.createdAt).toISOString(),
     };
   };
@@ -162,6 +209,10 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       const blockers = [];
       for (const k of all.filter((x) => x.networkStatus !== 'actif')) {
         const m = blocking(k)[0];
+        if (!m && !k.ninea) {
+          blockers.push({ kioskId: k.id, label: 'NINEA manquant', detail: k.name });
+          continue;
+        }
         if (m)
           blockers.push({
             kioskId: k.id,
@@ -192,6 +243,16 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
         },
         coverage: coverage(all),
         blockers: blockers.slice(0, 8),
+        // Carte du réseau : tous les kiosques, quel que soit l'onglet.
+        map: all.map((k) => ({
+          id: k.id,
+          name: k.name,
+          commune: k.commune,
+          region: k.region,
+          status: k.networkStatus,
+          lat: k.lat / 1e6,
+          lng: k.lng / 1e6,
+        })),
       };
     },
   );
@@ -208,6 +269,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           region: z.string().trim().max(60),
           phone: SenegalMobile.optional(),
           operatorPhone: SenegalMobile.optional(),
+          ninea: NINEA.optional(),
         }),
       },
     },
@@ -223,6 +285,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
         region: b.region,
         phone: b.phone ?? null,
         franchiseeId: operator?.id ?? null,
+        ninea: b.ninea ?? null,
       });
       await opts.network.setCheck(
         k.id,
@@ -293,6 +356,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       if (k.networkStatus === 'actif') return reply.code(409).send({ error: 'already_active' });
       const missing = blocking(k);
       if (missing.length) return reply.code(409).send({ error: 'blocked', missing });
+      if (!k.ninea) return reply.code(409).send({ error: 'ninea_missing' });
       const me = getStaff(req).user.id;
       const now = new Date();
       await opts.network.setCheck(k.id, 'activation', 'ok', 'Accord final', me);
@@ -349,11 +413,218 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     },
   );
 
+  app.patch(
+    '/kiosks/:id/ninea',
+    {
+      preHandler: g('kiosks.view'),
+      schema: { params: z.object({ id: z.string() }), body: z.object({ ninea: NINEA }) },
+    },
+    async (req, reply) => {
+      const k = await opts.network.find(req.params.id);
+      if (!k) return reply.code(404).send({ error: 'not_found' });
+      await opts.network.update(k.id, { ninea: req.body.ninea });
+      await log(getStaff(req).user.id, 'kiosk_ninea', k.franchiseeId, {
+        kiosk: k.id,
+        ninea: req.body.ninea,
+      });
+      return kioskDto((await opts.network.find(k.id))!);
+    },
+  );
+
+  // ======================================================================
+  // Stocks du réseau : ruptures, seuils minimum et périssables à écouler
+  // ======================================================================
+  app.get(
+    '/stocks',
+    {
+      preHandler: g('kiosks.view'),
+      schema: {
+        querystring: z.object({
+          kioskId: z.string().optional(),
+          region: z.string().optional(),
+          q: z.string().trim().max(60).optional(),
+        }),
+      },
+    },
+    async (req) => {
+      const { kioskId, region, q } = req.query;
+      const kiosks = (await opts.network.list()).filter((k) => k.networkStatus !== 'a_valider');
+      const lines = await opts.kiosk.listAllStock();
+      const byKiosk = new Map<string, typeof lines>();
+      for (const l of lines) byKiosk.set(l.kioskId, [...(byKiosk.get(l.kioskId) ?? []), l]);
+      const scoped = kiosks
+        .filter((k) => !kioskId || k.id === kioskId)
+        .filter((k) => !region || normalize(k.region ?? '') === normalize(region));
+      const match = (name: string) => !q || normalize(name).includes(normalize(q));
+      const now = Date.now();
+      const alerts = scoped
+        .flatMap((k) =>
+          (byKiosk.get(k.id) ?? [])
+            .filter((l) => match(l.productName))
+            .flatMap((l) =>
+              alertsOf(l, now).map((a) => ({
+                kioskId: k.id,
+                kioskName: k.name,
+                region: k.region,
+                key: l.key,
+                productName: l.productName,
+                stockKg: l.stockKg,
+                minKg: l.minKg,
+                ...a,
+              })),
+            ),
+        )
+        .sort(
+          (a, b) =>
+            ['out', 'overdue', 'below_min', 'sell_soon'].indexOf(a.kind) -
+            ['out', 'overdue', 'below_min', 'sell_soon'].indexOf(b.kind),
+        );
+      // Disponibilité par produit dans le réseau : combien de kiosques en ont, et où
+      const products = new Map<
+        string,
+        { key: string; productName: string; category: string; totalKg: number; kiosks: number }
+      >();
+      for (const k of scoped)
+        for (const l of byKiosk.get(k.id) ?? []) {
+          if (!match(l.productName)) continue;
+          const p = products.get(l.key) ?? {
+            key: l.key,
+            productName: l.productName,
+            category: l.category,
+            totalKg: 0,
+            kiosks: 0,
+          };
+          p.totalKg += l.stockKg;
+          if (l.stockKg > 0) p.kiosks += 1;
+          products.set(l.key, p);
+        }
+      const count = (kind: string) => alerts.filter((a) => a.kind === kind).length;
+      return {
+        summary: {
+          kiosks: scoped.length,
+          totalKg: scoped.reduce(
+            (n, k) => n + (byKiosk.get(k.id) ?? []).reduce((m, l) => m + l.stockKg, 0),
+            0,
+          ),
+          out: count('out'),
+          belowMin: count('below_min'),
+          overdue: count('overdue'),
+          sellSoon: count('sell_soon'),
+        },
+        alerts: alerts.slice(0, 50),
+        products: [...products.values()].sort((a, b) => b.totalKg - a.totalKg),
+        kiosks: scoped.map((k) => {
+          const items = (byKiosk.get(k.id) ?? []).filter((l) => match(l.productName));
+          return {
+            id: k.id,
+            name: k.name,
+            region: k.region,
+            commune: k.commune,
+            status: k.networkStatus,
+            totalKg: items.reduce((n, l) => n + l.stockKg, 0),
+            alertCount: items.reduce((n, l) => n + alertsOf(l, now).length, 0),
+            lines: items.map(stockDto),
+          };
+        }),
+        // Liste complète pour le filtre « Kiosque »
+        options: kiosks.map((k) => ({ id: k.id, name: k.name, region: k.region })),
+      };
+    },
+  );
+  /** Seuil minimum et délai d'écoulement fixés depuis le Control Room. */
+  app.patch(
+    '/kiosks/:id/stock/:key',
+    {
+      preHandler: g('kiosks.activate'),
+      schema: {
+        params: z.object({ id: z.string(), key: z.string() }),
+        body: z
+          .object({
+            minKg: z.number().int().nonnegative().max(100_000),
+            sellWithinDays: z.number().int().min(1).max(365).nullable(),
+          })
+          .partial()
+          .refine((b) => Object.keys(b).length > 0, 'vide'),
+      },
+    },
+    async (req, reply) => {
+      const line = await opts.kiosk.updateLine(req.params.id, req.params.key, req.body);
+      if (!line) return reply.code(404).send({ error: 'not_found' });
+      const k = await opts.network.find(req.params.id);
+      await log(getStaff(req).user.id, 'stock_threshold', k?.franchiseeId ?? null, {
+        kiosk: req.params.id,
+        product: line.productName,
+        ...req.body,
+      });
+      return stockDto(line);
+    },
+  );
+
+  // ======================================================================
+  // Promotions : invendus bradés par les producteurs
+  // ======================================================================
+  app.get('/promotions', { preHandler: g('kiosks.view') }, async () => {
+    const list = opts.catalog ? await opts.catalog.listPromotions() : [];
+    return {
+      items: list.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        quantityKg: p.quantityKg,
+        harvestedAt: p.harvestedAt?.toISOString() ?? null,
+        producer: {
+          id: p.producer.id,
+          name: [p.producer.firstName, p.producer.lastName].filter(Boolean).join(' '),
+          region: p.producer.region,
+        },
+        promo: promoDto(p),
+      })),
+    };
+  });
+  app.post(
+    '/promotions/:productId/stop',
+    {
+      preHandler: g('users.manage'),
+      schema: {
+        params: z.object({ productId: z.string() }),
+        body: z.object({ reason: z.string().trim().min(3).max(160) }),
+      },
+    },
+    async (req, reply) => {
+      const p = opts.catalog ? await opts.catalog.findById(req.params.productId) : null;
+      if (!p || !opts.producer) return reply.code(404).send({ error: 'not_found' });
+      if (!activePromo(p)) return reply.code(409).send({ error: 'no_promotion' });
+      await opts.producer.update(p.id, p.producerId, {
+        promoPricePerKg: null,
+        promoUntil: null,
+        promoNote: null,
+      });
+      await log(getStaff(req).user.id, 'promotion_stopped', p.producerId, {
+        product: p.id,
+        name: p.name,
+        reason: req.body.reason,
+      });
+      await opts.notify({
+        userId: p.producerId,
+        type: 'system',
+        title: 'Promotion arrêtée',
+        body: `La promotion sur ${p.name} a été arrêtée par l'équipe BAZILA : ${req.body.reason}`,
+        link: `/producteur/produits/${p.id}`,
+      });
+      return { ok: true };
+    },
+  );
+
   // ======================================================================
   // API-WEB-010 · Support (A12)
   // ======================================================================
   const ticketDto = async (t: Ticket, maskFor: boolean) => {
-    const u = t.userId ? await opts.users.findById(t.userId) : null;
+    // Ticket ouvert depuis un simple numéro : on retrouve le compte s'il existe
+    const u = t.userId
+      ? await opts.users.findById(t.userId)
+      : t.contactPhone
+        ? await opts.users.findByPhone(t.contactPhone)
+        : null;
     return {
       id: t.id,
       reference: `SUP-${t.number}`,
@@ -600,6 +871,55 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
   // ======================================================================
   // API-WEB-011 · Équipe interne (A13)
   // ======================================================================
+  /** Accès à la console : email, 2FA par application, codes de secours restants (API-WEB-017). */
+  const accessOf = async (userId: string) => {
+    const c = await opts.credentials.findByUserId(userId);
+    const access = {
+      email: c?.email ?? null,
+      totpEnabled: Boolean(c?.totpSecret),
+      recoveryCodesLeft: c?.totpSecret ? c.recoveryCodes.length : 0,
+    };
+    return {
+      access,
+      protection: !c
+        ? 'Aucun accès'
+        : access.totpEnabled
+          ? 'Mot de passe + 2FA'
+          : 'Activation en attente',
+    };
+  };
+  /**
+   * Prépare ou renouvelle l'accès email et envoie le lien d'activation (72 h, usage unique) par
+   * email ; le collaborateur est prévenu par SMS. Un nouvel accès reçoit un mot de passe aléatoire
+   * jamais communiqué ; un accès existant garde son mot de passe jusqu'à l'utilisation du lien.
+   */
+  const issueAccess = async (u: UserRecord, email: string, reset2fa: boolean) => {
+    const prev = await opts.credentials.findByUserId(u.id);
+    if (!prev)
+      await opts.credentials.setPassword(u.id, email, await hashPassword(unusablePassword()), true);
+    else if (prev.email !== email || reset2fa)
+      await opts.credentials.setPassword(u.id, email, prev.passwordHash, reset2fa);
+    const cred = (await opts.credentials.findByUserId(u.id))!;
+    const url = setupUrl(opts.adminUrl, await signSetupToken(cred, opts.jwtSecret));
+    let emailSent = true;
+    try {
+      await sendAccessEmail(opts.email, {
+        to: cred.email,
+        firstName: u.firstName,
+        url,
+        hours: SETUP_LINK_TTL_HOURS,
+        kind: prev ? 'reset' : 'invite',
+      });
+    } catch {
+      emailSent = false; // le lien reste affiché au Super Admin, qui peut le transmettre autrement
+    }
+    if (emailSent)
+      await opts.sms.send(
+        u.phone,
+        `BAZILA : un lien d'accès à la Control Room vient d'être envoyé à ${cred.email}. Valable ${SETUP_LINK_TTL_HOURS} h.`,
+      );
+    return { setupUrl: url, expiresInHours: SETUP_LINK_TTL_HOURS, emailSent };
+  };
   const teamDto = async (u: UserRecord, audit: AuditEntry[]) => {
     const role = staffRoleOf(u.roles)!;
     const logins = audit.filter((a) => a.adminId === u.id && a.action === 'staff_login');
@@ -612,11 +932,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       role,
       roleLabel: STAFF_ROLE_LABEL[role],
       grants: await opts.users.listGrants(u.id),
-      protection: (await opts.sessions.listPasskeys(u.id)).length
-        ? 'PIN + passkey'
-        : u.pinHash
-          ? 'PIN'
-          : 'Aucune',
+      ...(await accessOf(u.id)),
       lastActivityAt: logins[0]?.createdAt.toISOString() ?? null,
       lastReviewAt: reviewAt?.toISOString() ?? null,
       reviewDue: !reviewAt || Date.now() - reviewAt.getTime() > 90 * DAY,
@@ -653,6 +969,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           role: StaffRole,
           firstName: z.string().trim().min(1).max(40).optional(),
           lastName: z.string().trim().min(1).max(40).optional(),
+          email: z.string().trim().toLowerCase().email().max(254),
         }),
       },
     },
@@ -660,6 +977,8 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       const b = req.body;
       let u = await opts.users.findByPhone(b.phone);
       if (u && staffRoleOf(u.roles)) return reply.code(409).send({ error: 'already_staff' });
+      const taken = await opts.credentials.findByEmail(b.email);
+      if (taken && taken.userId !== u?.id) return reply.code(409).send({ error: 'email_taken' });
       if (!u)
         u = await opts.users.create({
           phone: b.phone,
@@ -669,12 +988,11 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           roles: [b.role],
         });
       else await opts.users.addRole(u.id, b.role);
-      await log(getStaff(req).user.id, 'staff_invited', u.id, { role: b.role });
-      await opts.sms.send(
-        b.phone,
-        `BAZILA : vous rejoignez l'équipe (${STAFF_ROLE_LABEL[b.role]}). Connectez-vous${opts.adminUrl ? ` sur ${opts.adminUrl}` : ''} avec ce numéro, le code SMS puis votre PIN.`,
-      );
-      return reply.code(201).send(await teamDto((await opts.users.findById(u.id))!, []));
+      await log(getStaff(req).user.id, 'staff_invited', u.id, { role: b.role, email: b.email });
+      const link = await issueAccess(u, b.email, true);
+      return reply
+        .code(201)
+        .send({ ...(await teamDto((await opts.users.findById(u.id))!, [])), ...link });
     },
   );
 
@@ -729,6 +1047,59 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     },
   );
 
+  // Lien d'activation : premier accès email, ou mot de passe oublié (la 2FA peut être conservée).
+  app.post(
+    '/team/:id/access',
+    {
+      preHandler: g('roles.manage'),
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          email: z.string().trim().toLowerCase().email().max(254).optional(),
+          reset2fa: z.boolean().default(false),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const me = getStaff(req).user.id;
+      if (req.params.id === me) return reply.code(409).send({ error: 'self' });
+      const u = await opts.users.findById(req.params.id);
+      if (!u || !staffRoleOf(u.roles)) return reply.code(404).send({ error: 'not_found' });
+      if (u.isSuspended) return reply.code(409).send({ error: 'suspended' });
+      const current = await opts.credentials.findByUserId(u.id);
+      const email = req.body.email ? normalizeEmail(req.body.email) : current?.email;
+      if (!email) return reply.code(400).send({ error: 'email_required' });
+      const taken = await opts.credentials.findByEmail(email);
+      if (taken && taken.userId !== u.id) return reply.code(409).send({ error: 'email_taken' });
+      const reset2fa = req.body.reset2fa || !current;
+      const link = await issueAccess(u, email, reset2fa);
+      await log(me, 'staff_access_link', u.id, { email, reset2fa });
+      return {
+        ...(await teamDto(u, await opts.admin.listRecentAudit(2000))),
+        ...link,
+      };
+    },
+  );
+
+  // Téléphone perdu : la 2FA est réinitialisée, le mot de passe est conservé ; nouveau QR code à la
+  // prochaine connexion.
+  app.post(
+    '/team/:id/reset-2fa',
+    { preHandler: g('roles.manage'), schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const me = getStaff(req).user.id;
+      if (req.params.id === me) return reply.code(409).send({ error: 'self' });
+      const u = await opts.users.findById(req.params.id);
+      if (!u || !staffRoleOf(u.roles)) return reply.code(404).send({ error: 'not_found' });
+      const c = await opts.credentials.findByUserId(u.id);
+      if (!c) return reply.code(409).send({ error: 'no_access' });
+      await opts.credentials.setPassword(u.id, c.email, c.passwordHash, true);
+      const devices = await revokeDevices(u.id);
+      await log(me, 'staff_2fa_reset', u.id, { devices });
+      return teamDto(u, await opts.admin.listRecentAudit(2000));
+    },
+  );
+
   app.delete(
     '/team/:id',
     { preHandler: g('roles.manage'), schema: { params: z.object({ id: z.string() }) } },
@@ -769,8 +1140,13 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     const recoveries = (await opts.support.listRecoveries()).filter(
       (r) => r.status === 'en_attente',
     );
-    let passkeys = 0;
-    for (const u of staff) if ((await opts.sessions.listPasskeys(u.id)).length) passkeys++;
+    let twoFactor = 0;
+    for (const u of staff) if ((await accessOf(u.id)).access.totpEnabled) twoFactor++;
+    // Code de secours utilisé : le téléphone du collaborateur est peut-être perdu ou compromis.
+    const recoveryUsed = audit.filter(
+      (a) =>
+        a.action === 'staff_recovery_code_used' && a.createdAt.getTime() > Date.now() - 7 * DAY,
+    );
     const decisions = [
       ...(await Promise.all(
         recoveries.map(async (r) => ({
@@ -780,6 +1156,16 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           detail: `${await userName(r.userId)} · ${r.reason}`,
           at: r.createdAt.toISOString(),
           id: r.id,
+        })),
+      )),
+      ...(await Promise.all(
+        recoveryUsed.slice(0, 10).map(async (a) => ({
+          kind: 'recovery_code',
+          level: 'eleve' as const,
+          title: 'Code de secours utilisé',
+          detail: `${await userName(a.adminId)} · ${String(parse(a)['remaining'] ?? '?')} code(s) restant(s)`,
+          at: a.createdAt.toISOString(),
+          id: a.id,
         })),
       )),
       ...(await Promise.all(
@@ -795,10 +1181,8 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     ];
     return {
       kpis: {
-        protectedPct: staff.length
-          ? Math.round((staff.filter((u) => u.pinHash).length / staff.length) * 1000) / 10
-          : null,
-        passkeys,
+        protectedPct: staff.length ? Math.round((twoFactor / staff.length) * 1000) / 10 : null,
+        twoFactor,
         staff: staff.length,
         recoveries: recoveries.length,
         loginAlerts: newDevice.length,
@@ -807,18 +1191,18 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       policies: [
         {
           title: 'Authentification',
-          text: 'Code SMS puis PIN à chaque connexion à la console ; passkey à venir',
+          text: 'Email + mot de passe (12 caractères minimum) puis code de l’application d’authentification à chaque connexion',
           active: true,
         },
         {
-          title: 'Code PIN',
-          text: "Choisi uniquement par l'utilisateur ; l'équipe n'y accède jamais",
+          title: 'Codes de secours',
+          text: '10 codes à usage unique remis à l’activation ; chaque utilisation est signalée',
           active: true,
         },
         { title: 'Retraits', text: 'Deux approbateurs distincts au-delà du seuil', active: true },
         {
           title: 'Blocage défensif',
-          text: '5 essais de PIN, puis blocage de 15 minutes et vérification par SMS',
+          text: '5 essais de mot de passe ou de code, puis blocage de 15 minutes',
           active: true,
         },
       ],
@@ -908,7 +1292,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       if (type === 'operationnel') {
         const start = new Date();
         start.setHours(0, 0, 0, 0);
-        const orders = (await opts.orders.listAll()).filter((o) => o.createdAt >= start);
+        const orders = (await opts.orders.listAll({ unlimited: true })).filter(
+          (o) => o.createdAt >= start,
+        );
         const statuses = [...new Set(orders.map((o) => o.status))];
         return {
           ...meta,

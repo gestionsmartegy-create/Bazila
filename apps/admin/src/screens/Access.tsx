@@ -6,9 +6,12 @@ import {
   getTeam,
   inviteMember,
   removeMember,
+  resetMember2fa,
   reviewMember,
+  sendAccessLink,
   setMemberGrant,
   setMemberRole,
+  type SetupLink,
   type TeamMember,
 } from '../lib/admin-api';
 import { useMe } from '../lib/auth';
@@ -58,7 +61,7 @@ const ROLES: Record<
       'Voir un PIN, un OTP ou un code utilisateur',
     ],
     footer:
-      'Code SMS + PIN à chaque connexion · revue des droits tous les 90 jours · toute élévation est journalisée',
+      'Email + mot de passe + code 2FA à chaque connexion · revue des droits tous les 90 jours · toute élévation est journalisée',
   },
   admin: {
     tone: 'green',
@@ -119,7 +122,7 @@ export function Access() {
       />
       <Banner
         tone="plum"
-        title="Un rôle donne le minimum nécessaire, jamais un accès permanent à tout."
+        title="Chaque collaborateur reçoit le rôle minimum pour son travail"
         action={
           <Button variant="light" className="w-56" onClick={() => setInviting(true)}>
             Inviter un collaborateur
@@ -169,26 +172,26 @@ export function Access() {
           { value: 'support', label: 'Support' },
         ]}
       />
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card className="p-5">
-          <p className="text-eyebrow uppercase">Rôle sélectionné · {r.title}</p>
-          <h2 className="mt-2 text-[22px] font-semibold">
+          <p className="text-[12px] text-ink-faint">Rôle sélectionné · {r.title}</p>
+          <h2 className="mt-2 text-[22px] font-medium">
             {role === 'super_admin' ? 'Super Admin' : role === 'admin' ? 'Admin' : 'Support'}
           </h2>
           <p className="mt-2 text-body">{r.text}</p>
-          <h3 className="mt-4 font-semibold">Autorisé</h3>
+          <h3 className="mt-4 font-medium">Autorisé</h3>
           <ul className="mt-1 list-disc pl-5 text-table">
             {r.allowed.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
-          <h3 className="mt-4 font-semibold">Interdit ou limité</h3>
+          <h3 className="mt-4 font-medium">Interdit ou limité</h3>
           <ul className="mt-1 list-disc pl-5 text-table">
             {r.denied.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
-          <p className="mt-4 text-table font-semibold">{r.footer}</p>
+          <p className="mt-4 text-table font-medium">{r.footer}</p>
           <p className="mt-2 text-[12px] text-ink-muted">
             Permissions techniques : {ROLE_PERMISSIONS[role].length} (appliquées par le serveur).
           </p>
@@ -226,6 +229,7 @@ export function Access() {
                 'Téléphone',
                 'Rôle',
                 'Habilitations',
+                'Email',
                 'Protection',
                 'Dernière connexion',
                 'Dernière revue',
@@ -236,6 +240,7 @@ export function Access() {
                 m.phone,
                 m.roleLabel,
                 m.grants.join(' '),
+                m.access.email ?? '',
                 m.protection,
                 m.lastActivityAt,
                 m.lastReviewAt,
@@ -250,7 +255,7 @@ export function Access() {
       {!d ? (
         <Loading />
       ) : d.members.length === 0 ? (
-        <Empty title="Aucun membre." />
+        <Empty title="Aucun membre" />
       ) : (
         <Table head={['Collaborateur', 'Rôle', 'Protection', 'Dernière activité', 'Revue d’accès']}>
           {d.members.map((m) => (
@@ -258,16 +263,19 @@ export function Access() {
               <td>
                 <p className="font-medium">{m.name}</p>
                 <p className="text-ink-muted">
-                  {m.grants.length
-                    ? m.grants.map((g) => GRANTS.find(([k]) => k === g)?.[1] ?? g).join(' · ')
-                    : 'Aucune habilitation'}
+                  {m.access.email ?? 'Pas d’accès email'} ·{' '}
+                  {m.role === 'super_admin'
+                    ? 'Tous les droits'
+                    : m.grants.length
+                      ? m.grants.map((g) => GRANTS.find(([k]) => k === g)?.[1] ?? g).join(' · ')
+                      : 'Aucune habilitation'}
                 </p>
               </td>
               <td>
                 <Badge tone={ROLES[m.role].tone}>{m.roleLabel}</Badge>
               </td>
               <td>
-                <Badge tone={m.protection === 'Aucune' ? 'coral' : 'green'}>{m.protection}</Badge>
+                <Badge tone={protectionTone(m)}>{m.protection}</Badge>
               </td>
               <td>{m.lastActivityAt ? dateTime(m.lastActivityAt) : 'Jamais connecté'}</td>
               <td className="flex items-center gap-2">
@@ -292,12 +300,58 @@ export function Access() {
   );
 }
 
+const protectionTone = (m: TeamMember): BadgeTone =>
+  m.access.totpEnabled ? 'green' : m.access.email ? 'amber' : 'coral';
+
+const inputCls =
+  'h-10 rounded-ctl border border-line px-3 text-body outline-none focus:border-action';
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+/** Lien d'activation : envoyé par SMS au collaborateur, affiché ici pour le transmettre autrement. */
+function LinkResult({ link }: { link: SetupLink }) {
+  const toast = useToast();
+  return (
+    <div
+      className={`flex flex-col gap-2 rounded-ctl p-3 text-table ${link.emailSent === false ? 'bg-amber text-amber-ink' : 'bg-mint text-mint-ink'}`}
+    >
+      <p className="font-medium">
+        {link.emailSent === false
+          ? 'L’email n’a pas pu partir : transmettez ce lien au collaborateur'
+          : 'Lien d’activation envoyé par email au collaborateur'}
+      </p>
+      <code className="break-all rounded bg-surface px-2 py-1 font-mono text-[12px] text-ink">
+        {link.setupUrl}
+      </code>
+      <p>
+        Valable {link.expiresInHours} h, une seule fois. Le collaborateur y choisit son mot de
+        passe, puis active la 2FA à sa première connexion.
+      </p>
+      <Button
+        size="sm"
+        className="self-start"
+        onClick={() =>
+          void navigator.clipboard
+            ?.writeText(link.setupUrl)
+            .then(() => toast('Lien copié'))
+            .catch(() => toast('Copie impossible : sélectionnez le lien', 'err'))
+        }
+      >
+        Copier le lien
+      </Button>
+    </div>
+  );
+}
+
 const fail = (e: unknown) =>
   (
     ({
       self: 'Action impossible sur votre propre compte.',
       last_super_admin: 'Il doit rester au moins un Super Admin.',
       already_staff: 'Ce numéro fait déjà partie de l’équipe.',
+      email_taken: 'Cet email est déjà utilisé par un autre collaborateur.',
+      email_required: 'Indiquez l’email professionnel du collaborateur.',
+      suspended: 'Ce compte est suspendu : réactivez-le avant de lui donner un accès.',
+      no_access: 'Ce collaborateur n’a pas encore d’accès email.',
     }) as Record<string, string>
   )[e instanceof ApiError ? String(e.body?.error) : ''] ?? 'L’action a échoué.';
 
@@ -307,22 +361,29 @@ function Invite({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const [f, setF] = useState({
     phone: '',
+    email: '',
     role: 'support' as StaffRole,
     firstName: '',
     lastName: '',
   });
+  const [link, setLink] = useState<SetupLink | null>(null);
   const m = useMutation({
     mutationFn: () =>
       inviteMember({
         phone: toE164Senegal(f.phone),
+        email: f.email.trim().toLowerCase(),
         role: f.role,
         ...(f.firstName.trim() ? { firstName: f.firstName.trim() } : {}),
         ...(f.lastName.trim() ? { lastName: f.lastName.trim() } : {}),
       }),
-    onSuccess: async () => {
-      toast('Invitation envoyée par SMS');
+    onSuccess: async (r) => {
+      toast(
+        r.emailSent === false
+          ? 'Invitation créée : lien à transmettre'
+          : 'Invitation envoyée par email',
+      );
+      setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours, emailSent: r.emailSent });
       await qc.invalidateQueries({ queryKey: ['team'] });
-      onClose();
     },
     onError: (e) => toast(fail(e), 'err'),
   });
@@ -333,59 +394,83 @@ function Invite({ onClose }: { onClose: () => void }) {
       title="Inviter un collaborateur"
       onClose={onClose}
       footer={
-        <Button
-          variant="primary"
-          disabled={f.phone.replace(/\D/g, '').length < 9 || m.isPending}
-          onClick={() => m.mutate()}
-        >
-          Envoyer l’invitation
-        </Button>
+        link ? (
+          <Button variant="primary" onClick={onClose}>
+            Terminer
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            disabled={f.phone.replace(/\D/g, '').length < 9 || !isEmail(f.email) || m.isPending}
+            onClick={() => m.mutate()}
+          >
+            Envoyer l’invitation
+          </Button>
+        )
       }
     >
-      <div className="flex flex-col gap-3 pb-2 text-table">
-        <label className="flex flex-col gap-1">
-          Téléphone
-          <input
-            value={f.phone}
-            onChange={(e) => setF({ ...f, phone: e.target.value })}
-            placeholder="77 123 45 67"
-            className="h-10 rounded-ctl border border-line px-3 text-body outline-none focus:border-action"
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1">
-            Prénom
-            <input
-              value={f.firstName}
-              onChange={(e) => setF({ ...f, firstName: e.target.value })}
-              className="h-10 rounded-ctl border border-line px-3 text-body"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            Nom
-            <input
-              value={f.lastName}
-              onChange={(e) => setF({ ...f, lastName: e.target.value })}
-              className="h-10 rounded-ctl border border-line px-3 text-body"
-            />
-          </label>
+      {link ? (
+        <div className="pb-2">
+          <LinkResult link={link} />
         </div>
-        <label className="flex flex-col gap-1">
-          Rôle
-          <select
-            value={f.role}
-            onChange={(e) => setF({ ...f, role: e.target.value as StaffRole })}
-            className="h-10 rounded-ctl border border-line px-2"
-          >
-            <option value="support">Support</option>
-            <option value="admin">Admin</option>
-            <option value="super_admin">Super Admin</option>
-          </select>
-        </label>
-        <p className="text-ink-muted">
-          La personne reçoit un SMS ; elle se connecte avec son numéro, le code SMS puis son PIN.
-        </p>
-      </div>
+      ) : (
+        <div className="flex flex-col gap-3 pb-2 text-table">
+          <label className="flex flex-col gap-1">
+            Email professionnel
+            <input
+              type="email"
+              value={f.email}
+              onChange={(e) => setF({ ...f, email: e.target.value })}
+              placeholder="prenom@bazila.sn"
+              className={inputCls}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            Téléphone
+            <input
+              value={f.phone}
+              onChange={(e) => setF({ ...f, phone: e.target.value })}
+              placeholder="77 123 45 67"
+              className="h-10 rounded-ctl border border-line px-3 text-body outline-none focus:border-action"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              Prénom
+              <input
+                value={f.firstName}
+                onChange={(e) => setF({ ...f, firstName: e.target.value })}
+                className="h-10 rounded-ctl border border-line px-3 text-body"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              Nom
+              <input
+                value={f.lastName}
+                onChange={(e) => setF({ ...f, lastName: e.target.value })}
+                className="h-10 rounded-ctl border border-line px-3 text-body"
+              />
+            </label>
+          </div>
+          <label className="flex flex-col gap-1">
+            Rôle
+            <select
+              value={f.role}
+              onChange={(e) => setF({ ...f, role: e.target.value as StaffRole })}
+              className="h-10 rounded-ctl border border-line px-2"
+            >
+              <option value="support">Support</option>
+              <option value="admin">Admin</option>
+              <option value="super_admin">Super Admin</option>
+            </select>
+          </label>
+          <p className="text-ink-muted">
+            La personne reçoit par email un lien pour choisir son mot de passe (et un SMS pour la
+            prévenir). À sa première connexion, elle active la 2FA avec une application
+            d’authentification.
+          </p>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -433,9 +518,9 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
     >
       <div className="flex flex-col gap-4 pb-2 text-body">
         <p>
-          {m.phone} · protection : {m.protection} · dernière revue :{' '}
-          {m.lastReviewAt ? dateTime(m.lastReviewAt) : 'jamais'}
+          {m.phone} · dernière revue : {m.lastReviewAt ? dateTime(m.lastReviewAt) : 'jamais'}
         </p>
+        <AccessSection m={m} self={self} />
         {self ? (
           <p className="rounded-ctl bg-amber px-3 py-2 text-amber-ink">
             Vos propres droits sont modifiés par un autre Super Admin.
@@ -458,7 +543,7 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
             </label>
             {m.role !== 'super_admin' && (
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 font-semibold">Habilitations individuelles</legend>
+                <legend className="mb-1 font-medium">Habilitations individuelles</legend>
                 {GRANTS.map(([k, label]) => (
                   <label key={k} className="flex items-center gap-2">
                     <input
@@ -481,5 +566,92 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** API-WEB-017 · Accès email + 2FA d'un collaborateur, géré par un Super Admin. */
+function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [email, setEmail] = useState(m.access.email ?? '');
+  const [link, setLink] = useState<SetupLink | null>(null);
+  const done = async () => qc.invalidateQueries({ queryKey: ['team'] });
+  const send = useMutation({
+    mutationFn: (reset2fa: boolean) =>
+      sendAccessLink(m.id, {
+        ...(email.trim() && email.trim().toLowerCase() !== m.access.email
+          ? { email: email.trim().toLowerCase() }
+          : {}),
+        reset2fa,
+      }),
+    onSuccess: async (r) => {
+      setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours, emailSent: r.emailSent });
+      await done();
+    },
+    onError: (e) => toast(fail(e), 'err'),
+  });
+  const reset = useMutation({
+    mutationFn: () => resetMember2fa(m.id),
+    onSuccess: async () => {
+      toast('2FA réinitialisée : nouveau QR code à la prochaine connexion');
+      await done();
+    },
+    onError: (e) => toast(fail(e), 'err'),
+  });
+  const a = m.access;
+  return (
+    <section className="flex flex-col gap-3 rounded-ctl border border-line p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-medium">Accès à la console</h3>
+        <Badge tone={protectionTone(m)}>{m.protection}</Badge>
+      </div>
+      <p className="text-table text-ink-muted">
+        {a.email ? `Email : ${a.email}` : 'Aucun accès email pour le moment.'}
+        {a.totpEnabled ? ` · ${a.recoveryCodesLeft} code(s) de secours restant(s)` : ''}
+      </p>
+      {a.totpEnabled && a.recoveryCodesLeft <= 3 && (
+        <p className="rounded-ctl bg-amber px-3 py-2 text-table text-amber-ink">
+          Peu de codes de secours : réinitialisez la 2FA pour en générer de nouveaux.
+        </p>
+      )}
+      {self ? (
+        <p className="text-table text-ink-muted">
+          Votre propre accès est géré par un autre Super Admin.
+        </p>
+      ) : (
+        <>
+          <label className="flex flex-col gap-1 text-table">
+            Email professionnel
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="prenom@bazila.sn"
+              className={inputCls}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!isEmail(email) || send.isPending || m.suspended}
+              onClick={() => send.mutate(false)}
+            >
+              {a.email ? 'Envoyer un lien « mot de passe oublié »' : 'Créer l’accès email'}
+            </Button>
+            {a.email && (
+              <Button
+                size="sm"
+                disabled={reset.isPending || !a.totpEnabled}
+                onClick={() => reset.mutate()}
+              >
+                Réinitialiser la 2FA (téléphone perdu)
+              </Button>
+            )}
+          </div>
+          {link && <LinkResult link={link} />}
+        </>
+      )}
+    </section>
   );
 }

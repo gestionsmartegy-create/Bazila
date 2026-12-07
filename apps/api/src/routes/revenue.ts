@@ -7,6 +7,7 @@ import { verifyPin } from '../auth/pin.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
 import type { PayoutProvider } from '../payments/payout.js';
+import { producerSales } from '../revenue/cash.js';
 import { RELEASED, type WithdrawalsRepo } from '../revenue/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
@@ -23,7 +24,6 @@ export interface RevenueRoutesOptions {
   disputes?: import('../disputes/repo.js').DisputesRepo;
 }
 
-const SOLD = ['delivered', 'picked_up'];
 const PENDING = ['confirmed', 'preparing', 'in_transit', 'ready_for_pickup'];
 export const WITHDRAW_RULES = { step: 5_000, min: 5_000 } as const;
 
@@ -47,11 +47,15 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     ]);
     const byOrder = new Map(orders.map((o) => [o.id, o]));
     const net = (i: (typeof items)[number]) => i.lineTotalFcfa - i.commissionFcfa;
-    // Chaque producteur est payé sur SA part : livrée ou remise = vendue, même si d'autres
-    // producteurs de la même commande n'ont pas fini.
-    const sold = items.filter((i) => SOLD.includes(i.status));
-    const pending = items.filter((i) => PENDING.includes(i.status));
-    const earned = sold.reduce((n, i) => n + net(i), 0);
+    const sales = producerSales(userId, items, byOrder);
+    const sold = sales.sold;
+    const pending = [
+      // Chaque producteur est payé sur SA part : son avancement compte, pas celui de la commande
+      ...items.filter((i) => PENDING.includes(i.status)),
+      ...sales.cashAwaiting,
+    ];
+    const earned = sales.earned;
+    const owed = sales.cashCollected;
     const withdrawn = withdrawals
       .filter((w) => !RELEASED.includes(w.status))
       .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
@@ -74,7 +78,8 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
       withdrawals,
       net,
       sold,
-      balance: Math.max(0, earned - withdrawn - refunded),
+      balance: Math.max(0, earned - owed - withdrawn - refunded),
+      cashCollected: owed,
       pending: pending.reduce((n, i) => n + net(i), 0),
       earned,
       month: sold.filter((i) => dateOf(i) >= monthStart).reduce((n, i) => n + net(i), 0),
@@ -138,6 +143,7 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
         prevYearTotal > 0 ? Math.round(((yearTotal - prevYearTotal) / prevYearTotal) * 100) : null,
       earnedTotalFcfa: L.earned,
       balanceFcfa: L.balance,
+      cashCollectedFcfa: L.cashCollected,
       pendingFcfa: L.pending,
       monthFcfa: L.month,
       months,

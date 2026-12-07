@@ -73,6 +73,15 @@ export const NAV: NavItem[] = [
     icon: 'wallet',
   },
   {
+    path: '/finance',
+    label: 'Finance',
+    section: 'Trésorerie',
+    code: 'A08',
+    group: 'Pilotage',
+    permission: 'reports.view',
+    icon: 'chart',
+  },
+  {
     path: '/litiges',
     label: 'Litiges',
     section: 'Service qualité',
@@ -91,6 +100,24 @@ export const NAV: NavItem[] = [
     permission: 'kiosks.view',
     count: 'kiosks',
     icon: 'store',
+  },
+  {
+    path: '/stocks',
+    label: 'Stocks',
+    section: 'Réseau physique',
+    code: 'A10b',
+    group: 'Pilotage',
+    permission: 'kiosks.view',
+    icon: 'box',
+  },
+  {
+    path: '/promotions',
+    label: 'Promotions',
+    section: 'Marché',
+    code: 'A10c',
+    group: 'Pilotage',
+    permission: 'kiosks.view',
+    icon: 'tag',
   },
   {
     path: '/support',
@@ -154,6 +181,7 @@ const P: Record<string, string> = {
     '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/>',
   box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
   swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4.5M12 17.5v.01"/>',
   store:
@@ -164,6 +192,7 @@ const P: Record<string, string> = {
   file: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>',
   sliders:
     '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  tag: '<path d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',

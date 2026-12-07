@@ -7,7 +7,8 @@ import { BellButton } from '../components/BellButton.js';
 import { OfflineBanner } from '../components/OfflineBanner.js';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
 import { emojiFor } from '../lib/catalog-api.js';
-import { getDashboard, photoSrc } from '../lib/producer-api.js';
+import { getDashboard, getMyProducts, photoSrc } from '../lib/producer-api.js';
+import { discountBadge } from '../lib/promo.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getMe } from '../lib/users-api.js';
 
@@ -24,7 +25,10 @@ export function ProducerDashboard() {
   const navigate = useNavigate();
   const me = useQuery({ queryKey: ['me'], queryFn: getMe });
   const dash = useQuery({ queryKey: ['producer', 'dashboard'], queryFn: getDashboard });
+  const products = useQuery({ queryKey: ['producer', 'products'], queryFn: getMyProducts });
   const d = dash.data;
+  const promos = (products.data?.active ?? []).filter((p) => p.promo);
+  const bestPct = promos.reduce((m, p) => Math.max(m, p.promo?.discountPct ?? 0), 0);
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-bg px-page safe-top">
       <OfflineBanner />
@@ -97,6 +101,29 @@ export function ProducerDashboard() {
           </button>
         ))}
       </div>
+
+      <button
+        type="button"
+        onClick={() => void navigate({ to: '/producer/promotions' })}
+        className="mt-3 flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left shadow-card"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-bold">{t('pdash.promotions')}</span>
+          <span className="block text-caption text-ink-secondary">
+            {promos.length
+              ? t('pdash.promotionsCount', { n: promos.length })
+              : t('pdash.promotionsNone')}
+          </span>
+        </span>
+        {promos.length ? (
+          <span className="rounded-pill bg-destructive px-2.5 py-1 text-badge text-white">
+            {discountBadge(bestPct)}
+          </span>
+        ) : null}
+        <span className="text-ink-secondary" aria-hidden>
+          ›
+        </span>
+      </button>
 
       <div className="mt-3 grid grid-cols-2 gap-cardgap">
         <button

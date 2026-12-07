@@ -30,8 +30,7 @@ export function Reports() {
       />
       <Banner
         tone="night"
-        eyebrow="Exports fiables"
-        title="Vos rapports, prêts à partager."
+        title="Exports pour la direction et les partenaires"
         action={
           <Button
             variant="light"
@@ -50,11 +49,11 @@ export function Reports() {
       {!q.data ? (
         <Loading />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           {q.data.items.map((r) => (
             <Card key={r.type} className="p-5">
               <h2 className="text-h2">{r.title}</h2>
-              <p className="mt-2 text-table font-semibold">{r.period}</p>
+              <p className="mt-2 text-table font-medium">{r.period}</p>
               <p className="mt-1 text-body">{r.text}</p>
               <Button className="mt-4 w-32" onClick={() => setOpen(r.type)}>
                 Ouvrir
@@ -103,13 +102,13 @@ function ReportView({ type, onClose }: { type: ReportType; onClose: () => void }
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {r.summary.map((s) => (
               <div key={s.label} className="rounded-card border border-line p-4">
-                <p className="text-[20px] font-semibold tabular-nums">{s.value}</p>
+                <p className="text-[20px] font-medium tabular-nums">{s.value}</p>
                 <p className="text-table">{s.label}</p>
               </div>
             ))}
           </div>
           {r.rows.length === 0 ? (
-            <Empty title="Aucune donnée sur la période." />
+            <Empty title="Aucune donnée sur la période" />
           ) : (
             <Table head={r.columns}>
               {r.rows.map((row, i) => (

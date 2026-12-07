@@ -9,7 +9,11 @@ import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
 import { emojiFor } from '../lib/catalog-api.js';
 import {
+  CASH_CONFIRMABLE,
+  confirmCash,
+  downloadReceipt,
   getProducerOrders,
+  hasReceipt,
   relativeDate,
   setProducerOrderStatus,
   STATUS_BADGE,
@@ -18,6 +22,7 @@ import {
   type OrderDetail,
 } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
+import { CashConfirmationPanel } from './CashConfirmationPanel.js';
 
 /** US-PROD-009 (socle) · Ventes du producteur : commandes à préparer, expédier, livrer ; historique. */
 export function ProducerOrdersScreen() {
@@ -63,12 +68,29 @@ export function ProducerOrdersScreen() {
       toast(t(`porders.toast.${d.status}`, { defaultValue: STATUS_LABEL[d.status] }));
     },
   });
+  const cash = useMutation({
+    mutationFn: (id: string) => confirmCash(id),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: ['producer'] });
+      toast(d.cash?.settled ? t('cash.settled') : t('cash.cashConfirmed'));
+    },
+    onError: () => toast(t('cash.confirmError')),
+  });
+  const receipt = useMutation({
+    mutationFn: (o: OrderDetail) => downloadReceipt(o.id, 'producer', o.reference),
+    onError: () => toast(t('cash.receiptError')),
+  });
   const items = q.data ?? [];
   const active = items.filter((o) => o.active);
   const past = items.filter((o) => !o.active);
   const Card = ({ o }: { o: OrderDetail }) => {
     const mine = o.items.reduce((n, i) => n + i.lineTotalFcfa, 0);
     const highlighted = params.id === o.id;
+    // La liste producteur ne renvoie que ses propres lignes : la première donne son identifiant.
+    const meId = o.items[0]?.producerId;
+    const myCash = o.cash?.producers.find((p) => p.id === meId);
+    const canConfirmCash = !!myCash && !myCash.confirmedAt && CASH_CONFIRMABLE.includes(o.status);
+    const showCash = !!o.cash && (highlighted || o.active || !o.cash.settled);
     return (
       <li
         className={`rounded-card bg-surface p-4 shadow-card ${highlighted ? 'ring-2 ring-primary' : ''}`}
@@ -185,6 +207,32 @@ export function ProducerOrdersScreen() {
               {t('porders.confirmShip')}
             </Button>
           </div>
+        ) : null}
+        {showCash ? (
+          <CashConfirmationPanel order={o} viewer="producer" embedded className="mt-3">
+            {canConfirmCash ? (
+              <>
+                <p className="mt-3 text-caption text-ink-secondary">{t('cash.producerHint')}</p>
+                <Button
+                  className="mt-2"
+                  loading={cash.isPending && cash.variables === o.id}
+                  onClick={() => cash.mutate(o.id)}
+                >
+                  {t('cash.confirmCash')}
+                </Button>
+              </>
+            ) : null}
+          </CashConfirmationPanel>
+        ) : null}
+        {hasReceipt(o.status) ? (
+          <button
+            type="button"
+            className="mt-3 text-caption font-bold text-primary disabled:opacity-50"
+            disabled={receipt.isPending && receipt.variables?.id === o.id}
+            onClick={() => receipt.mutate(o)}
+          >
+            {t('cash.downloadReceipt')}
+          </button>
         ) : null}
       </li>
     );

@@ -29,6 +29,12 @@ export interface ProductRecord {
   status: 'draft' | 'active' | 'paused' | 'archived';
   ratingAvgX10: number | null;
   ratingCount: number;
+  /** Récolte du lot en vente. */
+  harvestedAt?: Date | null;
+  /** Promotion du producteur (invendu bradé). */
+  promoPricePerKg?: number | null;
+  promoUntil?: Date | null;
+  promoNote?: string | null;
   createdAt: Date;
   producer: ProducerSummary;
 }
@@ -71,6 +77,8 @@ export interface CatalogRepo {
   removeFavorite(userId: string, productId: string): Promise<void>;
   /** Volume actif publié par produit (premier mot du nom normalisé) et région dominante (US-FRA-005). */
   volumeByProduct(): Promise<ProductVolume[]>;
+  /** Produits actifs avec une promotion en cours, la plus forte remise d'abord. */
+  listPromotions(): Promise<ProductRecord[]>;
 }
 
 export interface ProductVolume {
@@ -181,6 +189,17 @@ export class MemoryCatalogRepo implements CatalogRepo {
   }
   async findById(id: string) {
     return this.products.find((p) => p.id === id) ?? null;
+  }
+  async listPromotions() {
+    const now = new Date();
+    return this.products.filter(
+      (p) =>
+        p.status === 'active' &&
+        p.promoPricePerKg != null &&
+        p.promoUntil != null &&
+        p.promoUntil > now &&
+        p.promoPricePerKg < p.pricePerKg,
+    );
   }
   async categoryCounts() {
     const c: Record<string, number> = {};

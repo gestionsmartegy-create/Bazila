@@ -17,6 +17,7 @@ import {
   republishProduct,
   type MyProduct,
 } from '../lib/producer-api.js';
+import { discountBadge } from '../lib/promo.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 type Tab = 'active' | 'drafts' | 'archived';
@@ -186,7 +187,18 @@ export function MyProductsScreen() {
                       {p.quantityKg >= 1000
                         ? `${(p.quantityKg / 1000).toLocaleString('fr-FR')} t`
                         : `${p.quantityKg} kg`}{' '}
-                      · {formatFcfa(p.pricePerKg)}/kg
+                      ·{' '}
+                      {p.promo ? (
+                        <>
+                          <strong className="text-ink">{formatFcfa(p.promo.pricePerKg)}/kg</strong>{' '}
+                          <s>{formatFcfa(p.pricePerKg)}</s>{' '}
+                          <span className="rounded-pill bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-white">
+                            {discountBadge(p.promo.discountPct)}
+                          </span>
+                        </>
+                      ) : (
+                        `${formatFcfa(p.pricePerKg)}/kg`
+                      )}
                     </span>
                   )}
                 </span>
@@ -246,6 +258,18 @@ export function MyProductsScreen() {
               >
                 {t('pproducts.edit')}
               </Button>
+              {menu.status === 'active' ? (
+                <Button
+                  onClick={() =>
+                    void navigate({
+                      to: '/producer/products/$id/promotion',
+                      params: { id: menu.id },
+                    })
+                  }
+                >
+                  {menu.promo ? t('pproducts.seePromo') : t('pproducts.promote')}
+                </Button>
+              ) : null}
               {menu.status === 'active' ? (
                 <Button
                   variant="secondary"

@@ -31,6 +31,8 @@ export interface NetworkKiosk {
   activatedAt: Date | null;
   followUpUntil: Date | null;
   surveillanceReason: string | null;
+  /** NINEA de l'exploitant : exigé avant l'activation. */
+  ninea?: string | null;
   createdAt: Date;
   checks: KioskCheck[];
 }
@@ -41,6 +43,7 @@ export interface NewNetworkKiosk {
   region: string | null;
   phone: string | null;
   franchiseeId: string | null;
+  ninea?: string | null;
 }
 export type NetworkPatch = Partial<
   Pick<
@@ -50,6 +53,7 @@ export type NetworkPatch = Partial<
     | 'activatedAt'
     | 'followUpUntil'
     | 'surveillanceReason'
+    | 'ninea'
     | 'lat'
     | 'lng'
   >

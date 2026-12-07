@@ -47,7 +47,7 @@ export function Security() {
               : `${d.kpis.protectedPct.toLocaleString('fr-FR')} %`
           }
           label="Comptes de l’équipe protégés"
-          hint={d ? `${d.kpis.staff} membres · ${d.kpis.passkeys} avec passkey` : ''}
+          hint={d ? `${d.kpis.staff} membres · ${d.kpis.twoFactor} avec 2FA` : ''}
         />
         <Kpi
           tone="coral"
@@ -63,7 +63,7 @@ export function Security() {
           hint="Nouvel appareil (7 jours)"
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardTitle
             action={
@@ -86,7 +86,7 @@ export function Security() {
                   className="flex items-center gap-3 rounded-card border border-line p-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{x.title}</p>
+                    <p className="font-medium">{x.title}</p>
                     <p className="text-table">
                       {x.detail} · {dateTime(x.at)}
                     </p>
@@ -108,7 +108,7 @@ export function Security() {
             {d?.policies.map((p) => (
               <li key={p.title} className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{p.title}</p>
+                  <p className="font-medium">{p.title}</p>
                   <p className="text-table">{p.text}</p>
                 </div>
                 <Badge tone={p.active ? 'green' : 'grey'}>{p.active ? 'Actif' : 'Inactif'}</Badge>
@@ -165,7 +165,7 @@ function AuditLog({ onClose }: { onClose: () => void }) {
         {!d ? (
           <Loading />
         ) : d.items.length === 0 ? (
-          <Empty title="Aucune entrée." />
+          <Empty title="Aucune entrée" />
         ) : (
           <Table head={['Date', 'Action', 'Par', 'Cible', 'Détails']}>
             {d.items.map((a) => (

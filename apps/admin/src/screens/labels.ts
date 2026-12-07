@@ -64,6 +64,10 @@ export const ACTION_LABEL: Record<string, string> = {
   kiosk_activated: 'Kiosque activé',
   kiosk_watched: 'Kiosque sous surveillance',
   kiosk_unwatched: 'Surveillance levée',
+  kiosk_ninea: 'NINEA du kiosque renseigné',
+  stock_threshold: 'Seuil de stock modifié',
+  promotion_stopped: 'Promotion arrêtée',
+  user_confidential_viewed: 'Fiche confidentielle consultée',
   ticket_created: 'Ticket créé',
   ticket_taken: 'Ticket pris en charge',
   ticket_resolved: 'Ticket résolu',
@@ -79,3 +83,33 @@ export const ACTION_LABEL: Record<string, string> = {
   access_review: 'Revue d’accès',
   staff_removed: 'Accès retiré',
 };
+
+/** Les 14 régions administratives du Sénégal (filtres et carte). */
+export const REGIONS = [
+  'Dakar',
+  'Thiès',
+  'Saint-Louis',
+  'Louga',
+  'Kaolack',
+  'Fatick',
+  'Kaffrine',
+  'Diourbel',
+  'Tambacounda',
+  'Kédougou',
+  'Kolda',
+  'Sédhiou',
+  'Ziguinchor',
+  'Matam',
+] as const;
+export const CATEGORY_LABEL: Record<string, string> = {
+  legumes: 'Légumes',
+  fruits: 'Fruits',
+  cereales: 'Céréales',
+  legumineuses: 'Légumineuses',
+  tubercules: 'Tubercules',
+  epices: 'Épices',
+};
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** « dakar », « thies » → « Dakar », « Thiès ». */
+export const regionLabel = (r: string | null | undefined) =>
+  r ? (REGIONS.find((x) => fold(x) === fold(r)) ?? r) : '—';

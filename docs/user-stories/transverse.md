@@ -268,6 +268,12 @@ figma: 330:15152 2:2888
 - Capture via `<input type="file" accept="image/*" capture="environment">` (CNI, exploitation) et `capture="user"` pour le selfie ; `getUserMedia` avec gabarit superposé pour guider le selfie avec CNI quand l'API est disponible.
 - Compression côté client (canvas, cible < 1 Mo, EXIF orientation corrigée) avant envoi ; reprise de l'envoi à la reconnexion si la connexion coupe.
 
+#### Parcours guidé (livré)
+- Accueil : pourquoi vérifier (plafond de retrait affiché depuis les paramètres), ce qu'il faut prévoir, confidentialité des photos, statut du dossier (à faire, reçu, vérifié, à reprendre avec motif).
+- Chaque étape s'ouvre en plein écran : 3 conseils illustrés, bouton vocal 🔊, caméra intégrée avec gabarit (cadre de carte, ovale du visage + carte), repli sur l'appareil photo du téléphone ou la galerie.
+- Vérification avant envoi : alerte si la photo semble floue, sombre ou surexposée (conseil, jamais bloquant) ; envoi avec « Réessayer » si le réseau coupe, la photo est gardée.
+- Après un refus, le motif reste affiché jusqu'au nouvel envoi et les photos à reprendre sont signalées (déduites du motif : illisible ou non conforme → CNI, selfie non conforme → selfie, pièce expirée → CNI et selfie).
+
 ### US-PROF-004 · Localiser mon exploitation
 labels: role:transverse, epic:profil, P1
 milestone: M1 · Authentification & Profil

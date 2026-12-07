@@ -9,8 +9,11 @@ import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo, OrderRecord, PaymentRecord } from '../orders/repo.js';
 import { executePayout } from '../payments/execute-payout.js';
 import type { PayoutProvider } from '../payments/payout.js';
+import { producerSales } from '../revenue/cash.js';
 import { RELEASED, type WithdrawalRecord, type WithdrawalsRepo } from '../revenue/repo.js';
-import type { SmsProvider } from '../sms/provider.js';
+import type { CartRepo } from '../cart/repo.js';
+import { buildReceipt, receiptFileName, paymentState } from '../orders/receipt.js';
+import type { EmailProvider, SmsProvider } from '../sms/provider.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
 
 export interface AdminTreasuryRoutesOptions {
@@ -23,6 +26,10 @@ export interface AdminTreasuryRoutesOptions {
   payout: PayoutProvider;
   notify: Notifier;
   sms: SmsProvider;
+  email: EmailProvider;
+  cart: Pick<CartRepo, 'findKiosk'>;
+  /** Destinataire par défaut des reçus envoyés au contrôle. */
+  controlEmail: string | null;
   jwtSecret: string;
 }
 
@@ -50,14 +57,14 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
 
   /** Solde du producteur hors ce retrait : ventes livrées nettes − retraits réservés − remboursements. */
   const fundsFor = async (userId: string, exclude: string) => {
-    const [items, withdrawals, disputes] = await Promise.all([
+    const [items, orders, withdrawals, disputes] = await Promise.all([
       opts.orders.listItemsForProducer(userId),
+      opts.orders.listForProducer(userId),
       opts.withdrawals.list(userId),
       opts.disputes.listForProducer(userId),
     ]);
-    const earned = items
-      .filter((i) => SOLD.includes(i.status)) // part du producteur livrée / remise
-      .reduce((n, i) => n + i.lineTotalFcfa - i.commissionFcfa, 0);
+    const byOrder = new Map(orders.map((o) => [o.id, o]));
+    const earned = producerSales(userId, items, byOrder).credited;
     const reserved = withdrawals
       .filter((w) => w.id !== exclude && !RELEASED.includes(w.status))
       .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
@@ -170,29 +177,34 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
       if (w.status !== 'pending_review' && w.status !== 'second_review')
         return reply.code(409).send({ error: 'not_in_review' });
       if (w.userId === me.id) return reply.code(409).send({ error: 'own_withdrawal' });
+      // Statut lu une fois : c'est lui que l'écriture conditionnelle exige encore au moment d'écrire.
+      const status = w.status;
       const threshold = (await opts.settings.get()).payoutDualApprovalThresholdFcfa;
       const dto = await payoutDto(w, threshold);
       if (!dto.checks.balanceOk) return reply.code(409).send({ error: 'insufficient_balance' });
       // Séparation des tâches : au-delà du seuil, deux approbateurs distincts.
-      if (w.status === 'pending_review' && w.amountFcfa > threshold) {
-        const updated = (await opts.withdrawals.update(w.id, {
+      if (status === 'pending_review' && w.amountFcfa > threshold) {
+        const updated = await opts.withdrawals.transition(w.id, ['pending_review'], {
           status: 'second_review',
           firstApprovedBy: me.id,
           firstApprovedAt: new Date(),
-        }))!;
+        });
+        if (!updated) return reply.code(409).send({ error: 'not_in_review' });
         await log(me.id, 'payout_first_approval', w.userId, {
           payout: payRef(w),
           amountFcfa: w.amountFcfa,
         });
         return reply.code(202).send(await payoutDto(updated, threshold));
       }
-      if (w.status === 'second_review' && w.firstApprovedBy === me.id)
+      if (status === 'second_review' && w.firstApprovedBy === me.id)
         return reply.code(409).send({ error: 'same_approver' });
-      const approved = (await opts.withdrawals.update(w.id, {
+      // Écriture conditionnelle : si un autre membre a déjà validé ou refusé, on s'arrête ici.
+      const approved = await opts.withdrawals.transition(w.id, [status], {
         status: 'pending',
         approvedBy: me.id,
         approvedAt: new Date(),
-      }))!;
+      });
+      if (!approved) return reply.code(409).send({ error: 'not_in_review' });
       await log(me.id, 'payout_approved', w.userId, {
         payout: payRef(w),
         amountFcfa: w.amountFcfa,
@@ -225,12 +237,13 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
       if (!w) return reply.code(404).send({ error: 'not_found' });
       if (w.status !== 'pending_review' && w.status !== 'second_review')
         return reply.code(409).send({ error: 'not_in_review' });
-      const updated = (await opts.withdrawals.update(w.id, {
+      const updated = await opts.withdrawals.transition(w.id, ['pending_review', 'second_review'], {
         status: 'rejected',
         rejectedBy: me.id,
         rejectedReason: req.body.reason,
         settledAt: new Date(),
-      }))!;
+      });
+      if (!updated) return reply.code(409).send({ error: 'not_in_review' });
       await log(me.id, 'payout_rejected', w.userId, { payout: payRef(w), reason: req.body.reason });
       const amount = w.amountFcfa.toLocaleString('fr-FR');
       await opts.notify({
@@ -277,7 +290,7 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
   };
 
   const buildTransactions = async (): Promise<Tx[]> => {
-    const orders = await opts.orders.listAll();
+    const orders = await opts.orders.listAll({ unlimited: true });
     const users = new Map<string, UserRecord | null>();
     const who = async (id: string | null) => {
       if (!id) return '—';
@@ -297,7 +310,9 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
           p.status === 'pending' &&
           p.provider !== 'cash' &&
           now - p.createdAt.getTime() > 30 * 60_000;
-        if (p.status === 'succeeded' || (p.provider === 'cash' && SOLD.includes(o.status)))
+        const cashAwaiting =
+          p.provider === 'cash' && p.status === 'pending' && SOLD.includes(o.status);
+        if (p.status === 'succeeded')
           out.push({
             id: `pay:${p.id}`,
             reference: `#${o.reference}`,
@@ -313,13 +328,18 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
             orderId: o.id,
             paymentId: p.id,
           });
-        else if (p.status === 'failed' || late)
+        else if (p.status === 'failed' || late || cashAwaiting)
           out.push({
             id: `pay:${p.id}`,
             reference: `#${o.reference}`,
             orderRef: o.reference,
             flux: 'exception',
-            label: p.status === 'failed' ? 'Paiement rejeté' : 'Encaissement en attente',
+            label:
+              p.status === 'failed'
+                ? 'Paiement rejeté'
+                : cashAwaiting
+                  ? 'Espèces non confirmées'
+                  : 'Encaissement en attente',
             from: buyer,
             to: producer,
             amountFcfa: p.amountFcfa,
@@ -387,6 +407,7 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
     state: t.state,
     sentToControl: sent.has(t.id),
     at: t.at.toISOString(),
+    orderId: t.orderId,
   });
 
   app.get(
@@ -499,8 +520,24 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
       }
       const sent = await reviewed();
       const o = t.orderId ? await opts.orders.findById(t.orderId) : null;
+      let cash = null;
+      if (o?.paymentMethod === 'cash_on_delivery') {
+        const ids = [...new Set((await opts.orders.listItems(o.id)).map((i) => i.producerId))];
+        cash = {
+          buyerConfirmedAt: o.buyerConfirmedAt?.toISOString() ?? null,
+          producers: await Promise.all(
+            ids.map(async (id) => ({
+              id,
+              name: name(await opts.users.findById(id)),
+              confirmedAt: o.cashConfirmations[id] ?? null,
+            })),
+          ),
+          settled: paymentState(o, await opts.orders.listPayments(o.id), ids).settled,
+        };
+      }
       return {
         ...txDto(t, sent),
+        cash,
         proofs: {
           uniqueReference: true,
           amountMatches: t.flux !== 'encaissement' || !o || o.totalFcfa === t.amountFcfa,
@@ -532,6 +569,72 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
         note: req.body.note ?? null,
       });
       return { id: t.id, sentToControl: true };
+    },
+  );
+
+  // ---- Reçus PDF : téléchargement et envoi à l'équipe de contrôle
+  const receiptOrder = async (id: string) => {
+    const o = await opts.orders.findById(id);
+    return o && o.status !== 'pending_payment' ? o : null;
+  };
+  app.get(
+    '/orders/:id/receipt.pdf',
+    { preHandler: g('transactions.view'), schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const o = await receiptOrder(req.params.id);
+      if (!o) return reply.code(404).send({ error: 'not_found' });
+      const pdf = await buildReceipt(opts, o, { kind: 'admin' });
+      await log(getStaff(req).user.id, 'receipt_downloaded', o.buyerId, {
+        orderId: o.id,
+        reference: o.reference,
+      });
+      return reply
+        .header('content-type', 'application/pdf')
+        .header('content-disposition', `attachment; filename="${receiptFileName(o)}"`)
+        .header('cache-control', 'no-store')
+        .send(pdf);
+    },
+  );
+  app.post(
+    '/orders/:id/receipt/send',
+    {
+      preHandler: g('transactions.view'),
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          email: z.string().trim().email().max(200).optional(),
+          note: z.string().trim().max(300).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const o = await receiptOrder(req.params.id);
+      if (!o) return reply.code(404).send({ error: 'not_found' });
+      const to = req.body.email ?? opts.controlEmail;
+      if (!to) return reply.code(400).send({ error: 'email_required' });
+      const staff = getStaff(req).user;
+      const pdf = await buildReceipt(opts, o, { kind: 'admin' });
+      const from = name(staff);
+      const body = [
+        `Reçu de la commande ${o.reference}, envoyé depuis la Control Room par ${from}.`,
+        req.body.note ? `Note : ${req.body.note}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      try {
+        await opts.email.send(to, `BAZILA · Reçu ${o.reference} pour contrôle`, body, undefined, [
+          { filename: receiptFileName(o), content: pdf, contentType: 'application/pdf' },
+        ]);
+      } catch {
+        return reply.code(502).send({ error: 'email_failed' });
+      }
+      await log(staff.id, 'receipt_sent_to_control', o.buyerId, {
+        orderId: o.id,
+        reference: o.reference,
+        to,
+        note: req.body.note ?? null,
+      });
+      return { sent: true, to };
     },
   );
 };

@@ -1,24 +1,40 @@
 import type { Permission, PlatformSettings, StaffRole } from '@bazila/shared';
-import { api } from './api';
+import { api, downloadFile } from './api';
 
 const A = '/v1/admin';
 
-// ---------- Connexion (API-WEB-001) : téléphone → OTP → PIN
+// ---------- Connexion (API-WEB-017) : email + mot de passe → code de l'application d'authentification
 
-export const requestOtp = (phone: string) =>
-  api<{ maskedPhone: string; expiresInSec: number; resendInSec: number; devCode?: string }>(
-    '/v1/auth/otp/request',
-    { json: { phone }, token: null },
-  );
-export const verifyOtp = (phone: string, code: string) =>
-  api<{ onboardingToken: string; isNewUser: boolean }>('/v1/auth/otp/verify', {
-    json: { phone, code },
+export type PasswordLoginResult =
+  | { step: 'totp'; challengeToken: string }
+  | {
+      step: 'totp_setup';
+      challengeToken: string;
+      secret: string;
+      otpauthUrl: string;
+      qrSvg: string;
+    };
+
+export const passwordLogin = (email: string, password: string) =>
+  api<PasswordLoginResult>('/v1/auth/staff/password-login', {
+    json: { email, password },
     token: null,
   });
-export const staffLogin = (onboardingToken: string, pin: string) =>
-  api<{ accessToken: string; userId: string }>('/v1/auth/staff/login', {
-    json: { pin },
-    token: onboardingToken,
+export const verifyStaffCode = (challengeToken: string, code: string) =>
+  api<{ accessToken: string; userId: string; recoveryCodes?: string[] }>('/v1/auth/staff/totp', {
+    json: { challengeToken, code },
+    token: null,
+  });
+
+/** Mot de passe oublié : lien de réinitialisation envoyé par email (réponse identique si inconnu). */
+export const forgotStaffPassword = (email: string) =>
+  api<{ ok: true }>('/v1/auth/staff/forgot-password', { json: { email }, token: null });
+
+/** Lien d'activation : le collaborateur choisit son mot de passe (invitation ou oubli). */
+export const setupStaffPassword = (token: string, password: string) =>
+  api<{ email: string }>('/v1/auth/staff/setup-password', {
+    json: { token, password },
+    token: null,
   });
 
 // ---------- Équipe (API-WEB-002 / API-WEB-015)
@@ -153,7 +169,76 @@ export interface UserDetail {
   kycDocCount: number;
   productsCount: number;
   offersCount: number;
+  products: {
+    id: string;
+    name: string;
+    category: string;
+    pricePerKg: number;
+    quantityKg: number;
+    status: 'draft' | 'active' | 'paused' | 'archived';
+    soldKg: number;
+    soldFcfa: number;
+  }[];
+  activeProductsCount: number;
+  sales: {
+    orders: number;
+    kg: number;
+    grossFcfa: number;
+    commissionFcfa: number;
+    netFcfa: number;
+    balanceFcfa: number;
+    refundedFcfa: number;
+    lastSaleAt: string | null;
+  } | null;
+  withdrawals: {
+    id: string;
+    amountFcfa: number;
+    destinationKind: string;
+    status: string;
+    createdAt: string;
+  }[];
+  purchases: { orders: number; totalFcfa: number; lastAt: string | null };
   history: AuditDto[];
+  viewerRole: 'super_admin' | 'admin' | 'support';
+  /** Fiche confidentielle : présente seulement pour le Super Admin. */
+  confidential: UserConfidential | null;
+}
+export interface UserConfidential {
+  phone: string;
+  email: string | null;
+  department: string | null;
+  surfaceHa: number | null;
+  profileVisibility: 'all' | 'verified';
+  locationSharing: 'region' | 'none';
+  deletionRequestedAt: string | null;
+  hasPin: boolean;
+  addresses: {
+    id: string;
+    label: string;
+    line: string;
+    landmark: string | null;
+    contactPhone: string | null;
+    isDefault: boolean;
+  }[];
+  payoutDestinations: { kind: string; phone: string; count: number; lastAt: string }[];
+  recentOrders: {
+    id: string;
+    reference: string;
+    side: 'achat' | 'vente';
+    totalFcfa: number;
+    status: string;
+    createdAt: string;
+  }[];
+  disputes: {
+    id: string;
+    reference: string;
+    type: string;
+    status: string;
+    refundFcfa: number;
+    createdAt: string;
+  }[];
+  kycDocuments: { id: string; type: string; url: string; createdAt: string }[];
+  kiosk: { id: string; name: string; address: string } | null;
 }
 export const getUser = (id: string) => api<UserDetail>(`${A}/users/${id}`);
 export const suspendUser = (id: string, reason?: string) =>
@@ -258,8 +343,12 @@ export interface DisputeList {
 }
 export const getDisputes = (status: 'open' | 'in_progress' | 'resolved' | 'all') =>
   api<DisputeList>(`/v1/admin/disputes?status=${status}`);
-export const assignDispute = (id: string) =>
-  api<DisputeDto>(`/v1/admin/disputes/${id}/assign`, { json: {} });
+export const assignDispute = (id: string, userId?: string | null) =>
+  api<DisputeDto>(`/v1/admin/disputes/${id}/assign`, {
+    json: userId === undefined ? {} : { userId },
+  });
+export const getDisputeAssignees = () =>
+  api<{ items: { id: string; name: string; role: StaffRole }[] }>('/v1/admin/disputes/assignees');
 export const requestDisputeInfo = (
   id: string,
   to: 'buyer' | 'producer' | 'both',
@@ -352,6 +441,7 @@ export interface Tx {
   state: TxState;
   sentToControl: boolean;
   at: string;
+  orderId: string | null;
 }
 export interface TxList {
   items: Tx[];
@@ -373,6 +463,12 @@ export const getTransactions = (p: {
 export interface TxDetail extends Tx {
   proofs: { uniqueReference: boolean; amountMatches: boolean; providerRef: string | null };
   events: { at: string; label: string }[];
+  /** Espèces : confirmations de l'acheteur (marchandise reçue) et des producteurs (argent reçu). */
+  cash: {
+    buyerConfirmedAt: string | null;
+    producers: { id: string; name: string; confirmedAt: string | null }[];
+    settled: boolean;
+  } | null;
 }
 export const getTransaction = (id: string) =>
   api<TxDetail>(`${A}/transactions/${encodeURIComponent(id)}`);
@@ -380,6 +476,11 @@ export const sendTxToControl = (id: string) =>
   api<{ sentToControl: boolean }>(`${A}/transactions/${encodeURIComponent(id)}/review`, {
     json: {},
   });
+
+export const downloadReceipt = (orderId: string) =>
+  downloadFile(`${A}/orders/${orderId}/receipt.pdf`, 'recu.pdf');
+export const sendReceipt = (orderId: string, b: { email?: string; note?: string }) =>
+  api<{ sent: boolean; to: string }>(`${A}/orders/${orderId}/receipt/send`, { json: b });
 
 // ---------- Réseau de kiosques (A10 / A11)
 
@@ -405,19 +506,32 @@ export interface NetworkKiosk {
   surveillanceReason: string | null;
   checks: KioskCheck[];
   currentControl: string;
+  ninea: string | null;
   canActivate: boolean;
   updatedAt: string;
 }
+export interface KioskPin {
+  id: string;
+  name: string;
+  commune: string | null;
+  region: string | null;
+  status: KioskStatus;
+  lat: number;
+  lng: number;
+}
 export interface KioskList {
   items: NetworkKiosk[];
+  /** Tous les kiosques géolocalisés (carte), quel que soit l'onglet. */
+  map?: KioskPin[];
   counts: Record<KioskStatus, number>;
   coverage: { region: string; active: number; total: number }[];
   blockers: { kioskId: string; label: string; detail: string }[];
 }
-export const getKiosks = (tab?: KioskStatus, q?: string) => {
+export const getKiosks = (tab?: KioskStatus, q?: string, region?: string) => {
   const qs = new URLSearchParams();
   if (tab) qs.set('tab', tab);
   if (q) qs.set('q', q);
+  if (region) qs.set('region', region);
   return api<KioskList>(`${A}/kiosks?${qs}`);
 };
 export const createKiosk = (b: {
@@ -426,7 +540,102 @@ export const createKiosk = (b: {
   region: string;
   commune?: string;
   operatorPhone?: string;
+  ninea?: string;
 }) => api<NetworkKiosk>(`${A}/kiosks`, { json: b });
+export const setKioskNinea = (id: string, ninea: string) =>
+  api<NetworkKiosk>(`${A}/kiosks/${id}/ninea`, { method: 'PATCH', json: { ninea } });
+
+// ---------- Stocks du réseau
+
+export type StockLevel = 'ok' | 'low' | 'critical' | 'out';
+export type StockAlertKind = 'out' | 'below_min' | 'overdue' | 'sell_soon';
+export interface StockLineDto {
+  key: string;
+  productName: string;
+  category: string;
+  stockKg: number;
+  capacityKg: number;
+  minKg: number;
+  lastPricePerKg: number | null;
+  level: StockLevel;
+  harvestedAt: string | null;
+  sellWithinDays: number | null;
+  sellBy: string | null;
+  freshness: 'fresh' | 'soon' | 'overdue' | null;
+  daysLeft: number | null;
+  alerts: { kind: StockAlertKind; message: string }[];
+  updatedAt: string;
+}
+export interface NetworkStock {
+  summary: {
+    kiosks: number;
+    totalKg: number;
+    out: number;
+    belowMin: number;
+    overdue: number;
+    sellSoon: number;
+  };
+  alerts: {
+    kioskId: string;
+    kioskName: string;
+    region: string | null;
+    key: string;
+    productName: string;
+    stockKg: number;
+    minKg: number;
+    kind: StockAlertKind;
+    message: string;
+  }[];
+  products: {
+    key: string;
+    productName: string;
+    category: string;
+    totalKg: number;
+    kiosks: number;
+  }[];
+  kiosks: {
+    id: string;
+    name: string;
+    region: string | null;
+    commune: string | null;
+    status: KioskStatus;
+    totalKg: number;
+    alertCount: number;
+    lines: StockLineDto[];
+  }[];
+  options: { id: string; name: string; region: string | null }[];
+}
+export const getStocks = (f: { kioskId?: string; region?: string; q?: string }) => {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
+  return api<NetworkStock>(`${A}/stocks?${qs}`);
+};
+export const setStockRules = (
+  kioskId: string,
+  key: string,
+  b: { minKg?: number; sellWithinDays?: number | null },
+) => api<StockLineDto>(`${A}/kiosks/${kioskId}/stock/${key}`, { method: 'PATCH', json: b });
+
+// ---------- Promotions
+
+export interface PromotionDto {
+  id: string;
+  name: string;
+  category: string;
+  quantityKg: number;
+  harvestedAt: string | null;
+  producer: { id: string; name: string; region: string | null };
+  promo: {
+    pricePerKg: number;
+    regularPricePerKg: number;
+    discountPct: number;
+    until: string;
+    note: string | null;
+  } | null;
+}
+export const getPromotions = () => api<{ items: PromotionDto[] }>(`${A}/promotions`);
+export const stopPromotion = (productId: string, reason: string) =>
+  api<{ ok: true }>(`${A}/promotions/${productId}/stop`, { json: { reason } });
 export const setKioskCheck = (id: string, step: string, state: string, note?: string) =>
   api<NetworkKiosk>(`${A}/kiosks/${id}/checks/${step}`, {
     json: note ? { state, note } : { state },
@@ -502,6 +711,8 @@ export interface TeamMember {
   roleLabel: string;
   grants: string[];
   protection: string;
+  /** Accès à la console (API-WEB-017). */
+  access: { email: string | null; totpEnabled: boolean; recoveryCodesLeft: number };
   lastActivityAt: string | null;
   lastReviewAt: string | null;
   reviewDue: boolean;
@@ -512,12 +723,24 @@ export const getTeam = () =>
     members: TeamMember[];
     counts: Record<'super_admin' | 'admin' | 'support' | 'temporary', number>;
   }>(`${A}/team`);
+/** Lien d'activation à transmettre au collaborateur (aussi envoyé par SMS). */
+export interface SetupLink {
+  setupUrl: string;
+  expiresInHours: number;
+  /** false si l'envoi de l'email a échoué : transmettre le lien autrement. */
+  emailSent?: boolean | undefined;
+}
 export const inviteMember = (b: {
   phone: string;
+  email: string;
   role: StaffRole;
   firstName?: string;
   lastName?: string;
-}) => api<TeamMember>(`${A}/team/invite`, { json: b });
+}) => api<TeamMember & SetupLink>(`${A}/team/invite`, { json: b });
+export const sendAccessLink = (id: string, b: { email?: string; reset2fa?: boolean }) =>
+  api<TeamMember & SetupLink>(`${A}/team/${id}/access`, { json: b });
+export const resetMember2fa = (id: string) =>
+  api<TeamMember>(`${A}/team/${id}/reset-2fa`, { json: {} });
 export const setMemberRole = (id: string, role: StaffRole) =>
   api<TeamMember>(`${A}/team/${id}/role`, { json: { role } });
 export const setMemberGrant = (id: string, permission: string, on: boolean) =>
@@ -531,7 +754,7 @@ export const removeMember = (id: string) =>
 export interface SecurityOverview {
   kpis: {
     protectedPct: number | null;
-    passkeys: number;
+    twoFactor: number;
     staff: number;
     recoveries: number;
     loginAlerts: number;
@@ -686,3 +909,87 @@ export const getOrders = (p: { tab: OrderTab; period: string; mode?: string; q?:
 };
 export const getOrder = (id: string) =>
   api<AdminOrderDetail>(`${A}/orders/${encodeURIComponent(id)}`);
+// ---------- Finance : soldes Wave / Orange Money, commission BAZILA, rapprochement, performance
+
+export type FinanceChannel = 'wave' | 'orange_money' | 'cash';
+export type FinancePeriod = '7j' | '30j' | '90j' | '12m';
+export interface FinanceStatement {
+  id: string;
+  provider: FinanceChannel;
+  label: string;
+  balanceFcfa: number;
+  asOf: string;
+  note: string | null;
+  by: string;
+  at: string;
+}
+export interface Finance {
+  period: FinancePeriod;
+  asOf: string;
+  commissionPercent: number;
+  accounts: {
+    channel: FinanceChannel;
+    label: string;
+    collectedFcfa: number;
+    paidOutFcfa: number;
+    refundedFcfa: number;
+    expectedFcfa: number;
+    statement: FinanceStatement | null;
+    gapFcfa: number | null;
+  }[];
+  holdings: {
+    heldFcfa: number;
+    dueToProducersFcfa: number;
+    commissionFcfa: number;
+    deliveryFeesFcfa: number;
+    paidNotDeliveredFcfa: number;
+    paidCancelledFcfa: number;
+    unexplainedFcfa: number;
+    withdrawalsAwaitingFcfa: number;
+    withdrawalsAwaiting: number;
+  };
+  commission: {
+    orders: number;
+    gmvFcfa: number;
+    commissionFcfa: number;
+    effectivePercent: number | null;
+    deliveryFeesFcfa: number;
+    byChannel: {
+      channel: FinanceChannel;
+      label: string;
+      orders: number;
+      gmvFcfa: number;
+      commissionFcfa: number;
+    }[];
+    byCategory: { category: string; kg: number; gmvFcfa: number; commissionFcfa: number }[];
+    topProducers: {
+      id: string;
+      name: string;
+      orders: number;
+      gmvFcfa: number;
+      commissionFcfa: number;
+    }[];
+  };
+  monthly: { month: string; gmvFcfa: number; commissionFcfa: number; orders: number }[];
+  performance: {
+    orders: number;
+    averageBasketFcfa: number;
+    gmvPreviousFcfa: number;
+    growthPercent: number | null;
+    paymentSuccessPercent: number | null;
+    failedPayments: number;
+    activeSellers: number;
+    buyers: number;
+    repeatBuyersPercent: number | null;
+    averageDeliveryHours: number | null;
+  };
+  statements: FinanceStatement[];
+}
+export const getFinance = (period: FinancePeriod, refresh = false) =>
+  api<Finance>(`${A}/finance?period=${period}${refresh ? '&refresh=1' : ''}`);
+export const recordStatement = (b: {
+  provider: FinanceChannel;
+  balanceFcfa: number;
+  asOf: string;
+  note?: string;
+}) => api<{ ok: true }>(`${A}/finance/statements`, { json: b });

@@ -6,6 +6,7 @@ import {
   uuid,
   boolean,
   integer,
+  jsonb,
   bigint,
   index,
   primaryKey,
@@ -166,6 +167,29 @@ export const authLocks = pgTable('auth_locks', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * API-WEB-017 · Identifiants de l'équipe pour l'administration web : email + mot de passe (argon2)
+ * + code à usage unique (TOTP, RFC 6238). Réservé aux comptes internes ; les secrets TOTP sont
+ * chiffrés (AES-256-GCM) et les codes de secours ne sont stockés que hachés.
+ */
+export const staffCredentials = pgTable('staff_credentials', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull().unique(), // en minuscules
+  passwordHash: text('password_hash').notNull(),
+  totpSecret: text('totp_secret'), // chiffré ; null tant que la 2FA n'est pas activée
+  totpPendingSecret: text('totp_pending_secret'), // chiffré ; secret proposé au premier accès
+  totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+  totpLastStep: integer('totp_last_step'), // anti-rejeu : dernier pas de 30 s accepté
+  recoveryCodes: text('recovery_codes'), // JSON : empreintes SHA-256 des codes de secours restants
+  passwordUpdatedAt: timestamp('password_updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Demande « Devenir Franchisé » (US-AUTH-006), traitée par l'Admin. */
 export const franchiseRequestStatus = pgEnum('franchise_request_status', [
   'pending',
@@ -232,6 +256,12 @@ export const products = pgTable(
     status: productStatusEnum('status').notNull().default('active'),
     ratingAvg: integer('rating_avg_x10'), // note moyenne ×10 (49 = 4,9)
     ratingCount: integer('rating_count').notNull().default(0),
+    /** Date de récolte du lot en vente (produits périssables). */
+    harvestedAt: timestamp('harvested_at', { withTimezone: true }),
+    /** Promotion du producteur pour écouler un invendu : prix bradé valable jusqu'à promoUntil. */
+    promoPricePerKg: integer('promo_price_per_kg'),
+    promoUntil: timestamp('promo_until', { withTimezone: true }),
+    promoNote: text('promo_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -276,6 +306,8 @@ export const kiosks = pgTable('kiosks', {
   /** Fin du suivi renforcé (30 jours après l'ouverture). */
   followUpUntil: timestamp('follow_up_until', { withTimezone: true }),
   surveillanceReason: text('surveillance_reason'),
+  /** Numéro d'identification fiscale de l'exploitant, exigé au pré-dossier. */
+  ninea: text('ninea'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -460,11 +492,12 @@ export const adminAuditLog = pgTable(
   'admin_audit_log',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    // Registre en ajout seul (API-WEB-012) : supprimer un compte ne doit jamais effacer ses traces.
     adminId: uuid('admin_id')
       .notNull()
-      .references(() => users.id, { onDelete: 'set null' }),
+      .references(() => users.id, { onDelete: 'restrict' }),
     action: text('action').notNull(),
-    targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'cascade' }),
+    targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'restrict' }),
     details: text('details'), // JSON
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -565,6 +598,13 @@ export const orders = pgTable(
     refundStatus: refundStatusEnum('refund_status').notNull().default('none'),
     refundedAt: timestamp('refunded_at', { withTimezone: true }),
     refundRef: text('refund_ref'),
+    /** Espèces : l'acheteur confirme avoir reçu la marchandise et payé. */
+    buyerConfirmedAt: timestamp('buyer_confirmed_at', { withTimezone: true }),
+    /** Espèces : chaque producteur confirme avoir reçu l'argent (id producteur → date ISO). */
+    cashConfirmations: jsonb('cash_confirmations')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -708,6 +748,13 @@ export const kioskStock = pgTable(
     category: productCategoryEnum('category').notNull(),
     stockKg: integer('stock_kg').notNull().default(0),
     capacityKg: integer('capacity_kg').notNull().default(200),
+    /** Seuil minimum : en dessous, alerte de rupture automatique. */
+    minKg: integer('min_kg').notNull().default(20),
+    /** Récolte du lot le plus ancien encore en stock, et délai pour l'écouler. */
+    harvestedAt: timestamp('harvested_at', { withTimezone: true }),
+    sellWithinDays: integer('sell_within_days'),
+    /** Dernière alerte envoyée au franchisé (évite de répéter la même alerte). */
+    alertedAt: timestamp('alerted_at', { withTimezone: true }),
     lastPricePerKg: integer('last_price_per_kg'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

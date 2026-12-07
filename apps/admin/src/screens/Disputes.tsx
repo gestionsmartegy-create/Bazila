@@ -5,12 +5,15 @@ import { useState } from 'react';
 import { ApiError } from '../lib/api';
 import {
   assignDispute,
+  getDisputeAssignees,
   getDisputes,
   mediateDispute,
   requestDisputeInfo,
   resolveDispute,
   type DisputeDto,
+  getSettings,
 } from '../lib/admin-api';
+import { STAFF_ROLE_LABEL } from '@bazila/shared';
 import { fcfa } from '../lib/format';
 import {
   Badge,
@@ -21,6 +24,7 @@ import {
   Loading,
   Modal,
   PageHeader,
+  Select,
   useToast,
 } from '../ui';
 
@@ -40,6 +44,9 @@ export function Disputes() {
   const search = useSearch({ from: '/shell/litiges' });
   const navigate = useNavigate({ from: '/litiges' });
   const q = useQuery({ queryKey: ['disputes'], queryFn: () => getDisputes('all') });
+  // Délai cible réglé dans Paramètres (A16), 4 h par défaut.
+  const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings });
+  const firstResponseH = settings.data?.current.disputeFirstResponseHours ?? 4;
   const [rules, setRules] = useState(false);
   const d = q.data;
   const open = d?.items.filter((x) => x.status === 'open') ?? [];
@@ -61,14 +68,14 @@ export function Disputes() {
         <>
           <Banner
             tone="coral"
-            title={`${open.length + progress.length} litige${open.length + progress.length > 1 ? 's' : ''} ouvert${open.length + progress.length > 1 ? 's' : ''} · Première réponse sous 4 heures`}
+            title={`${open.length + progress.length} litige${open.length + progress.length > 1 ? 's' : ''} ouvert${open.length + progress.length > 1 ? 's' : ''} · Première réponse sous ${firstResponseH} heure${firstResponseH > 1 ? 's' : ''}`}
             action={
               <Button className="w-48" onClick={() => setRules(true)}>
                 Règles de résolution
               </Button>
             }
           />
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
             <Column
               title={`Nouvelle demande · ${open.length}`}
               items={open}
@@ -81,7 +88,7 @@ export function Disputes() {
               selected={selected?.id}
               onSelect={select}
             />
-            <section className="self-start rounded-card border border-action-line bg-mint p-5">
+            <section className="self-start rounded-card border border-line bg-surface p-5 shadow-card">
               <h2 className="text-h2">Résolus aujourd’hui · {d.stats.resolvedToday}</h2>
               <p className="mt-3 text-body">
                 {d.stats.resolvedToday} dossier{d.stats.resolvedToday > 1 ? 's' : ''} clôturé
@@ -145,13 +152,11 @@ function Column({
             onClick={() => onSelect(x.id)}
             aria-pressed={selected === x.id}
             className={clsx(
-              'rounded-card border p-3 text-left transition',
-              selected === x.id
-                ? 'border-action bg-action-soft/40'
-                : 'border-line hover:border-action',
+              'rounded-card border p-3 text-left transition-colors',
+              selected === x.id ? 'border-action bg-line-soft' : 'border-line hover:border-action',
             )}
           >
-            <p className="font-semibold">
+            <p className="font-medium">
               {x.reference} · {x.urgent ? 'Haute' : 'Moyenne'}
             </p>
             <p className="mt-2 text-table">{x.typeLabel}</p>
@@ -160,7 +165,7 @@ function Column({
                 ? `Commande #${x.order.reference}${x.order.product ? ` · ${x.order.product}` : ''}`
                 : '—'}
             </p>
-            <p className="mt-2 text-[12px] font-semibold">
+            <p className="mt-2 text-[12px] font-medium">
               {x.assignee?.name ?? 'Non assigné'} · {age(x.createdAt)}
             </p>
           </button>
@@ -170,7 +175,7 @@ function Column({
   );
 }
 
-type Mode = 'view' | 'info' | 'resolve' | 'mediate';
+type Mode = 'view' | 'info' | 'resolve' | 'mediate' | 'assign';
 
 function Selected({ d }: { d: DisputeDto }) {
   const qc = useQueryClient();
@@ -182,6 +187,12 @@ function Selected({ d }: { d: DisputeDto }) {
     'refund_partial',
   );
   const [amount, setAmount] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const team = useQuery({
+    queryKey: ['dispute-assignees'],
+    queryFn: getDisputeAssignees,
+    enabled: mode === 'assign',
+  });
   const m = useMutation({
     mutationFn: async (fn: () => Promise<unknown>) => fn(),
     onSuccess: async () => {
@@ -206,8 +217,8 @@ function Selected({ d }: { d: DisputeDto }) {
     <Card className="p-5">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-eyebrow uppercase">Dossier sélectionné · {d.reference}</p>
-          <h2 className="mt-2 text-[22px] font-semibold">{d.typeLabel}</h2>
+          <p className="text-[12px] text-ink-faint">Dossier sélectionné · {d.reference}</p>
+          <h2 className="mt-2 text-[22px] font-medium">{d.typeLabel}</h2>
         </div>
         {d.urgent && <Badge tone="coral">Urgent</Badge>}
         <Badge tone={d.firstResponseAt ? 'green' : 'amber'}>
@@ -230,9 +241,37 @@ function Selected({ d }: { d: DisputeDto }) {
         </p>
       )}
 
+      {mode === 'assign' && (
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Confier le dossier</p>
+          <p className="mt-1 text-table text-ink-muted">
+            Le membre choisi suit le litige jusqu’à sa résolution. L’assignation est journalisée.
+          </p>
+          <div className="mt-2 max-w-sm">
+            {team.error ? (
+              <ErrorNote error={team.error} />
+            ) : !team.data ? (
+              <Loading />
+            ) : (
+              <Select
+                label="Membre de l’équipe"
+                value={assignee || d.assignee?.id || ''}
+                onChange={setAssignee}
+                options={[
+                  { value: '', label: 'Choisir…' },
+                  ...team.data.items.map((u) => ({
+                    value: u.id,
+                    label: `${u.name} · ${STAFF_ROLE_LABEL[u.role]}`,
+                  })),
+                ]}
+              />
+            )}
+          </div>
+        </div>
+      )}
       {mode === 'info' && (
-        <div className="mt-4 rounded-card bg-amber/60 p-4">
-          <p className="text-body font-semibold">Demander un complément</p>
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Demander un complément</p>
           <div className="mt-2 flex gap-2">
             {(['buyer', 'producer', 'both'] as const).map((t) => (
               <button
@@ -241,7 +280,7 @@ function Selected({ d }: { d: DisputeDto }) {
                 onClick={() => setTo(t)}
                 className={clsx(
                   'rounded-ctl border px-3 py-1.5 text-table',
-                  to === t ? 'border-action bg-surface font-semibold' : 'border-line bg-surface',
+                  to === t ? 'border-action bg-surface font-medium' : 'border-line bg-surface',
                 )}
               >
                 {t === 'buyer' ? 'Acheteur' : t === 'producer' ? 'Producteur' : 'Les deux'}
@@ -258,8 +297,8 @@ function Selected({ d }: { d: DisputeDto }) {
         </div>
       )}
       {mode === 'mediate' && (
-        <div className="mt-4 rounded-card bg-lavender p-4">
-          <p className="text-body font-semibold">Message de médiation aux deux parties</p>
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Message de médiation aux deux parties</p>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -269,8 +308,8 @@ function Selected({ d }: { d: DisputeDto }) {
         </div>
       )}
       {mode === 'resolve' && (
-        <div className="mt-4 rounded-card bg-mint p-4">
-          <p className="text-body font-semibold">Proposer une résolution</p>
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Proposer une résolution</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {(
               [
@@ -286,7 +325,7 @@ function Selected({ d }: { d: DisputeDto }) {
                 className={clsx(
                   'rounded-ctl border px-3 py-1.5 text-table',
                   resolution === v
-                    ? 'border-action bg-surface font-semibold'
+                    ? 'border-action bg-surface font-medium'
                     : 'border-line bg-surface',
                 )}
               >
@@ -328,6 +367,9 @@ function Selected({ d }: { d: DisputeDto }) {
                   M’assigner le dossier
                 </Button>
               )}
+              <Button onClick={() => setMode('assign')}>
+                {d.assignee ? 'Réassigner' : 'Assigner à…'}
+              </Button>
               <Button onClick={() => setMode('info')}>Demander un complément</Button>
               <Button onClick={() => setMode('mediate')}>Médiation</Button>
               <Button variant="primary" className="min-w-56" onClick={() => setMode('resolve')}>
@@ -337,6 +379,20 @@ function Selected({ d }: { d: DisputeDto }) {
           ) : (
             <>
               <Button onClick={() => setMode('view')}>Annuler</Button>
+              {mode === 'assign' && (
+                <Button
+                  variant="primary"
+                  disabled={
+                    !(assignee || d.assignee?.id) || (assignee || d.assignee?.id) === d.assignee?.id
+                  }
+                  onClick={() => {
+                    const name = team.data?.items.find((u) => u.id === assignee)?.name ?? '';
+                    run(() => assignDispute(d.id, assignee), `Dossier confié à ${name}`);
+                  }}
+                >
+                  Assigner
+                </Button>
+              )}
               {mode === 'info' && (
                 <Button
                   variant="primary"

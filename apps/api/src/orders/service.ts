@@ -28,7 +28,8 @@ export type CheckoutError =
   | 'already_paid'
   | 'paid_cancel_request'
   | 'already_requested'
-  | 'cancel_pending';
+  | 'cancel_pending'
+  | 'not_cash';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
 const TRANSITIONS: Record<string, OrderStatus[]> = {
@@ -610,6 +611,94 @@ export class OrderService {
         body: `Les produits de ${who} ${PART_TEXT[to]} (${done}/${parts.length} producteurs).`,
         link: `/orders/${o.id}`,
       });
+    }
+    return order;
+  }
+
+  /**
+   * Paiement en espèces : l'acheteur confirme avoir reçu et payé, chaque producteur confirme
+   * avoir reçu l'argent. Le paiement espèces passe à « réussi » seulement quand tous ont confirmé.
+   * Idempotent : une confirmation déjà enregistrée ne change rien.
+   */
+  async confirmCash(
+    o: OrderRecord,
+    by: { role: 'buyer' } | { role: 'producer'; producerId: string },
+  ): Promise<OrderRecord | CheckoutError> {
+    if (o.paymentMethod !== 'cash_on_delivery') return 'not_cash';
+    const items = await this.d.orders.listItems(o.id);
+    // Le producteur confirme dès que SA part est en route ou livrée, même si d'autres traînent
+    const stepOf =
+      by.role === 'producer' ? items.find((i) => i.producerId === by.producerId)?.status : o.status;
+    if (!stepOf) return 'forbidden';
+    if (!['in_transit', 'delivered', 'picked_up'].includes(stepOf)) return 'bad_transition';
+    const producers = [...new Set(items.map((i) => i.producerId))];
+    let order = o;
+    const now = this.now();
+    if (by.role === 'buyer') {
+      if (o.buyerConfirmedAt) return o;
+      if (o.status === 'in_transit') {
+        const r = await this.transition(o, 'delivered', o.buyerId, "Reçue par l'acheteur");
+        if (typeof r === 'string') return r;
+        order = r;
+      }
+      order = (await this.d.orders.update(o.id, { buyerConfirmedAt: now }))!;
+      await this.d.orders.addEvent({
+        orderId: o.id,
+        status: order.status,
+        note: `Acheteur : marchandise reçue, ${o.totalFcfa.toLocaleString('fr-FR')} FCFA payés en espèces`,
+        byUserId: o.buyerId,
+      });
+      for (const pid of producers)
+        if (!order.cashConfirmations[pid])
+          await this.d.notify({
+            userId: pid,
+            type: 'payment',
+            title: 'Confirmez la réception des espèces',
+            body: `L'acheteur a confirmé avoir payé la commande ${o.reference}. Confirmez que vous avez reçu l'argent.`,
+            link: `/producer/orders/${o.id}`,
+          });
+    } else {
+      if (!producers.includes(by.producerId)) return 'forbidden';
+      if (o.cashConfirmations[by.producerId]) return o;
+      order = (await this.d.orders.update(o.id, {
+        cashConfirmations: { ...o.cashConfirmations, [by.producerId]: now.toISOString() },
+      }))!;
+      const mine = items
+        .filter((i) => i.producerId === by.producerId)
+        .reduce((n, i) => n + i.lineTotalFcfa, 0);
+      await this.d.orders.addEvent({
+        orderId: o.id,
+        status: order.status,
+        note: `Producteur : ${mine.toLocaleString('fr-FR')} FCFA reçus en espèces`,
+        byUserId: by.producerId,
+      });
+      if (!order.buyerConfirmedAt)
+        await this.d.notify({
+          userId: o.buyerId,
+          type: 'payment',
+          title: 'Confirmez la réception de votre commande',
+          body: `Le producteur a confirmé avoir reçu votre paiement pour ${o.reference}. Confirmez que vous avez bien reçu la marchandise.`,
+          link: `/orders/${o.id}`,
+        });
+    }
+    if (order.buyerConfirmedAt && producers.every((pid) => order.cashConfirmations[pid])) {
+      for (const pay of await this.d.orders.listPayments(o.id))
+        if (pay.provider === 'cash' && pay.status === 'pending')
+          await this.d.orders.updatePayment(pay.id, { status: 'succeeded' });
+      await this.d.orders.addEvent({
+        orderId: o.id,
+        status: order.status,
+        note: "Paiement espèces validé par l'acheteur et le producteur",
+        byUserId: null,
+      });
+      for (const userId of [o.buyerId, ...producers])
+        await this.d.notify({
+          userId,
+          type: 'payment',
+          title: 'Paiement espèces validé',
+          body: `Commande ${o.reference} : l'acheteur et le producteur ont confirmé. Le reçu est disponible.`,
+          link: userId === o.buyerId ? `/orders/${o.id}` : `/producer/orders/${o.id}`,
+        });
     }
     return order;
   }

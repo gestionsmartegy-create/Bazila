@@ -4,6 +4,7 @@ import { MemoryAdminRepo } from '../admin/repo.js';
 import { MemoryOtpStore } from '../auth/otp-store.js';
 import { MemorySessionStore } from '../auth/session-store.js';
 import { signOnboardingToken } from '../auth/tokens.js';
+import { MemoryKioskRepo } from '../kiosk/repo.js';
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryUsersRepo } from '../users/repo.js';
 
@@ -28,6 +29,7 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
   const users = new MemoryUsersRepo();
   const admin = new MemoryAdminRepo();
   const sms: { to: string; text: string }[] = [];
+  const kioskRepo = new MemoryKioskRepo();
   const appP = buildApp({
     env,
     logger: false,
@@ -38,12 +40,13 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
     storage: null,
     sessionStore: new MemorySessionStore(),
     notificationsRepo: new MemoryNotificationsRepo(),
+    kioskRepo,
   });
   const ids: Record<string, string> = {};
   const auth: Record<string, Record<string, string>> = {};
   const call = async (
     who: string,
-    method: 'GET' | 'POST' | 'DELETE',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     url: string,
     payload?: object,
   ) =>
@@ -110,6 +113,15 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
       state: 'ok',
       note: 'Reçu Wave OK',
     });
+    // NINEA exigé avant l'activation
+    const noNinea = await call('Awa', 'POST', `/kiosks/${k.id}/activate`);
+    expect(noNinea.json()).toEqual({ error: 'ninea_missing' });
+    expect(
+      (await call('Ousmane', 'PATCH', `/kiosks/${k.id}/ninea`, { ninea: 'abc' })).statusCode,
+    ).toBe(400);
+    expect(
+      (await call('Ousmane', 'PATCH', `/kiosks/${k.id}/ninea`, { ninea: '0012345 2g3' })).json(),
+    ).toMatchObject({ ninea: '0012345 2G3', canActivate: true });
     const active = await call('Awa', 'POST', `/kiosks/${k.id}/activate`);
     expect(active.json()).toMatchObject({
       status: 'actif',
@@ -119,6 +131,70 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
     expect(
       list.json().coverage.find((c: { region: string }) => c.region === 'Dakar'),
     ).toMatchObject({ active: 1 });
+  });
+
+  it('stocks du réseau : ruptures, seuil minimum, périssables, disponibilité par kiosque', async () => {
+    const k = (await call('Ousmane', 'GET', '/kiosks?tab=actif')).json().items[0];
+    const day = 86_400_000;
+    await kioskRepo.upsertStock(k.id, {
+      key: 'tomates',
+      productName: 'Tomates',
+      category: 'legumes',
+      deltaKg: 8,
+      minKg: 20,
+    });
+    await kioskRepo.upsertStock(k.id, {
+      key: 'mangues',
+      productName: 'Mangues',
+      category: 'fruits',
+      deltaKg: 60,
+      harvestedAt: new Date(Date.now() - 6 * day),
+    });
+    await kioskRepo.upsertStock(k.id, {
+      key: 'mil',
+      productName: 'Mil',
+      category: 'cereales',
+      deltaKg: 1,
+    });
+    await kioskRepo.upsertStock(k.id, {
+      key: 'mil',
+      productName: 'Mil',
+      category: 'cereales',
+      deltaKg: -1,
+    });
+    const r = (await call('Ousmane', 'GET', `/stocks?kioskId=${k.id}`)).json();
+    expect(r.summary).toMatchObject({ kiosks: 1, totalKg: 68, out: 1, belowMin: 1, overdue: 1 });
+    expect(r.alerts.map((a: { kind: string }) => a.kind)).toEqual(['out', 'overdue', 'below_min']);
+    expect(r.kiosks[0].lines.find((l: { key: string }) => l.key === 'mangues')).toMatchObject({
+      freshness: 'overdue',
+      sellWithinDays: null,
+    });
+    expect(r.products.find((p: { key: string }) => p.key === 'mil')).toMatchObject({ kiosks: 0 });
+    // Seuil : réservé à l'habilitation « kiosks.activate »
+    expect(
+      (await call('Ousmane', 'PATCH', `/kiosks/${k.id}/stock/tomates`, { minKg: 5 })).statusCode,
+    ).toBe(403);
+    expect(
+      (await call('Awa', 'PATCH', `/kiosks/${k.id}/stock/tomates`, { minKg: 5 })).json(),
+    ).toMatchObject({ minKg: 5, level: 'low', alerts: [] });
+  });
+
+  it('fiche utilisateur : le support voit un numéro masqué, le Super Admin la fiche confidentielle', async () => {
+    const bySupport = (await call('Moussa', 'GET', `/users/${ids.Mamadou}`)).json();
+    expect(bySupport.user.phone).not.toBe('+221778000004');
+    expect(bySupport.confidential).toBeNull();
+    const byAdmin = (await call('Ousmane', 'GET', `/users/${ids.Mamadou}`)).json();
+    expect(byAdmin.user.phone).toBe('+221778000004');
+    expect(byAdmin.confidential).toBeNull();
+    const bySuper = (await call('Awa', 'GET', `/users/${ids.Mamadou}`)).json();
+    expect(bySuper.confidential).toMatchObject({
+      phone: '+221778000004',
+      addresses: [],
+      kiosk: null,
+    });
+    expect(
+      (await admin.listAudit(ids.Mamadou!)).some((a) => a.action === 'user_confidential_viewed'),
+    ).toBe(true);
   });
 
   it("support : réinitialisation sans secret, preuve d'identité exigée, récupération à double contrôle", async () => {
@@ -158,11 +234,18 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
     expect((await call('Ousmane', 'GET', '/team')).statusCode).toBe(403);
     const inv = await call('Awa', 'POST', '/team/invite', {
       phone: '+221778000010',
+      email: 'rokhaya@bazila.sn',
       role: 'support',
       firstName: 'Rokhaya',
     });
-    expect(inv.json()).toMatchObject({ role: 'support', protection: 'Aucune', reviewDue: true });
-    expect(sms.at(-1)!.text).toMatch(/http:\/\/localhost:5174/);
+    expect(inv.json()).toMatchObject({
+      role: 'support',
+      protection: 'Activation en attente',
+      reviewDue: true,
+    });
+    // Le lien d'activation part par email ; le SMS prévient seulement le collaborateur.
+    expect(inv.json().setupUrl).toMatch(/^http:\/\/localhost:5174\/\?activation=/);
+    expect(sms.at(-1)!.text).toMatch(/rokhaya@bazila\.sn/);
     const g = await call('Awa', 'POST', `/team/${ids.Ousmane}/grants`, {
       permission: 'payouts.approve',
       on: true,
