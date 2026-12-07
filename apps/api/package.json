@@ -14,7 +14,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "seed:demo": "tsx --env-file-if-exists=.env src/seed/demo.ts",
-    "staff:access": "tsx --env-file-if-exists=.env src/scripts/staff-access.ts"
+    "staff:access": "tsx --env-file-if-exists=.env src/scripts/staff-access.ts",
+    "email:test": "tsx --env-file-if-exists=.env src/scripts/email-test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.726.0",
@@ -31,6 +32,7 @@
     "fastify": "^5.2.1",
     "fastify-type-provider-zod": "^7.0.0",
     "jose": "^5.9.6",
+    "nodemailer": "^10.6.4",
     "pg-boss": "^10.1.6",
     "postgres": "^3.4.5",
     "qrcode": "^1.5.4",
@@ -39,6 +41,7 @@
   "devDependencies": {
     "@eslint/js": "^9.18.0",
     "@types/node": "^22.10.7",
+    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.18.0",

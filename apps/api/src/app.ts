@@ -83,6 +83,7 @@ import {
   ConsoleEmailProvider,
   ConsoleSmsProvider,
   ResendEmailProvider,
+  SmtpEmailProvider,
   type EmailProvider,
   type SmsProvider,
 } from './sms/provider.js';
@@ -237,9 +238,21 @@ export async function buildApp({
   const smsProvider: SmsProvider = sms ?? new ConsoleSmsProvider(app.log);
   const emailProvider: EmailProvider =
     email ??
-    (env.EMAIL_PROVIDER === 'resend' && env.RESEND_API_KEY
-      ? new ResendEmailProvider(env.RESEND_API_KEY, env.EMAIL_FROM, app.log, env.EMAIL_REPLY_TO)
-      : new ConsoleEmailProvider(app.log));
+    (env.EMAIL_PROVIDER === 'smtp' && env.SMTP_USER && env.SMTP_PASSWORD
+      ? new SmtpEmailProvider(
+          {
+            host: env.SMTP_HOST,
+            port: env.SMTP_PORT,
+            user: env.SMTP_USER,
+            password: env.SMTP_PASSWORD,
+          },
+          env.EMAIL_FROM,
+          app.log,
+          env.EMAIL_REPLY_TO,
+        )
+      : env.EMAIL_PROVIDER === 'resend' && env.RESEND_API_KEY
+        ? new ResendEmailProvider(env.RESEND_API_KEY, env.EMAIL_FROM, app.log, env.EMAIL_REPLY_TO)
+        : new ConsoleEmailProvider(app.log));
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
     sms: smsProvider,
