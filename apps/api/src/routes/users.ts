@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  MVP_PAYMENT_METHODS,
   Language,
   NotificationPrefs,
   OnboardingRole,
@@ -22,7 +23,9 @@ export interface UsersRoutesOptions {
   sessions: SessionStore;
   jwtSecret: string;
   settings?: import('../admin/settings.js').SettingsService;
-  paymentProvider?: 'mock' | 'wave';
+  paymentProvider?: 'mock' | 'wave' | 'orange_money';
+  /** Moyens de paiement sélectionnables à l'écran de paiement (US-ACH-013). */
+  paymentMethods?: readonly import('@bazila/shared').PaymentMethod[];
 }
 
 const Name = z.string().trim().min(2).max(60);
@@ -415,6 +418,7 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
       withdrawalCapWithoutKycFcfa: s.withdrawalCapWithoutKycFcfa,
       cashOnDeliveryCapFcfa: s.cashOnDeliveryCapFcfa,
       paymentProvider: opts.paymentProvider ?? 'mock',
+      paymentMethods: opts.paymentMethods ?? MVP_PAYMENT_METHODS,
     };
   });
 };

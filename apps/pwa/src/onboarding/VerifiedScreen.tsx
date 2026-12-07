@@ -1,15 +1,13 @@
 import { maskPhone } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { InstallSheet } from '../components/InstallSheet.js';
-import { installMode, isSnoozed } from '../lib/install.js';
 import { resetOnboarding, useOnboarding } from './store.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 /**
- * Numéro vérifié : première action réussie, donc moment choisi pour proposer l'installation (US-ONB-006).
+ * Numéro vérifié. L'installation de la PWA n'est plus proposée : l'app vient des stores (ADR 003).
  * « Continuer » mène à la création du profil (US-ONB-005, à venir) ou à l'accueil.
  */
 export function VerifiedScreen() {
@@ -22,17 +20,8 @@ export function VerifiedScreen() {
     if (intent === 'forgot' || intent === 'unlock') return '/onboarding/pin' as const;
     return '/onboarding/pin-login' as const;
   };
-  const [showInstall, setShowInstall] = useState(false);
-
   useEffect(() => {
-    if (!phone) {
-      void navigate({ to: '/onboarding/phone', replace: true });
-      return;
-    }
-    if (installMode() !== 'unavailable' && !isSnoozed()) {
-      const id = setTimeout(() => setShowInstall(true), 600);
-      return () => clearTimeout(id);
-    }
+    if (!phone) void navigate({ to: '/onboarding/phone', replace: true });
   }, [phone, navigate]);
 
   return (
@@ -62,11 +51,6 @@ export function VerifiedScreen() {
         <Button icon="›" onClick={() => void navigate({ to: next() })}>
           {t('common.continue')}
         </Button>
-        {installMode() !== 'unavailable' ? (
-          <Button variant="secondary" icon="⤓" onClick={() => setShowInstall(true)}>
-            {t('install.open')}
-          </Button>
-        ) : null}
         <Button
           variant="ghost"
           onClick={() => {
@@ -77,8 +61,6 @@ export function VerifiedScreen() {
           {t('verified.changeNumber')}
         </Button>
       </div>
-
-      <InstallSheet open={showInstall} onClose={() => setShowInstall(false)} />
     </main>
   );
 }

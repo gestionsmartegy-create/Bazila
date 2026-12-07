@@ -238,6 +238,81 @@ describe('espèces : double confirmation, solde producteur et reçus PDF', () =>
     expect(r.balanceFcfa).toBe(0);
   });
 
+  it('deux producteurs : chacun confirme ses espèces dès que SA part est en route', async () => {
+    const app = await appP;
+    const onb = await signOnboardingToken(
+      { phone: '+221779000009', isNewUser: true },
+      env.JWT_SECRET,
+    );
+    const r = await app.inject({
+      method: 'POST',
+      url: '/v1/register',
+      headers: { authorization: `Bearer ${onb}` },
+      payload: { firstName: 'Aminata', lastName: 'Test', language: 'fr', role: 'producteur' },
+    });
+    const p2 = { authorization: `Bearer ${r.json().accessToken}` };
+    const p2Id = r.json().user.id as string;
+    await users.update(p2Id, { region: 'thies' });
+    const base = (await catalog.findById('p1'))!;
+    catalog.products.push({
+      ...base,
+      id: 'p2',
+      producerId: p2Id,
+      name: 'Oignons',
+      searchName: normalize('Oignons'),
+      producer: { ...base.producer, id: p2Id, firstName: 'Aminata' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/v1/me/cart/merge',
+      headers: buyer,
+      payload: {
+        items: [
+          { productId: 'p1', qtyKg: 2 },
+          { productId: 'p2', qtyKg: 2 },
+        ],
+      },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: '/v1/me/cart',
+      headers: buyer,
+      payload: { mode: 'delivery' },
+    });
+    const co = await app.inject({
+      method: 'POST',
+      url: '/v1/me/orders/checkout',
+      headers: buyer,
+      payload: { method: 'cash_on_delivery' },
+    });
+    expect(co.statusCode, co.body).toBe(201);
+    const id = co.json().order.id as string;
+    for (const status of ['preparing', 'in_transit'])
+      await app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${id}/status`,
+        headers: producer,
+        payload: { status },
+      });
+    // Aminata n'a pas commencé : Modou peut quand même confirmer l'argent reçu pour sa part
+    const mine = await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${id}/confirm-cash`,
+      headers: producer,
+    });
+    expect(mine.statusCode, mine.body).toBe(200);
+    // Aminata, elle, ne peut pas confirmer avant d'avoir expédié
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/me/producer/orders/${id}/confirm-cash`,
+          headers: p2,
+        })
+      ).statusCode,
+    ).toBe(409);
+  });
+
   it('commande payée en ligne : confirmer en espèces est refusé', async () => {
     const app = await appP;
     await app.inject({

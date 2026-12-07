@@ -12,6 +12,7 @@ import { Payouts } from './screens/Payouts';
 import { Reports } from './screens/Reports';
 import { Security } from './screens/Security';
 import { Support } from './screens/Support';
+import { Orders } from './screens/Orders';
 import { Transactions } from './screens/Transactions';
 import { Disputes } from './screens/Disputes';
 import { Kyc } from './screens/Kyc';
@@ -53,6 +54,7 @@ const settings = createRoute({
   component: Settings,
 });
 const m11 = [
+  createRoute({ getParentRoute: () => shell, path: '/commandes', component: Orders }),
   createRoute({ getParentRoute: () => shell, path: '/transactions', component: Transactions }),
   createRoute({ getParentRoute: () => shell, path: '/paiements', component: Payouts }),
   createRoute({ getParentRoute: () => shell, path: '/finance', component: Finance }),

@@ -9,6 +9,8 @@ import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { setPin } from '../lib/session-api.js';
 import { setAccessToken } from '../lib/session.js';
 import { clearLock } from '../lib/lock.js';
+import { disableBiometric, routeAfterPin } from '../lib/biometric.js';
+import { isNative } from '../lib/platform.js';
 import { passkeyEnrolledHere } from '../lib/session-api.js';
 import { useOnboarding } from './store.js';
 
@@ -27,10 +29,16 @@ export function PinSetupScreen() {
 
   const save = useMutation({
     mutationFn: (pin: string) => setPin(onboardingToken!, pin),
-    onSuccess: (r) => {
+    onSuccess: async (r, pin) => {
       setAccessToken(r.accessToken);
       clearLock();
       const reset = intent === 'forgot' || intent === 'unlock';
+      if (isNative()) {
+        // Nouveau PIN : celui rangé derrière la biométrie n'est plus le bon.
+        if (reset) await disableBiometric(r.userId);
+        void navigate({ to: await routeAfterPin(r.userId, pin), replace: true });
+        return;
+      }
       void navigate({
         to: reset && passkeyEnrolledHere() ? '/home' : '/onboarding/passkey',
         replace: true,

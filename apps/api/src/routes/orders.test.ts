@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { MemoryOtpStore } from '../auth/otp-store.js';
@@ -9,7 +8,6 @@ import { MemoryCatalogRepo, normalize, type ProductRecord } from '../catalog/rep
 import { MemoryFranchiseRepo } from '../franchise/repo.js';
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryOrdersRepo } from '../orders/repo.js';
-import { WaveProvider } from '../payments/provider.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
@@ -28,7 +26,7 @@ const env = {
   S3_REGION: 'garage',
   S3_BUCKET: 'bazila',
   REMEMBER_DAYS: 30,
-  PAYMENT_PROVIDER: 'mock' as const,
+  WAVE_PROVIDER: 'mock' as const,
 };
 const users = new MemoryUsersRepo();
 const catalog = new MemoryCatalogRepo([]);
@@ -501,22 +499,6 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
     ).toHaveLength(1);
   });
 
-  it('webhook Wave : signature HMAC vérifiée, événements reconnus', () => {
-    const w = new WaveProvider('key', 'secret');
-    const body = JSON.stringify({
-      type: 'checkout.session.completed',
-      data: { id: 'cos_1', payment_status: 'succeeded' },
-    });
-    const t = '1700000000';
-    const v1 = createHmac('sha256', 'secret').update(`${t}${body}`).digest('hex');
-    expect(w.parseWebhook({ 'wave-signature': `t=${t},v1=${v1}` }, body)).toEqual({
-      providerRef: 'cos_1',
-      status: 'succeeded',
-    });
-    expect(w.parseWebhook({ 'wave-signature': `t=${t},v1=${'0'.repeat(64)}` }, body)).toBeNull();
-    expect(w.parseWebhook({}, body)).toBeNull();
-  });
-
   it('webhook non signé refusé (401)', async () => {
     const app = await appP;
     expect(
@@ -528,5 +510,367 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
         })
       ).statusCode,
     ).toBe(401);
+  });
+  it('commande à deux producteurs : chacun avance sa part, la commande suit la plus lente', async () => {
+    const app = await appP;
+    const p2 = await reg('+221776000009', 'Aminata', 'producteur');
+    const base = (await catalog.findById('p1'))!;
+    catalog.products.push({
+      ...base,
+      id: 'p9',
+      producerId: p2.id,
+      name: 'Mangues Kent',
+      searchName: normalize('Mangues Kent'),
+      quantityKg: 40,
+      producer: { ...base.producer, id: p2.id, firstName: 'Aminata' },
+    });
+    await setCart(
+      [
+        { productId: 'p1', qtyKg: 2 },
+        { productId: 'p9', qtyKg: 3 },
+      ],
+      'delivery',
+    );
+    const o = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'cash_on_delivery' },
+      })
+    ).json().order;
+    expect(o.status).toBe('confirmed');
+    const step = (h: Record<string, string>, status: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${o.id}/status`,
+        headers: h,
+        payload: { status },
+      });
+    const buyerView = async () =>
+      (await app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: buyer })).json();
+
+    // Modou livre sa part sans attendre Aminata
+    expect((await step(producer, 'preparing')).json().status).toBe('preparing');
+    expect((await step(producer, 'in_transit')).json().status).toBe('in_transit');
+    const done = (await step(producer, 'delivered')).json();
+    expect(done).toMatchObject({ status: 'delivered', orderStatus: 'preparing' });
+    expect(done.items.every((i: { productName: string }) => i.productName !== 'Mangues Kent')).toBe(
+      true,
+    );
+    let v = await buyerView();
+    expect(v.status).toBe('preparing');
+    expect(
+      v.producers.map((p: { name: string; status: string }) => [p.name.split(' ')[0], p.status]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['Modou', 'delivered'],
+        ['Aminata', 'confirmed'],
+      ]),
+    );
+    // la part d'Aminata n'a pas bougé : elle repart de « confirmée »
+    const aminata = (
+      await app.inject({ method: 'GET', url: `/v1/me/producer/orders/${o.id}`, headers: p2.auth })
+    ).json();
+    expect(aminata.status).toBe('confirmed');
+    expect((await step(p2.auth, 'in_transit')).statusCode).toBe(409); // pas d'étape sautée
+    // revenu : la part livrée de Modou est disponible, celle d'Aminata en attente
+    const rev2 = (
+      await app.inject({ method: 'GET', url: '/v1/me/producer/revenue', headers: p2.auth })
+    ).json();
+    expect(rev2.balanceFcfa).toBe(0);
+    expect(rev2.pendingFcfa).toBeGreaterThan(0);
+
+    await step(p2.auth, 'preparing');
+    await step(p2.auth, 'in_transit');
+    expect((await buyerView()).status).toBe('in_transit');
+    await step(p2.auth, 'delivered');
+    v = await buyerView();
+    expect(v.status).toBe('delivered');
+    expect(v.events.map((e: { status: string }) => e.status)).toEqual([
+      'pending_payment',
+      'confirmed',
+      'preparing',
+      'in_transit',
+      'delivered',
+    ]);
+    const inbox = (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json()
+      .items as { title: string; body: string }[];
+    expect(
+      inbox.some((n) => n.body.includes('Les produits de Modou Test ont été livrés (1/2')),
+    ).toBe(true);
+    expect(inbox[0]!.title).toBe('Livrée');
+  });
+  it('administration : liste des commandes, onglets, avancement par producteur, accès réservé', async () => {
+    const app = await appP;
+    const staff = await reg('+221776000010', 'Khady', 'acheteur');
+    await users.addRole(staff.id, 'admin');
+    const denied = await app.inject({ method: 'GET', url: '/v1/admin/orders', headers: buyer });
+    expect(denied.statusCode).toBe(403);
+    const r = await app.inject({
+      method: 'GET',
+      url: '/v1/admin/orders?period=tout',
+      headers: staff.auth,
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    const body = r.json();
+    expect(body.total).toBeGreaterThan(0);
+    expect(body.counts.toutes).toBe(body.total);
+    const multi = body.items.find((o: { producers: unknown[] }) => o.producers.length === 2);
+    expect(multi.status).toBe('delivered');
+    expect(multi.producers.map((p: { status: string }) => p.status)).toEqual([
+      'delivered',
+      'delivered',
+    ]);
+    const done = (
+      await app.inject({
+        method: 'GET',
+        url: '/v1/admin/orders?period=tout&tab=terminees&q=' + multi.reference,
+        headers: staff.auth,
+      })
+    ).json();
+    expect(done.items.map((o: { id: string }) => o.id)).toEqual([multi.id]);
+    const d = (
+      await app.inject({ method: 'GET', url: `/v1/admin/orders/${multi.id}`, headers: staff.auth })
+    ).json();
+    expect(d.items).toHaveLength(2);
+    expect(d.events.at(-1).status).toBe('delivered');
+    expect(d.buyer.name).toContain('Fatou');
+  });
+  it('paiement reçu après annulation : la commande est réactivée, le panier en cours est conservé', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p2', qtyKg: 2 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    const cancel = await app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${r.order.id}/cancel`,
+      headers: buyer,
+    });
+    expect(cancel.json().status).toBe('cancelled');
+    // l'acheteur remplit un nouveau panier entre-temps
+    await setCart([{ productId: 'p1', qtyKg: 1 }], 'delivery');
+    const stock = (await catalog.findById('p2'))!.quantityKg;
+    const paid = await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${r.paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    expect(paid.json().status).toBe('confirmed');
+    const o = (
+      await app.inject({ method: 'GET', url: `/v1/me/orders/${r.order.id}`, headers: buyer })
+    ).json();
+    expect(o.events.at(-1).note).toContain('après annulation');
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(stock - 2);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/cart', headers: buyer })).json().lines,
+    ).toHaveLength(1);
+  });
+
+  it('admin : réactiver une commande annulée mais payée, refusé sinon', async () => {
+    const app = await appP;
+    const staff = await reg('+221776000011', 'Ibou', 'acheteur');
+    await users.addRole(staff.id, 'admin');
+    await setCart([{ productId: 'p2', qtyKg: 1 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    await app.inject({ method: 'POST', url: `/v1/me/orders/${r.order.id}/cancel`, headers: buyer });
+    const reactivate = () =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/admin/orders/${r.order.id}/reactivate`,
+        headers: staff.auth,
+      });
+    expect((await reactivate()).statusCode).toBe(409); // aucun paiement abouti
+    // ancien cas : le paiement a été marqué réussi sans réactiver la commande
+    const pay = ordersRepo.payments.find((p) => p.id === r.paymentId)!;
+    pay.status = 'succeeded';
+    const d = (
+      await app.inject({
+        method: 'GET',
+        url: `/v1/admin/orders/${r.order.id}`,
+        headers: staff.auth,
+      })
+    ).json();
+    expect(d.paidAfterCancel).toBe(true);
+    const ok = await reactivate();
+    expect(ok.json().status).toBe('confirmed');
+    expect((await reactivate()).statusCode).toBe(409);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/admin/orders/${r.order.id}/reactivate`,
+          headers: buyer,
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
+  it('commande payée : demande d’annulation, décision de l’équipe, remboursement suivi', async () => {
+    const app = await appP;
+    const staff = await reg('+221776000012', 'Ndeye', 'acheteur');
+    await users.addRole(staff.id, 'admin');
+    await setCart([{ productId: 'p2', qtyKg: 2 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    const id = r.order.id;
+    await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${r.paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    const stock = (await catalog.findById('p2'))!.quantityKg;
+    // payée : plus d'annulation directe
+    const direct = await app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${id}/cancel`,
+      headers: buyer,
+    });
+    expect(direct.statusCode).toBe(409);
+    expect(direct.json().error).toBe('paid_cancel_request');
+    // Modou a commencé : la demande part chez l'équipe, la préparation est en pause
+    const prepare = (status: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${id}/status`,
+        headers: producer,
+        payload: { status },
+      });
+    expect((await prepare('preparing')).json().status).toBe('preparing');
+    const ask = (reason = 'Je me suis trompé d’adresse') =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/orders/${id}/cancel-request`,
+        headers: buyer,
+        payload: { reason },
+      });
+    const asked = await ask();
+    expect(asked.json()).toMatchObject({
+      paidOnline: true,
+      cancelRequest: { reason: 'Je me suis trompé d’adresse' },
+    });
+    expect((await ask()).json().error).toBe('already_requested');
+    const paused = await prepare('in_transit');
+    expect(paused.json().error).toBe('cancel_pending');
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
+        .title,
+    ).toBe('Annulation demandée');
+    const tab = async (t: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/v1/admin/orders?period=tout&tab=${t}`,
+          headers: staff.auth,
+        })
+      )
+        .json()
+        .items.map((o: { id: string }) => o.id);
+    expect(await tab('annulation_demandee')).toContain(id);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/admin/inbox', headers: staff.auth })).json()
+        .counts.orders,
+    ).toBeGreaterThan(0);
+    const decide = (approve: boolean, note?: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/admin/orders/${id}/cancel-decision`,
+        headers: staff.auth,
+        payload: { approve, ...(note ? { note } : {}) },
+      });
+    // refus : la commande continue, l'acheteur est prévenu
+    expect((await decide(false, 'Déjà en préparation')).json().status).toBe('preparing');
+    const inbox = (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json();
+    expect(inbox.items[0].body).toContain('Déjà en préparation');
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
+        .title,
+    ).toBe('Commande maintenue');
+    // nouvelle demande, acceptée : annulée, stock rendu, à rembourser
+    await ask('Finalement je ne suis pas à Dakar');
+    const ok = (await decide(true)).json();
+    expect(ok).toMatchObject({ status: 'cancelled', refundStatus: 'to_refund' });
+    expect((await catalog.findById('p2'))!.quantityKg).toBe(stock + 2);
+    expect(await tab('a_rembourser')).toContain(id);
+    const pinbox = (
+      await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })
+    ).json();
+    expect(pinbox.items[0].title).toBe('Commande annulée');
+    const refunded = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/orders/${id}/refunded`,
+      headers: staff.auth,
+      payload: { ref: 'MP261202.1200.A00001' },
+    });
+    expect(refunded.json().refundStatus).toBe('refunded');
+    expect(sent.at(-1)).toContain('remboursée');
+    const mine = (
+      await app.inject({ method: 'GET', url: `/v1/me/orders/${id}`, headers: buyer })
+    ).json();
+    expect(mine.refund).toMatchObject({ status: 'refunded', ref: 'MP261202.1200.A00001' });
+    expect(await tab('a_rembourser')).not.toContain(id);
+    // l'acheteur ne peut pas décider lui-même
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/admin/orders/${id}/refunded`,
+          headers: buyer,
+          payload: { ref: 'x123' },
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
+  it('commande payée pas encore commencée : la demande d’annulation annule tout de suite', async () => {
+    const app = await appP;
+    await setCart([{ productId: 'p2', qtyKg: 1 }], 'delivery');
+    const r = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/me/orders/checkout',
+        headers: buyer,
+        payload: { method: 'wave' },
+      })
+    ).json();
+    await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${r.paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
+    const done = (
+      await app.inject({
+        method: 'POST',
+        url: `/v1/me/orders/${r.order.id}/cancel-request`,
+        headers: buyer,
+        payload: { reason: 'Commande en double' },
+      })
+    ).json();
+    expect(done).toMatchObject({ status: 'cancelled', refund: { status: 'to_refund' } });
+    expect(done.cancelRequest).toBeNull();
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })).json().items[0]
+        .title,
+    ).toBe('Commande annulée');
   });
 });

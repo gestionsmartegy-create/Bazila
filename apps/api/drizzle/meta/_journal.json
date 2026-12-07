@@ -155,6 +155,13 @@
       "when": 1796650967985,
       "tag": "0021_cash_confirmations",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796652676599,
+      "tag": "0022_order_parts_cancel_refund",
+      "breakpoints": true
     }
   ]
 }

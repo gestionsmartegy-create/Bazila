@@ -51,7 +51,10 @@ export interface Me {
 export const getMe = () => api<Me>(`${A}/me`);
 
 export interface Inbox {
-  counts: Record<'kyc' | 'payouts' | 'disputes' | 'kiosks' | 'support' | 'security', number>;
+  counts: Record<
+    'kyc' | 'payouts' | 'disputes' | 'kiosks' | 'support' | 'security' | 'orders',
+    number
+  >;
   alerts: { kind: string; label: string; to: string }[];
 }
 export const getInbox = () => api<Inbox>(`${A}/inbox`);
@@ -797,6 +800,115 @@ export const getReport = (type: ReportType) =>
     rows: string[][];
   }>(`${A}/reports/${type}`);
 
+// ---------- Commandes (A04)
+
+export type OrderTab =
+  | 'toutes'
+  | 'a_payer'
+  | 'en_cours'
+  | 'en_retard'
+  | 'terminees'
+  | 'annulees'
+  | 'litiges'
+  | 'annulation_demandee'
+  | 'a_rembourser';
+export type OrderStatus =
+  | 'pending_payment'
+  | 'confirmed'
+  | 'preparing'
+  | 'in_transit'
+  | 'ready_for_pickup'
+  | 'delivered'
+  | 'picked_up'
+  | 'cancelled'
+  | 'disputed';
+export interface OrderPart {
+  producerId: string;
+  name: string;
+  phone: string | null;
+  status: OrderStatus;
+  totalFcfa: number;
+}
+export interface AdminOrder {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  mode: 'delivery' | 'pickup';
+  paymentMethod: string;
+  totalFcfa: number;
+  itemCount: number;
+  buyer: { id: string; name: string };
+  producers: OrderPart[];
+  late: string | null;
+  cancelRequested: boolean;
+  refundStatus: 'none' | 'to_refund' | 'refunded';
+  createdAt: string;
+  confirmedAt: string | null;
+}
+export interface OrderList {
+  items: AdminOrder[];
+  total: number;
+  counts: Record<OrderTab, number>;
+  kpis: { ordersToday: number; revenueTodayFcfa: number; inProgress: number; late: number };
+}
+export interface AdminOrderDetail extends Omit<
+  AdminOrder,
+  'buyer' | 'itemCount' | 'cancelRequested' | 'refundStatus'
+> {
+  cancelRequest: { at: string; reason: string | null } | null;
+  refund: { status: 'none' | 'to_refund' | 'refunded'; at: string | null; ref: string | null };
+  subtotalFcfa: number;
+  deliveryFeeFcfa: number;
+  commissionFcfa: number;
+  buyer: { id: string; name: string; phone: string | null };
+  address: { line: string; landmark: string | null; contactPhone: string | null } | null;
+  kiosk: { name: string; address: string } | null;
+  agent: { name: string; phone: string | null } | null;
+  etaLabel: string | null;
+  items: {
+    id: string;
+    producerId: string;
+    productName: string;
+    qtyKg: number;
+    unitPricePerKg: number;
+    lineTotalFcfa: number;
+    status: OrderStatus;
+  }[];
+  payments: {
+    id: string;
+    provider: string;
+    status: string;
+    amountFcfa: number;
+    providerRef: string | null;
+    at: string;
+  }[];
+  events: { status: OrderStatus; note: string | null; at: string }[];
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  /** Annulée avant paiement alors qu'un paiement a abouti : à réactiver. */
+  paidAfterCancel: boolean;
+}
+export const reactivateOrder = (id: string) =>
+  api<{ id: string; status: OrderStatus }>(`${A}/orders/${encodeURIComponent(id)}/reactivate`, {
+    json: {},
+  });
+export const decideCancel = (id: string, approve: boolean, note?: string) =>
+  api<{ id: string; status: OrderStatus }>(
+    `${A}/orders/${encodeURIComponent(id)}/cancel-decision`,
+    {
+      json: { approve, ...(note ? { note } : {}) },
+    },
+  );
+export const markRefunded = (id: string, ref: string) =>
+  api<{ id: string }>(`${A}/orders/${encodeURIComponent(id)}/refunded`, { json: { ref } });
+export const getOrders = (p: { tab: OrderTab; period: string; mode?: string; q?: string }) => {
+  const qs = new URLSearchParams({ tab: p.tab, period: p.period });
+  if (p.mode) qs.set('mode', p.mode);
+  if (p.q) qs.set('q', p.q);
+  return api<OrderList>(`${A}/orders?${qs}`);
+};
+export const getOrder = (id: string) =>
+  api<AdminOrderDetail>(`${A}/orders/${encodeURIComponent(id)}`);
 // ---------- Finance : soldes Wave / Orange Money, commission BAZILA, rapprochement, performance
 
 export type FinanceChannel = 'wave' | 'orange_money' | 'cash';

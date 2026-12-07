@@ -559,6 +559,9 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'cancelled',
 ]);
 
+/** Remboursement d'une commande payée en ligne puis annulée (suivi par l'équipe). */
+export const refundStatusEnum = pgEnum('refund_status', ['none', 'to_refund', 'refunded']);
+
 export const orders = pgTable(
   'orders',
   {
@@ -589,6 +592,12 @@ export const orders = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    /** Commande payée : le client demande l'annulation, l'équipe décide. */
+    cancelRequestedAt: timestamp('cancel_requested_at', { withTimezone: true }),
+    cancelReason: text('cancel_reason'),
+    refundStatus: refundStatusEnum('refund_status').notNull().default('none'),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
+    refundRef: text('refund_ref'),
     /** Espèces : l'acheteur confirme avoir reçu la marchandise et payé. */
     buyerConfirmedAt: timestamp('buyer_confirmed_at', { withTimezone: true }),
     /** Espèces : chaque producteur confirme avoir reçu l'argent (id producteur → date ISO). */
@@ -622,6 +631,10 @@ export const orderItems = pgTable(
     lineTotalFcfa: integer('line_total_fcfa').notNull(),
     commissionFcfa: integer('commission_fcfa').notNull().default(0),
     negotiated: boolean('negotiated').notNull().default(false),
+    /** Avancement de la part de ce producteur (chaque producteur avance la sienne). */
+    status: orderStatusEnum('status').notNull().default('pending_payment'),
+    /** Livrée / remise au client : date qui libère le revenu du producteur. */
+    fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
   },
   (t) => [
     index('order_items_producer_idx').on(t.producerId),

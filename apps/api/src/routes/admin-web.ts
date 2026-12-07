@@ -134,7 +134,19 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
     const disputes = (await opts.disputes.list()).filter((d) => d.status !== 'resolved');
     const franchise = await opts.sessions.listFranchiseRequests('pending');
     const payouts = await payoutQueue();
+    const orderActions = (await opts.orders.listAll()).filter(
+      (o) => (o.cancelRequestedAt && o.status !== 'cancelled') || o.refundStatus === 'to_refund',
+    );
     const alerts = [
+      ...(orderActions.length
+        ? [
+            {
+              kind: 'orders',
+              label: `${orderActions.length} commande${orderActions.length > 1 ? 's' : ''} : annulation ou remboursement à traiter`,
+              to: '/commandes',
+            },
+          ]
+        : []),
       ...(payouts.unusual
         ? [
             {
@@ -183,6 +195,8 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
         support: (await opts.support.listTickets()).filter((t) => t.status !== 'resolu').length,
         security: (await opts.support.listRecoveries()).filter((r) => r.status === 'en_attente')
           .length,
+        // Demandes d'annulation à trancher et remboursements à faire
+        orders: orderActions.length,
       },
       alerts,
     };

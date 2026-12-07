@@ -71,18 +71,6 @@
     "changeNumber": "Changer de numéro",
     "nextReset": "Choisissez un nouveau code PIN."
   },
-  "install": {
-    "title": "Installer BAZILA",
-    "subtitle": "Ouvrez-la comme une app, même hors ligne.",
-    "cta": "Ajouter à l'écran d'accueil",
-    "later": "Plus tard",
-    "open": "Installer l'application",
-    "ios": {
-      "openSafari": "Ouvrez cette page dans Safari pour pouvoir l'installer.",
-      "step1": "Touchez le bouton Partager en bas de Safari",
-      "step2": "Choisissez « Sur l'écran d'accueil » puis Ajouter"
-    }
-  },
   "profile": {
     "title": "Créer mon profil",
     "photoTitle": "Votre photo",
@@ -975,7 +963,7 @@
     "soon": "Bientôt disponible",
     "codDeliveryOnly": "Disponible uniquement pour la livraison à domicile",
     "codCap": "Disponible jusqu'à {{cap}}",
-    "payWave": "Payer avec Wave",
+    "payWith": "Payer avec {{name}}",
     "orderCod": "Commander · payer à la livraison",
     "secure": "Paiement sécurisé · confirmation par SMS",
     "confirmed": "Commande {{ref}} confirmée !",
@@ -1003,13 +991,13 @@
       "address_required": "Ajoutez une adresse de livraison.",
       "kiosk_required": "Choisissez un kiosque de retrait.",
       "cod_delivery_only": "Le paiement à la livraison n'est possible qu'en livraison à domicile.",
-      "cod_over_cap": "Montant trop élevé pour le paiement à la livraison : payez avec Wave.",
+      "cod_over_cap": "Montant trop élevé pour le paiement à la livraison : payez avec Wave ou Orange Money.",
       "method_unavailable": "Ce moyen de paiement n'est pas encore disponible."
     }
   },
   "mockwave": {
     "badge": "SIMULATEUR · staging",
-    "title": "Wave (simulé)",
+    "title": "{{name}} (simulé)",
     "payTo": "Payer à BAZILA MARKET",
     "confirm": "Confirmer le paiement de {{amount}}",
     "fail": "Simuler un échec",
@@ -1018,25 +1006,31 @@
   },
   "payreturn": {
     "checking": "Vérification du paiement…",
-    "checkingHint": "Commande {{ref}} · nous attendons la confirmation de Wave.",
+    "checkingHint": "Commande {{ref}} · nous attendons la confirmation de {{name}}.",
+    "onPhone": "Validez le paiement sur votre téléphone",
     "paid": "Paiement confirmé",
     "paidHint": "Commande {{ref}} · {{total}} payés. Un SMS de confirmation vous est envoyé.",
     "track": "Suivre ma commande",
     "failed": "Paiement non abouti",
     "failedHint": "Aucun montant n'a été débité. Votre panier est conservé.",
-    "retry": "Réessayer avec Wave",
+    "retry": "Réessayer avec {{name}}",
     "backToCart": "Revenir au panier",
     "slow": "Confirmation en attente",
-    "slowHint": "Commande {{ref}} : la confirmation de Wave tarde. Nous vous confirmerons par SMS dès réception.",
-    "myOrders": "Voir mes commandes"
+    "slowHint": "Commande {{ref}} : la confirmation de {{name}} tarde. Nous vous confirmerons par SMS dès réception.",
+    "myOrders": "Voir mes commandes",
+    "done": "Paiement terminé",
+    "backToApp": "Retourner dans BAZILA",
+    "backToAppHint": "Revenez dans l'application BAZILA pour voir la confirmation de votre commande."
   },
   "track": {
     "title": "Commande #{{ref}}",
     "titlePickup": "Suivi commande #{{ref}}",
     "items": "{{n}} kg",
-    "payNow": "Payer maintenant avec Wave",
+    "payNow": "Payer maintenant avec {{name}}",
     "deliverySteps": "Suivi de livraison",
     "steps": "Étapes",
+    "byProducer": "Avancement par producteur",
+    "byProducerHint": "Chaque producteur prépare et envoie sa part de votre commande.",
     "estimated": "Estimé : {{eta}}",
     "agent": "Agent de livraison BAZILA",
     "call": "Appeler",
@@ -1050,6 +1044,17 @@
     "cancel": "Annuler la commande",
     "cancelled": "Commande annulée",
     "cancelledAt": "Annulée à {{t}}",
+    "askCancel": "Demander l'annulation",
+    "askCancelTitle": "Demander l'annulation",
+    "askCancelHint": "Votre commande est payée. Si les producteurs n'ont pas commencé, elle est annulée tout de suite ; sinon l'équipe BAZILA décide rapidement. En cas d'annulation, vous êtes remboursé de {{amount}}.",
+    "cancelledRefund": "Commande annulée : vous allez être remboursé",
+    "askCancelPlaceholder": "Pourquoi souhaitez-vous annuler ?",
+    "askCancelSend": "Envoyer la demande",
+    "cancelRequested": "Demande d'annulation envoyée",
+    "cancelRequestError": "La demande n'a pas pu être envoyée. Réessayez.",
+    "cancelRequestPending": "Demande d'annulation envoyée : l'équipe BAZILA vous répond rapidement.",
+    "refundPending": "💸 Remboursement de {{amount}} en cours par l'équipe BAZILA.",
+    "refunded": "✓ Remboursé : {{amount}} (réf. {{ref}}).",
     "hero": {
       "cancelled": "Commande annulée",
       "pending": "Paiement en attente",
@@ -1107,6 +1112,9 @@
     "disputeRefund": "remboursement de {{amount}}."
   },
   "porders": {
+    "cancelPending": "Annulation demandée",
+    "cancelPendingHint": "Le client a demandé l'annulation : ne préparez pas cette commande en attendant la décision de l'équipe BAZILA.",
+    "actionFailed": "Action impossible pour le moment. La commande a été mise à jour.",
     "title": "Mes ventes",
     "empty": "Aucune commande pour l'instant. Vos ventes apparaîtront ici.",
     "active": "À traiter ({{n}})",
@@ -1354,6 +1362,41 @@
     "error": "Opération impossible.",
     "noRefund": "Clos sans remboursement",
     "refunded": "Remboursé : {{amount}}"
+  },
+  "biometric": {
+    "title": "Connexion rapide",
+    "heading": {
+      "face-id": "Se connecter avec Face ID",
+      "touch-id": "Se connecter avec Touch ID",
+      "fingerprint": "Se connecter avec votre empreinte",
+      "biometric": "Se connecter avec la biométrie"
+    },
+    "subtitle": "Plus besoin de taper votre code PIN à chaque fois. Votre visage et vos empreintes ne quittent jamais le téléphone ; le code PIN reste toujours possible.",
+    "cta": {
+      "face-id": "Activer Face ID",
+      "touch-id": "Activer Touch ID",
+      "fingerprint": "Activer l'empreinte",
+      "biometric": "Activer la biométrie"
+    },
+    "use": {
+      "face-id": "Utiliser Face ID",
+      "touch-id": "Utiliser Touch ID",
+      "fingerprint": "Utiliser mon empreinte",
+      "biometric": "Utiliser la biométrie"
+    },
+    "name": {
+      "face-id": "Face ID",
+      "touch-id": "Touch ID",
+      "fingerprint": "Empreinte digitale",
+      "biometric": "Biométrie"
+    },
+    "skip": "Plus tard",
+    "reason": "Déverrouiller BAZILA",
+    "on": "Connexion rapide activée",
+    "off": "Connexion rapide désactivée",
+    "failed": "L'activation n'a pas abouti. Vous pourrez réessayer depuis Confidentialité & Sécurité.",
+    "invalidated": "La biométrie du téléphone a changé : entrez votre code PIN pour continuer.",
+    "enterPin": "Entrez votre code PIN pour activer la connexion rapide"
   },
   "ppromo": {
     "title": "Brader les invendus",

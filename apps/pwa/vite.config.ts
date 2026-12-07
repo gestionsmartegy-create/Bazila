@@ -28,6 +28,15 @@ export default defineConfig({
         orientation: 'portrait',
         background_color: '#0B6B3A',
         theme_color: '#00A550',
+        // ADR 003 : l'app s'installe depuis le Play Store, pas comme PWA
+        prefer_related_applications: true,
+        related_applications: [
+          {
+            platform: 'play',
+            url: 'https://play.google.com/store/apps/details?id=sn.bazila.market',
+            id: 'sn.bazila.market',
+          },
+        ],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

@@ -9,7 +9,7 @@ import type { FranchiseRepo } from '../franchise/repo.js';
 import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
 import { buildReceipt, receiptFileName, type ReceiptAudience } from '../orders/receipt.js';
 import { ACTIVE_STATUSES, OrderService, type CheckoutError } from '../orders/service.js';
-import type { PaymentProvider } from '../payments/provider.js';
+import type { PaymentProvider, PaymentProviders } from '../payments/provider.js';
 import type { UsersRepo } from '../users/repo.js';
 
 export interface OrdersRoutesOptions {
@@ -17,7 +17,7 @@ export interface OrdersRoutesOptions {
   cart: CartRepo;
   users: UsersRepo;
   franchise: FranchiseRepo;
-  payments: PaymentProvider;
+  payments: PaymentProviders;
   service: OrderService;
   jwtSecret: string;
 }
@@ -34,6 +34,9 @@ const ERR: Record<CheckoutError, number> = {
   forbidden: 403,
   bad_transition: 409,
   already_paid: 409,
+  paid_cancel_request: 409,
+  already_requested: 409,
+  cancel_pending: 409,
   not_cash: 409,
 };
 
@@ -82,10 +85,22 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         unitPricePerKg: i.unitPricePerKg,
         lineTotalFcfa: i.lineTotalFcfa,
         negotiated: i.negotiated,
+        status: i.status,
       })),
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
+      cancelRequest: o.cancelRequestedAt
+        ? { at: o.cancelRequestedAt.toISOString(), reason: o.cancelReason }
+        : null,
+      refund:
+        o.refundStatus === 'none'
+          ? null
+          : {
+              status: o.refundStatus,
+              at: o.refundedAt?.toISOString() ?? null,
+              ref: o.refundRef,
+            },
       cash: cashDto(o, items),
     };
     if (!detail) return base;
@@ -100,6 +115,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     const latest = payments[0] ?? null;
     return {
       ...base,
+      /** Payée en ligne : l'annulation passe par une demande à l'équipe. */
+      paidOnline: payments.some((p) => p.status === 'succeeded' && p.provider !== 'cash'),
       address: o.addressLine
         ? {
             line: o.addressLine,
@@ -116,6 +133,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         id: producerIds[i]!,
         name: name(p),
         phone: p?.phone ?? null,
+        /** Étape de la part de ce producteur. */
+        status: items.find((it) => it.producerId === producerIds[i])!.status,
       })),
       events: events.map((e) => ({
         status: e.status,
@@ -131,6 +150,21 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
             amountFcfa: latest.amountFcfa,
           }
         : null,
+    };
+  };
+  /**
+   * Vue producteur : ses lignes seulement, et l'étape de SA part (sauf annulation ou litige, qui
+   * concernent toute la commande). `orderStatus` garde l'étape de la commande entière.
+   */
+  const asProducer = (d: Awaited<ReturnType<typeof dto>>, producerId: string) => {
+    const mine = d.items.filter((i) => i.producerId === producerId);
+    const part = mine[0]?.status ?? d.status;
+    return {
+      ...d,
+      orderStatus: d.status,
+      status: d.status === 'cancelled' || d.status === 'disputed' ? d.status : part,
+      active: ACTIVE_STATUSES.includes(part) && d.status !== 'cancelled',
+      items: mine,
     };
   };
   const sendReceipt = async (reply: FastifyReply, o: OrderRecord, audience: ReceiptAudience) => {
@@ -208,6 +242,20 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       return typeof r === 'string' ? fail(reply, r) : dto(r, true);
     },
   );
+  app.post(
+    '/me/orders/:id/cancel-request',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ reason: z.string().trim().min(3).max(500) }),
+      },
+    },
+    async (req, reply) => {
+      const r = await svc.requestCancel(req.params.id, getAuth(req).userId, req.body.reason);
+      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
   /** Espèces : l'acheteur confirme avoir reçu la marchandise et payé le livreur / producteur. */
   app.post(
     '/me/orders/:id/confirm-receipt',
@@ -247,7 +295,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
   );
 
   // ---- Simulateur de paiement (dev / staging) : l'écran « portefeuille » confirme ou refuse
-  if (opts.payments.name === 'mock') {
+  if (Object.values(opts.payments).some((p) => p?.name === 'mock')) {
     app.get(
       '/payments/mock/:paymentId',
       { preHandler: guard, schema: { params: z.object({ paymentId: z.string() }) } },
@@ -262,6 +310,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           reference: o.reference,
           status: p.status,
           orderId: o.id,
+          method: o.paymentMethod,
         };
       },
     );
@@ -288,22 +337,69 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       },
     );
   }
-  // ---- Webhook Wave (public, signé HMAC ; le statut final vient toujours d'ici)
-  app.post(
-    '/payments/wave/webhook',
-    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
-    async (req, reply) => {
-      const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
-      const ev = opts.payments.parseWebhook(
+  // ---- Webhooks des encaisseurs (publics ; le statut final vient toujours d'ici, jamais de l'URL de retour)
+  const settleFromWebhook = async (
+    provider: PaymentProvider,
+    req: { headers: unknown; body: unknown; log: { warn: (o: object, m: string) => void } },
+  ): Promise<'ok' | 'rejected' | 'retry'> => {
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+    let ev;
+    try {
+      ev = await provider.parseWebhook(
         req.headers as Record<string, string | string[] | undefined>,
         raw,
       );
-      if (!ev) return reply.code(401).send({ error: 'invalid_signature' });
-      const p = await opts.orders.findPaymentByRef(ev.providerRef);
-      if (p) await svc.settlePayment(p, ev.status);
-      return { received: true };
-    },
-  );
+    } catch (e) {
+      req.log.warn({ err: e, provider: provider.name }, 'webhook: vérification impossible');
+      return 'retry';
+    }
+    if (!ev) return 'rejected';
+    if (ev.status === 'ignored') return 'ok';
+    const p = ev.paymentId
+      ? await opts.orders.findPayment(ev.paymentId)
+      : ev.providerRef
+        ? await opts.orders.findPaymentByRef(ev.providerRef)
+        : null;
+    if (!p || p.provider !== provider.name) return 'ok'; // inconnu : rien à faire, pas de nouvel envoi
+    if (ev.amountFcfa !== undefined && ev.amountFcfa !== p.amountFcfa) {
+      req.log.warn(
+        { paymentId: p.id, expected: p.amountFcfa, received: ev.amountFcfa },
+        'webhook: montant différent, paiement ignoré',
+      );
+      return 'ok';
+    }
+    await svc.settlePayment(p, ev.status);
+    return 'ok';
+  };
+  // Wave signe le corps exact reçu : on le garde brut (une re-sérialisation casserait la signature)
+  await app.register(async (raw) => {
+    raw.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) =>
+      done(null, body),
+    );
+    raw.post(
+      '/payments/wave/webhook',
+      { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+      async (req, reply) => {
+        const r = await settleFromWebhook(opts.payments.wave, req);
+        if (r === 'rejected') return reply.code(401).send({ error: 'invalid_signature' });
+        if (r === 'retry') return reply.code(503).send({ error: 'retry_later' });
+        return { received: true };
+      },
+    );
+  });
+  // Orange Money (US-ACH-013) : 202 vide = reçu ; 4xx = rejet définitif ; 5xx = Sonatel renvoie plus tard
+  const om = opts.payments.orange_money;
+  if (om && om.name === 'orange_money')
+    app.post(
+      '/payments/orange-money/webhook',
+      { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+      async (req, reply) => {
+        const r = await settleFromWebhook(om, req);
+        if (r === 'rejected') return reply.code(401).send({ error: 'invalid_notification' });
+        if (r === 'retry') return reply.code(503).send({ error: 'retry_later' });
+        return reply.code(202).send();
+      },
+    );
 
   // ---- US-PROD-009 (socle) · Ventes du producteur et avancement
   const requireRole = async (
@@ -318,10 +414,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     if (!u) return reply.code(403).send({ error: 'producer_only' });
     const list = await opts.orders.listForProducer(u.id);
     const items = [];
-    for (const o of list) {
-      const d = await dto(o, true);
-      items.push({ ...d, items: d.items.filter((i) => i.producerId === u.id) });
-    }
+    for (const o of list) items.push(asProducer(await dto(o, true), u.id));
     return { items };
   });
   app.get(
@@ -333,7 +426,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       const o = await opts.orders.findById(req.params.id);
       if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
         return reply.code(404).send({ error: 'not_found' });
-      return dto(o, true);
+      return asProducer(await dto(o, true), u.id);
     },
   );
   app.post(
@@ -366,13 +459,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           ...(req.body.etaLabel ? { etaLabel: req.body.etaLabel } : {}),
         });
       const fresh = (await opts.orders.findById(o.id))!;
-      const r = await svc.transition(
-        fresh,
-        req.body.status,
-        u.id,
-        req.body.status === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null,
-      );
-      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+      const r = await svc.advanceProducerPart(fresh, u.id, req.body.status);
+      return typeof r === 'string' ? fail(reply, r) : asProducer(await dto(r, true), u.id);
     },
   );
 

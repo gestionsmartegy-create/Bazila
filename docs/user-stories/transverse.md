@@ -21,7 +21,7 @@ figma: 2:182
 - Un indicateur de pagination (3 points) est présent, prévu pour un carrousel d'onboarding ultérieur (P2).
 
 #### Notes techniques (PWA)
-- Si l'app n'est pas installée, le splash peut enchaîner (une seule fois par semaine) sur US-ONB-006.
+- ~~Si l'app n'est pas installée, le splash peut enchaîner (une seule fois par semaine) sur US-ONB-006.~~ Retiré : l'app vient des stores (ADR 003).
 - Le splash est le shell mis en cache par le service worker : il s'affiche même hors ligne.
 
 ### US-ONB-002 · Choisir mon profil
@@ -88,6 +88,8 @@ figma: 2:1758
 - « Suivant » mène à la configuration de l'empreinte (US-AUTH-003), ignorable.
 
 ### US-ONB-006 · Installer BAZILA sur mon téléphone
+
+> **Remplacée (2026-11-25, ADR 003).** BAZILA s'installe depuis le Play Store et l'App Store : la PWA ne propose plus son installation (feuille et bouton retirés, mini-barre Chrome supprimée, manifeste avec `prefer_related_applications` vers `sn.bazila.market`). Le texte ci-dessous est conservé pour l'historique. Le bandeau de mise à jour du service worker reste actif pour la version web.
 labels: role:transverse, epic:onboarding, P1
 milestone: M0 · Socle & Onboarding
 figma: 2:182

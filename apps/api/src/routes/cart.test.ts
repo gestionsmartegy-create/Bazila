@@ -151,6 +151,17 @@ describe('panier et adresses (US-ACH-005/006)', () => {
       payload: { label: 'X', line: 'abc' },
     });
     expect(bad.statusCode).toBe(400);
+    // Choisir une adresse qui n'est pas celle par défaut pour la livraison
+    const picked = await app.inject({
+      method: 'PATCH',
+      url: '/v1/me/cart',
+      headers: auth,
+      payload: { mode: 'delivery', addressId: a2.json().id },
+    });
+    expect(picked.statusCode).toBe(200);
+    expect(picked.json().address.label).toBe('Bureau');
+    const reread = (await app.inject({ method: 'GET', url: '/v1/me/cart', headers: auth })).json();
+    expect(reread.address.label).toBe('Bureau');
     await app.inject({
       method: 'POST',
       url: `/v1/me/addresses/${a2.json().id}/default`,

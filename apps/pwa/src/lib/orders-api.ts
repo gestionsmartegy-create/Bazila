@@ -33,6 +33,9 @@ export interface OrderDto {
   createdAt: string;
   confirmedAt: string | null;
   deliveredAt: string | null;
+  /** Demande d'annulation envoyée à l'équipe (commande payée en ligne). */
+  cancelRequest?: { at: string; reason: string | null } | null;
+  refund?: { status: 'to_refund' | 'refunded'; at: string | null; ref: string | null } | null;
   /** Double confirmation du paiement en espèces ; null hors paiement à la livraison. */
   cash: CashConfirmation | null;
 }
@@ -42,6 +45,8 @@ export interface CashConfirmation {
   settled: boolean;
 }
 export interface OrderDetail extends OrderDto {
+  /** Payée en ligne : l'annulation passe par une demande à l'équipe. */
+  paidOnline?: boolean;
   address: {
     line: string;
     landmark: string | null;
@@ -52,7 +57,8 @@ export interface OrderDetail extends OrderDto {
   kiosk: KioskDto | null;
   agent: { name: string; phone: string | null } | null;
   buyer: { id: string; name: string; phone: string | null };
-  producers: { id: string; name: string; phone: string | null }[];
+  /** `status` : étape de la part de ce producteur (chacun avance la sienne). */
+  producers: { id: string; name: string; phone: string | null; status?: OrderStatus }[];
   events: { status: OrderStatus; note: string | null; at: string }[];
   payment: {
     id: string;
@@ -78,6 +84,12 @@ export const getOrder = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}`, { headers: auth() });
 export const cancelOrder = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}/cancel`, { method: 'POST', headers: auth() });
+export const requestCancel = (id: string, reason: string) =>
+  api<OrderDetail>(`/v1/me/orders/${id}/cancel-request`, {
+    method: 'POST',
+    json: { reason },
+    headers: auth(),
+  });
 /** Espèces : l'acheteur confirme avoir reçu sa commande et payé. */
 export const confirmReceipt = (id: string) =>
   api<OrderDetail>(`/v1/me/orders/${id}/confirm-receipt`, { method: 'POST', headers: auth() });
@@ -87,10 +99,14 @@ export const payAgain = (id: string) =>
     headers: auth(),
   });
 export const getMockPayment = (paymentId: string) =>
-  api<{ id: string; amountFcfa: number; reference: string; status: string; orderId: string }>(
-    `/v1/payments/mock/${paymentId}`,
-    { headers: auth() },
-  );
+  api<{
+    id: string;
+    amountFcfa: number;
+    reference: string;
+    status: string;
+    orderId: string;
+    method?: PaymentMethod;
+  }>(`/v1/payments/mock/${paymentId}`, { headers: auth() });
 export const settleMockPayment = (
   paymentId: string,
   outcome: 'succeeded' | 'failed' | 'cancelled',

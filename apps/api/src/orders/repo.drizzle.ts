@@ -1,4 +1,5 @@
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import type { OrderStatus } from '@bazila/shared';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { orderEvents, orderItems, orders, payments } from '../db/schema.js';
 import type {
@@ -23,7 +24,9 @@ export class DrizzleOrdersRepo implements OrdersRepo {
     return this.db.transaction(async (tx) => {
       const [row] = await tx.insert(orders).values(o).returning();
       if (items.length)
-        await tx.insert(orderItems).values(items.map((it) => ({ ...it, orderId: row!.id })));
+        await tx
+          .insert(orderItems)
+          .values(items.map((it) => ({ ...it, orderId: row!.id, status: o.status })));
       return toOrder(row!);
     });
   }
@@ -98,6 +101,36 @@ export class DrizzleOrdersRepo implements OrdersRepo {
     return (
       await this.db.select().from(orderItems).where(eq(orderItems.producerId, producerId))
     ).map(toItem);
+  }
+  async listItemsForOrders(orderIds: string[]) {
+    if (!orderIds.length) return [];
+    return (
+      await this.db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds))
+    ).map(toItem);
+  }
+  async setItemsStatus(
+    orderId: string,
+    status: OrderStatus,
+    opts: { producerId?: string; onlyIds?: string[]; fulfilledAt?: Date } = {},
+  ) {
+    if (opts.onlyIds && !opts.onlyIds.length) return;
+    await this.db
+      .update(orderItems)
+      .set({
+        status,
+        ...(opts.fulfilledAt
+          ? {
+              fulfilledAt: sql`coalesce(${orderItems.fulfilledAt}, ${opts.fulfilledAt.toISOString()}::timestamptz)`,
+            }
+          : {}),
+      })
+      .where(
+        and(
+          eq(orderItems.orderId, orderId),
+          opts.producerId ? eq(orderItems.producerId, opts.producerId) : undefined,
+          opts.onlyIds ? inArray(orderItems.id, opts.onlyIds) : undefined,
+        ),
+      );
   }
   async addEvent(e: Omit<OrderEventRecord, 'id' | 'createdAt'>) {
     const [r] = await this.db.insert(orderEvents).values(e).returning();

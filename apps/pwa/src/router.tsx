@@ -28,6 +28,7 @@ import { FarmScreen } from './profile/FarmScreen.js';
 import { NotificationSettingsScreen } from './profile/NotificationSettingsScreen.js';
 import { PrivacyScreen } from './profile/PrivacyScreen.js';
 import { ChangePinScreen } from './profile/ChangePinScreen.js';
+import { BiometricEnableScreen } from './profile/BiometricEnableScreen.js';
 import { CatalogScreen } from './catalog/CatalogScreen.js';
 import { SearchScreen } from './catalog/SearchScreen.js';
 import { ProductScreen } from './catalog/ProductScreen.js';
@@ -73,8 +74,11 @@ import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
 import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
 import { getActiveRole } from './lib/active-role.js';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { getMe } from './lib/users-api.js';
-import { getAccessToken } from './lib/session.js';
+import { getAccessToken, setAccessToken } from './lib/session.js';
+import { ApiError } from './lib/api.js';
+import { CrashScreen } from './components/CrashScreen.js';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -107,7 +111,7 @@ const otpRoute = createRoute({
   component: OtpScreen,
 });
 
-/** Numéro vérifié + proposition d'installation (US-ONB-006). */
+/** Numéro vérifié (US-ONB-004). */
 const verifiedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/onboarding/verified',
@@ -198,12 +202,61 @@ const changePinRoute = createRoute({
   path: '/profile/pin',
   component: ChangePinScreen,
 });
+/** US-MOB-005 · Activer Face ID / l'empreinte (apps natives). */
+const biometricEnableRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/biometric',
+  component: BiometricEnableScreen,
+});
 
 /** Accueil : catalogue pour les acheteurs (US-ACH-001) ; placeholder pour les autres rôles en attendant leurs tableaux de bord. */
+/** Profil introuvable (réseau, serveur) : on le dit et on propose de réessayer. */
+function HomeLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const detail =
+    error instanceof ApiError
+      ? `HTTP ${error.status}`
+      : error instanceof Error
+        ? error.message
+        : '';
+  return (
+    <main className="flex h-full flex-col items-center justify-center gap-4 bg-surface px-page text-center safe-top safe-bottom">
+      <p className="text-[48px]" aria-hidden>
+        📡
+      </p>
+      <h1 className="text-title1">Impossible de charger votre compte</h1>
+      <p className="text-body text-ink-secondary">Vérifiez votre connexion puis réessayez.</p>
+      <p className="text-caption text-ink-secondary">{detail}</p>
+      <button
+        type="button"
+        className="w-full rounded-button bg-primary px-4 py-3 text-body font-semibold text-white"
+        onClick={onRetry}
+      >
+        Réessayer
+      </button>
+    </main>
+  );
+}
+
 function HomeByRole() {
   const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: Boolean(getAccessToken()) });
+  const expired = me.error instanceof ApiError && me.error.status === 401;
+  useEffect(() => {
+    // Session refusée (expirée, appareil oublié) : retour à « Bon retour » plutôt qu'un écran vide.
+    if (!expired) return;
+    setAccessToken(null);
+    void router.navigate({ to: '/', replace: true });
+  }, [expired]);
   if (!getAccessToken()) return <CatalogScreen />;
-  if (!me.data) return <main className="h-full bg-bg" />;
+  if (me.isError) {
+    if (expired) return null;
+    return <HomeLoadError error={me.error} onRetry={() => void me.refetch()} />;
+  }
+  if (!me.data)
+    return (
+      <main className="flex h-full items-center justify-center bg-bg" aria-busy>
+        <span className="h-8 w-8 animate-spin rounded-pill border-4 border-primary-soft border-t-primary" />
+      </main>
+    );
   const role = getActiveRole(me.data.roles);
   if (role === 'acheteur') return <CatalogScreen />;
   if (role === 'producteur') return <ProducerDashboard />;
@@ -457,6 +510,7 @@ const routeTree = rootRoute.addChildren([
   notifRoute,
   privacyRoute,
   changePinRoute,
+  biometricEnableRoute,
   homeRoute,
   searchRoute,
   productRoute,
@@ -502,7 +556,16 @@ const routeTree = rootRoute.addChildren([
   orderReviewRoute,
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent' });
+/** Erreur dans un écran : même écran de secours que l'erreur de rendu globale, jamais une page blanche. */
+function RouteCrash({ error }: { error: unknown }) {
+  return <CrashScreen error={error instanceof Error ? error : new Error(String(error))} />;
+}
+
+export const router = createRouter({
+  routeTree,
+  defaultPreload: 'intent',
+  defaultErrorComponent: RouteCrash,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

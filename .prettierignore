@@ -3,3 +3,6 @@ node_modules
 pnpm-lock.yaml
 docs/design/screenshots
 *.md
+dist-native
+apps/pwa/android
+apps/pwa/ios

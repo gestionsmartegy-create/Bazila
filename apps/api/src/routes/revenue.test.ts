@@ -26,7 +26,7 @@ const env = {
   S3_REGION: 'garage',
   S3_BUCKET: 'bazila',
   REMEMBER_DAYS: 30,
-  PAYMENT_PROVIDER: 'mock' as const,
+  WAVE_PROVIDER: 'mock' as const,
 };
 const users = new MemoryUsersRepo();
 const catalog = new MemoryCatalogRepo([]);

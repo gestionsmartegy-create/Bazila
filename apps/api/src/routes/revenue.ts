@@ -50,7 +50,8 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     const sales = producerSales(userId, items, byOrder);
     const sold = sales.sold;
     const pending = [
-      ...items.filter((i) => PENDING.includes(byOrder.get(i.orderId)?.status ?? '')),
+      // Chaque producteur est payé sur SA part : son avancement compte, pas celui de la commande
+      ...items.filter((i) => PENDING.includes(i.status)),
       ...sales.cashAwaiting,
     ];
     const earned = sales.earned;
@@ -67,7 +68,10 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const dateOf = (i: (typeof items)[number]) =>
-      byOrder.get(i.orderId)?.deliveredAt ?? byOrder.get(i.orderId)?.createdAt ?? now;
+      i.fulfilledAt ??
+      byOrder.get(i.orderId)?.deliveredAt ??
+      byOrder.get(i.orderId)?.createdAt ??
+      now;
     return {
       items,
       byOrder,

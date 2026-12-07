@@ -17,6 +17,8 @@ export const Permission = z.enum([
   'kyc.view',
   'kyc.decide',
   'transactions.view',
+  'orders.view',
+  'orders.manage',
   'payouts.view',
   'payouts.approve',
   'disputes.manage',
@@ -50,6 +52,8 @@ const ADMIN: Permission[] = [
   'kyc.view',
   'kyc.decide',
   'transactions.view',
+  'orders.view',
+  'orders.manage',
   'payouts.view',
   'disputes.manage',
   'kiosks.view',
@@ -65,7 +69,8 @@ const ADMIN: Permission[] = [
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   super_admin: Permission.options,
   admin: ADMIN,
-  support: ['support.view', 'support.account_actions', 'users.view'],
+  // Le support suit les commandes pour répondre aux clients (lecture seule).
+  support: ['support.view', 'support.account_actions', 'users.view', 'orders.view'],
 };
 
 export const STAFF_ROLE_LABEL: Record<StaffRole, string> = {

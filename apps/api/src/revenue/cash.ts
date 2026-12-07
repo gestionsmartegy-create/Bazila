@@ -16,7 +16,8 @@ export function producerSales(
     byOrder.get(i.orderId)?.paymentMethod === 'cash_on_delivery';
   const cashConfirmed = (i: OrderItemRecord) =>
     Boolean(byOrder.get(i.orderId)?.cashConfirmations[producerId]);
-  const delivered = (i: OrderItemRecord) => SOLD.includes(byOrder.get(i.orderId)?.status ?? '');
+  // Part du producteur livrée ou remise, même si d'autres producteurs de la commande n'ont pas fini
+  const delivered = (i: OrderItemRecord) => SOLD.includes(i.status);
   const net = (i: OrderItemRecord) => i.lineTotalFcfa - i.commissionFcfa;
   const sold = items.filter((i) => delivered(i) && (!isCash(i) || cashConfirmed(i)));
   const cashAwaiting = items.filter((i) => delivered(i) && isCash(i) && !cashConfirmed(i));

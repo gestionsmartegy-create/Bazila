@@ -1,4 +1,4 @@
-import { formatFcfa, type PaymentMethod } from '@bazila/shared';
+import { formatFcfa, MVP_PAYMENT_METHODS, type PaymentMethod } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -11,13 +11,11 @@ import { getCart } from '../lib/cart-api.js';
 import { checkout } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getPublicSettings } from '../lib/session-api.js';
+import { BrandMark } from './BrandMark.js';
+import { brandOf } from './payment-brand.js';
 
-const METHODS: { key: PaymentMethod; icon: string; soon?: boolean }[] = [
-  { key: 'wave', icon: '🌊' },
-  { key: 'orange_money', icon: '🟠', soon: true },
-  { key: 'free_money', icon: '💜', soon: true },
-  { key: 'cash_on_delivery', icon: '💵' },
-];
+// Free Money retiré de l'offre (les commandes passées restent lisibles).
+const METHODS: PaymentMethod[] = ['wave', 'orange_money', 'cash_on_delivery'];
 
 /** US-ACH-007 · Choix du moyen de paiement et création de la commande. */
 export function CheckoutScreen() {
@@ -33,13 +31,16 @@ export function CheckoutScreen() {
     (settings.data as { cashOnDeliveryCapFcfa?: number } | undefined)?.cashOnDeliveryCapFcfa ??
     50_000;
   const codDisabled = !c || c.mode !== 'delivery' || c.summary.total > cap;
+  // Moyens activés côté serveur (US-ACH-013) ; les autres restent « Bientôt disponible »
+  const enabled: readonly PaymentMethod[] = settings.data?.paymentMethods ?? MVP_PAYMENT_METHODS;
+  const brand = brandOf(method);
   const pay = useMutation({
     mutationFn: () => checkout(method),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['cart'] });
       void qc.invalidateQueries({ queryKey: ['orders'] });
       if (r.launchUrl) {
-        // Wave : on part vers le portefeuille (deep link / page Wave) ; le retour passe par /orders/:id/payment
+        // Wave / Orange Money : on part vers le portefeuille (deep link / page opérateur) ; retour par /orders/:id/payment
         window.location.assign(r.launchUrl);
         return;
       }
@@ -56,7 +57,10 @@ export function CheckoutScreen() {
       ),
   });
   if (!c) return <main className="h-full bg-surface" />;
-  const canPay = c.lines.length > 0 && !(method === 'cash_on_delivery' && codDisabled);
+  const canPay =
+    c.lines.length > 0 &&
+    enabled.includes(method) &&
+    !(method === 'cash_on_delivery' && codDisabled);
 
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-surface px-page safe-top safe-bottom">
@@ -74,37 +78,38 @@ export function CheckoutScreen() {
 
       <h2 className="mt-8 text-body font-bold">{t('checkout.choose')}</h2>
       <ul className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label={t('checkout.choose')}>
-        {METHODS.map((m) => {
-          const disabled = m.soon || (m.key === 'cash_on_delivery' && codDisabled);
-          const selected = method === m.key;
+        {METHODS.map((key) => {
+          const soon = !enabled.includes(key);
+          const disabled = soon || (key === 'cash_on_delivery' && codDisabled);
+          const selected = method === key;
           return (
-            <li key={m.key}>
+            <li key={key}>
               <button
                 type="button"
                 role="radio"
                 aria-checked={selected}
                 disabled={disabled}
-                onClick={() => setMethod(m.key)}
+                onClick={() => setMethod(key)}
                 className={`flex w-full items-center gap-3 rounded-card border-2 px-4 py-3 text-left ${selected ? 'border-info bg-info-soft' : 'border-transparent bg-bg'} ${disabled ? 'opacity-50' : ''}`}
               >
                 <span
-                  className="flex h-11 w-11 items-center justify-center rounded-button bg-surface text-2xl"
+                  className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-button bg-surface text-2xl"
                   aria-hidden
                 >
-                  {m.icon}
+                  <BrandMark method={key} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-body font-bold">
-                    {t(`checkout.method.${m.key}.name`)}
+                    {t(`checkout.method.${key}.name`)}
                   </span>
                   <span className="block text-caption text-ink-secondary">
-                    {m.soon
+                    {soon
                       ? t('checkout.soon')
-                      : m.key === 'cash_on_delivery' && codDisabled
+                      : key === 'cash_on_delivery' && codDisabled
                         ? c.mode !== 'delivery'
                           ? t('checkout.codDeliveryOnly')
                           : t('checkout.codCap', { cap: formatFcfa(cap) })
-                        : t(`checkout.method.${m.key}.hint`)}
+                        : t(`checkout.method.${key}.hint`)}
                   </span>
                 </span>
                 <span
@@ -121,13 +126,15 @@ export function CheckoutScreen() {
 
       <div className="mt-auto pt-6">
         <Button
-          icon={method === 'wave' ? '🌊' : '💵'}
-          className={method === 'wave' ? '!bg-info' : ''}
+          icon={<BrandMark method={method} small />}
+          className={brand.ctaClass}
           disabled={!canPay}
           loading={pay.isPending}
           onClick={() => pay.mutate()}
         >
-          {method === 'wave' ? t('checkout.payWave') : t('checkout.orderCod')}
+          {method === 'cash_on_delivery'
+            ? t('checkout.orderCod')
+            : t('checkout.payWith', { name: brand.label })}
         </Button>
         <p className="mt-2 text-center text-caption text-ink-secondary">{t('checkout.secure')}</p>
       </div>

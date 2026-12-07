@@ -8,7 +8,7 @@ import type { SettingsService } from '../admin/settings.js';
 import { buildCart, type BuiltCart, type CartDeps } from '../cart/build.js';
 import type { CartRepo } from '../cart/repo.js';
 import type { Notifier } from '../notifications/repo.js';
-import type { PaymentProvider } from '../payments/provider.js';
+import { isOnlineMethod, type PaymentProviders } from '../payments/provider.js';
 import type { ProducerRepo } from '../producer/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
@@ -26,6 +26,9 @@ export type CheckoutError =
   | 'forbidden'
   | 'bad_transition'
   | 'already_paid'
+  | 'paid_cancel_request'
+  | 'already_requested'
+  | 'cancel_pending'
   | 'not_cash';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
@@ -42,6 +45,43 @@ const TRANSITIONS: Record<string, OrderStatus[]> = {
 };
 export const canTransition = (from: OrderStatus, to: OrderStatus) =>
   (TRANSITIONS[from] ?? []).includes(to);
+/** Étapes d'une part producteur, dans l'ordre. */
+const PART_STEPS: OrderStatus[] = ['confirmed', 'preparing', 'in_transit', 'delivered'];
+const PART_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
+  confirmed: 'preparing',
+  preparing: 'in_transit',
+  in_transit: 'delivered',
+};
+/** Rang d'avancement (les étapes de fin de commande au-dessus de « en route »). */
+const RANK: Partial<Record<OrderStatus, number>> = {
+  pending_payment: 0,
+  confirmed: 1,
+  preparing: 2,
+  in_transit: 3,
+  ready_for_pickup: 4,
+  delivered: 5,
+  picked_up: 5,
+};
+/**
+ * Étape de la commande déduite des parts : « livrée » quand toutes le sont, « en route » quand
+ * toutes sont parties, « en préparation » dès qu'un producteur a commencé.
+ */
+export function orderStepFromParts(parts: OrderStatus[]): OrderStatus {
+  const r = parts.map((p) => PART_STEPS.indexOf(p));
+  if (r.every((x) => x === 3)) return 'delivered';
+  if (r.every((x) => x >= 2)) return 'in_transit';
+  if (r.some((x) => x >= 1)) return 'preparing';
+  return 'confirmed';
+}
+const PART_TEXT: Partial<Record<OrderStatus, string>> = {
+  preparing: 'sont en préparation',
+  in_transit: 'sont en route',
+  delivered: 'ont été livrés',
+};
+
+/** Commande annulée avant d'avoir été confirmée (donc avant tout paiement reçu). */
+export const paidAfterCancel = (o: OrderRecord) => o.status === 'cancelled' && !o.confirmedAt;
+
 export const ACTIVE_STATUSES: OrderStatus[] = [
   'pending_payment',
   'confirmed',
@@ -58,7 +98,7 @@ export interface OrderServiceDeps {
   users: UsersRepo;
   settings: SettingsService | null;
   defaults: PlatformSettings;
-  payments: PaymentProvider;
+  payments: PaymentProviders;
   notify: Notifier;
   sms: SmsProvider;
   pwaUrl: string;
@@ -66,6 +106,13 @@ export interface OrderServiceDeps {
   /** Appelé quand une commande est livrée / récupérée (entrées de stock kiosque, US-FRA-003). */
   onFulfilled?: (order: OrderRecord, items: import('./repo.js').OrderItemRecord[]) => Promise<void>;
 }
+
+const METHOD_LABEL: Record<PaymentMethod, string> = {
+  wave: 'Wave',
+  orange_money: 'Orange Money',
+  free_money: 'Free Money',
+  cash_on_delivery: 'à la livraison',
+};
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: 'En attente de paiement',
@@ -100,7 +147,7 @@ export class OrderService {
     return `BZ-${Date.now()}`;
   }
 
-  /** US-ACH-007 · Crée la commande depuis le panier ; Wave → session de paiement, espèces → confirmée. */
+  /** US-ACH-007/013 · Crée la commande depuis le panier ; Wave / Orange Money → session de paiement, espèces → confirmée. */
   async checkout(
     buyerId: string,
     method: PaymentMethod,
@@ -113,7 +160,7 @@ export class OrderService {
     if (cart.mode === 'delivery' && !cart.address) return 'address_required';
     if (cart.mode === 'pickup' && !cart.kiosk) return 'kiosk_required';
     const s = await this.settings();
-    if (method === 'orange_money' || method === 'free_money') return 'method_unavailable';
+    if (isOnlineMethod(method) && !this.d.payments[method]) return 'method_unavailable';
     if (method === 'cash_on_delivery') {
       if (cart.mode !== 'delivery') return 'cod_delivery_only';
       if (cart.summary.total > s.cashOnDeliveryCapFcfa) return 'cod_over_cap';
@@ -182,15 +229,22 @@ export class OrderService {
       (p) => p.status === 'pending' && p.launchUrl,
     );
     if (pending) return pending;
+    const method = isOnlineMethod(order.paymentMethod) ? order.paymentMethod : 'wave';
+    const provider = this.d.payments[method];
+    if (!provider)
+      throw Object.assign(new Error(`aucun encaisseur pour ${method}`), {
+        statusCode: 400,
+        code: 'method_unavailable',
+      });
     const payment = await this.d.orders.createPayment({
       orderId: order.id,
-      provider: this.d.payments.name,
+      provider: provider.name,
       providerRef: null,
       status: 'pending',
       amountFcfa: order.totalFcfa,
       launchUrl: null,
     });
-    const session = await this.d.payments.createCheckout({
+    const session = await provider.createCheckout({
       paymentId: payment.id,
       reference: order.reference,
       amountFcfa: order.totalFcfa,
@@ -208,8 +262,10 @@ export class OrderService {
     order: OrderRecord,
     byUserId: string | null,
     note: string,
+    opts: { reactivate?: boolean } = {},
   ): Promise<OrderRecord> {
-    if (order.status !== 'pending_payment') return order;
+    const reactivate = opts.reactivate === true && paidAfterCancel(order);
+    if (order.status !== 'pending_payment' && !reactivate) return order;
     const items = await this.d.orders.listItems(order.id);
     for (const it of items) {
       if (!it.productId) continue;
@@ -219,11 +275,14 @@ export class OrderService {
           quantityKg: Math.max(0, p.quantityKg - it.qtyKg),
         });
     }
-    await this.d.cart.clearItems(order.buyerId);
+    // Réactivation : le panier a pu être rempli depuis l'annulation, on n'y touche pas.
+    if (!reactivate) await this.d.cart.clearItems(order.buyerId);
     const updated = (await this.d.orders.update(order.id, {
       status: 'confirmed',
       confirmedAt: this.now(),
+      ...(reactivate ? { cancelledAt: null } : {}),
     }))!;
+    await this.d.orders.setItemsStatus(order.id, 'confirmed');
     await this.d.orders.addEvent({ orderId: order.id, status: 'confirmed', note, byUserId });
     const buyer = await this.d.users.findById(order.buyerId);
     const name = [buyer?.firstName, buyer?.lastName].filter(Boolean).join(' ') || 'Un acheteur';
@@ -262,8 +321,41 @@ export class OrderService {
     await this.d.orders.updatePayment(payment.id, { status });
     const order = await this.d.orders.findById(payment.orderId);
     if (!order) return null;
-    if (status === 'succeeded') return this.confirm(order, null, 'Paiement Wave reçu');
+    if (status === 'succeeded') {
+      // Le QR / la session reste payable un moment après une annulation : l'argent est encaissé,
+      // la commande reprend (sinon le client paie pour rien).
+      if (paidAfterCancel(order))
+        return this.confirm(
+          order,
+          null,
+          `Paiement ${METHOD_LABEL[order.paymentMethod]} reçu après annulation : commande réactivée`,
+          { reactivate: true },
+        );
+      return this.confirm(order, null, `Paiement ${METHOD_LABEL[order.paymentMethod]} reçu`);
+    }
     return order;
+  }
+
+  /**
+   * Admin : réactive une commande annulée avant paiement alors qu'un paiement a bien abouti
+   * (cas survenu avant la réactivation automatique).
+   */
+  async reactivatePaid(
+    orderId: string,
+    byUserId: string,
+  ): Promise<OrderRecord | 'not_found' | 'bad_transition'> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    const paid = (await this.d.orders.listPayments(o.id)).some((p) => p.status === 'succeeded');
+    if (!paidAfterCancel(o) || !paid) return 'bad_transition';
+    return this.confirm(
+      o,
+      byUserId,
+      'Paiement reçu après annulation : commande réactivée par l’équipe',
+      {
+        reactivate: true,
+      },
+    );
   }
 
   async cancelByBuyer(orderId: string, buyerId: string): Promise<OrderRecord | CheckoutError> {
@@ -271,7 +363,109 @@ export class OrderService {
     if (!o) return 'not_found';
     if (o.buyerId !== buyerId) return 'forbidden';
     if (o.status !== 'pending_payment' && o.status !== 'confirmed') return 'bad_transition';
+    // Payée en ligne : l'annulation passe par une demande à l'équipe, qui rembourse.
+    if (o.status === 'confirmed' && (await this.paidOnline(o.id))) return 'paid_cancel_request';
     return this.transition(o, 'cancelled', buyerId, "Annulée par l'acheteur");
+  }
+
+  /** Un paiement en ligne (Wave, Orange Money…) a abouti pour cette commande. */
+  async paidOnline(orderId: string): Promise<boolean> {
+    return (await this.d.orders.listPayments(orderId)).some(
+      (p) => p.status === 'succeeded' && p.provider !== 'cash',
+    );
+  }
+
+  /** Commande payée en ligne : l'acheteur demande l'annulation (avant le départ de la commande). */
+  async requestCancel(
+    orderId: string,
+    buyerId: string,
+    reason: string,
+  ): Promise<OrderRecord | CheckoutError> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    if (o.buyerId !== buyerId) return 'forbidden';
+    if (o.status !== 'confirmed' && o.status !== 'preparing') return 'bad_transition';
+    if (!(await this.paidOnline(o.id))) return 'bad_transition';
+    if (o.cancelRequestedAt) return 'already_requested';
+    const items = await this.d.orders.listItems(o.id);
+    // Aucun producteur n'a commencé : rien n'est perdu, l'annulation est immédiate.
+    if (items.every((i) => i.status === 'confirmed'))
+      return this.transition(o, 'cancelled', buyerId, `Annulée par l'acheteur : ${reason}`);
+    const r = (await this.d.orders.update(o.id, {
+      cancelRequestedAt: this.now(),
+      cancelReason: reason,
+    }))!;
+    // En attendant la décision de l'équipe, personne ne prépare pour rien.
+    for (const pid of new Set(items.map((i) => i.producerId))) {
+      const started = items.find((i) => i.producerId === pid)!.status !== 'confirmed';
+      await this.d.notify({
+        userId: pid,
+        type: 'payment',
+        title: 'Annulation demandée',
+        body: started
+          ? `Le client demande l'annulation de ${o.reference}. L'équipe BAZILA décide rapidement : mettez la préparation en pause.`
+          : `Le client demande l'annulation de ${o.reference} : ne commencez pas la préparation avant la décision de l'équipe BAZILA.`,
+        link: `/producer/orders/${o.id}`,
+      });
+    }
+    return r;
+  }
+
+  /** Équipe : accepte (annulation + remboursement à faire) ou refuse la demande d'annulation. */
+  async decideCancel(
+    orderId: string,
+    staffId: string,
+    approve: boolean,
+    note: string | null,
+  ): Promise<OrderRecord | CheckoutError> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    if (!o.cancelRequestedAt) return 'bad_transition';
+    if (approve)
+      return this.transition(o, 'cancelled', staffId, note ?? 'Annulation acceptée par l’équipe');
+    const r = (await this.d.orders.update(o.id, { cancelRequestedAt: null, cancelReason: null }))!;
+    for (const pid of new Set((await this.d.orders.listItems(o.id)).map((i) => i.producerId)))
+      await this.d.notify({
+        userId: pid,
+        type: 'payment',
+        title: 'Commande maintenue',
+        body: `L'annulation de ${o.reference} est refusée : vous pouvez préparer la commande.`,
+        link: `/producer/orders/${o.id}`,
+      });
+    await this.d.notify({
+      userId: o.buyerId,
+      type: 'payment',
+      title: `Commande ${o.reference}`,
+      body: `Votre demande d'annulation n'a pas été acceptée${note ? ` : ${note}` : '.'} La commande suit son cours.`,
+      link: `/orders/${o.id}`,
+    });
+    return r;
+  }
+
+  /** Équipe : le remboursement a été fait chez l'opérateur (référence de l'opération). */
+  async markRefunded(
+    orderId: string,
+    ref: string,
+  ): Promise<OrderRecord | 'not_found' | 'bad_transition'> {
+    const o = await this.d.orders.findById(orderId);
+    if (!o) return 'not_found';
+    if (o.refundStatus !== 'to_refund') return 'bad_transition';
+    const r = (await this.d.orders.update(o.id, {
+      refundStatus: 'refunded',
+      refundedAt: this.now(),
+      refundRef: ref,
+    }))!;
+    const msg = `BAZILA : commande ${o.reference} remboursée (${o.totalFcfa.toLocaleString('fr-FR')} FCFA, réf. ${ref}).`;
+    await this.d.notify({
+      userId: o.buyerId,
+      type: 'payment',
+      title: 'Remboursement effectué',
+      body: msg.replace('BAZILA : ', ''),
+      link: `/orders/${o.id}`,
+    });
+    const buyer = await this.d.users.findById(o.buyerId);
+    if (buyer) await this.d.sms.send(buyer.phone, msg);
+    return r;
   }
 
   /** Changement d'état par le producteur, le kiosque ou l'admin, avec notification de l'acheteur. */
@@ -280,11 +474,17 @@ export class OrderService {
     to: OrderStatus,
     byUserId: string | null,
     note: string | null,
+    opts: { notifyBuyer?: boolean; syncParts?: boolean } = {},
   ): Promise<OrderRecord | CheckoutError> {
     if (!canTransition(o.status, to)) return 'bad_transition';
     const patch: Parameters<OrdersRepo['update']>[1] = { status: to };
     if (to === 'delivered' || to === 'picked_up') patch.deliveredAt = this.now();
-    if (to === 'cancelled') patch.cancelledAt = this.now();
+    if (to === 'cancelled') {
+      patch.cancelledAt = this.now();
+      patch.cancelRequestedAt = null;
+      // Payée en ligne : l'argent est à rendre au client.
+      if (await this.paidOnline(o.id)) patch.refundStatus = 'to_refund';
+    }
     if (to === 'cancelled' && o.status !== 'pending_payment') {
       // stock restitué
       for (const it of await this.d.orders.listItems(o.id)) {
@@ -298,12 +498,33 @@ export class OrderService {
       for (const pay of await this.d.orders.listPayments(o.id))
         if (pay.status === 'pending')
           await this.d.orders.updatePayment(pay.id, { status: 'cancelled' });
+      // Les producteurs arrêtent la préparation.
+      const its = await this.d.orders.listItems(o.id);
+      for (const pid of new Set(its.map((i) => i.producerId)))
+        await this.d.notify({
+          userId: pid,
+          type: 'payment',
+          title: 'Commande annulée',
+          body: `La commande ${o.reference} a été annulée : ne la préparez pas. Le stock vous est rendu.`,
+          link: `/producer/orders/${o.id}`,
+        });
     }
     const updated = (await this.d.orders.update(o.id, patch))!;
+    // Les parts en retard suivent la commande (annulation, litige, kiosque, ou un seul producteur).
+    const items = opts.syncParts === false ? [] : await this.d.orders.listItems(o.id);
+    const behind =
+      to === 'cancelled' || to === 'disputed'
+        ? items
+        : items.filter((i) => (RANK[i.status] ?? 99) < (RANK[to] ?? -1));
+    if (behind.length)
+      await this.d.orders.setItemsStatus(o.id, to, {
+        onlyIds: behind.map((i) => i.id),
+        ...(to === 'delivered' || to === 'picked_up' ? { fulfilledAt: this.now() } : {}),
+      });
     await this.d.orders.addEvent({ orderId: o.id, status: to, note, byUserId });
     if ((to === 'delivered' || to === 'picked_up') && this.d.onFulfilled)
       await this.d.onFulfilled(updated, await this.d.orders.listItems(o.id));
-    if (byUserId !== o.buyerId) {
+    if (byUserId !== o.buyerId && opts.notifyBuyer !== false) {
       const body: Partial<Record<OrderStatus, string>> = {
         preparing: `Votre commande ${o.reference} est en préparation chez le producteur.`,
         in_transit:
@@ -313,7 +534,10 @@ export class OrderService {
         ready_for_pickup: `Votre commande ${o.reference} est disponible au kiosque. Montrez votre code ${o.reference} pour la retirer.`,
         delivered: `Votre commande ${o.reference} a été livrée. Merci ! Vous pouvez l'évaluer.`,
         picked_up: `Commande ${o.reference} récupérée au kiosque. Merci !`,
-        cancelled: `Votre commande ${o.reference} a été annulée.`,
+        cancelled:
+          patch.refundStatus === 'to_refund'
+            ? `Votre commande ${o.reference} a été annulée. Vous serez remboursé de ${o.totalFcfa.toLocaleString('fr-FR')} FCFA.`
+            : `Votre commande ${o.reference} a été annulée.`,
       };
       if (body[to])
         await this.d.notify({
@@ -336,6 +560,62 @@ export class OrderService {
   }
 
   /**
+   * Un producteur avance SA part (préparation → en route → livrée) sans toucher celles des
+   * autres. L'étape de la commande suit : elle n'est « livrée » que quand toutes les parts le sont.
+   */
+  async advanceProducerPart(
+    o: OrderRecord,
+    producerId: string,
+    to: OrderStatus,
+  ): Promise<OrderRecord | CheckoutError> {
+    const items = await this.d.orders.listItems(o.id);
+    const mine = items.filter((i) => i.producerId === producerId);
+    if (!mine.length) return 'not_found';
+    const current = mine[0]!.status;
+    if (PART_NEXT[current] !== to) return 'bad_transition';
+    if (to === 'delivered' && o.mode !== 'delivery') return 'bad_transition';
+    // Demande d'annulation en cours : on attend la décision de l'équipe.
+    if (o.cancelRequestedAt) return 'cancel_pending';
+    await this.d.orders.setItemsStatus(o.id, to, {
+      producerId,
+      ...(to === 'delivered' ? { fulfilledAt: this.now() } : {}),
+    });
+    const producerIds = [...new Set(items.map((i) => i.producerId))];
+    const multi = producerIds.length > 1;
+    const parts = producerIds.map((pid) =>
+      pid === producerId ? to : items.find((i) => i.producerId === pid)!.status,
+    );
+    const step = orderStepFromParts(parts);
+    let order = o;
+    if ((RANK[step] ?? 0) > (RANK[o.status] ?? 0)) {
+      const note = step === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null;
+      // Plusieurs producteurs : l'acheteur est prévenu part par part, et à la livraison complète.
+      const r = await this.transition(o, step, producerId, note, {
+        notifyBuyer: !multi || step === 'delivered',
+        syncParts: false,
+      });
+      if (typeof r === 'string') return r;
+      order = r;
+    }
+    // La dernière livraison est annoncée par « Livrée » (commande complète), pas en double.
+    if (multi && PART_TEXT[to] && order.status !== 'delivered') {
+      const p = await this.d.users.findById(producerId);
+      const who = [p?.firstName, p?.lastName].filter(Boolean).join(' ') || 'un producteur';
+      const done = parts.filter(
+        (x) => x === to || PART_STEPS.indexOf(x) > PART_STEPS.indexOf(to),
+      ).length;
+      await this.d.notify({
+        userId: o.buyerId,
+        type: 'payment',
+        title: `Commande ${o.reference}`,
+        body: `Les produits de ${who} ${PART_TEXT[to]} (${done}/${parts.length} producteurs).`,
+        link: `/orders/${o.id}`,
+      });
+    }
+    return order;
+  }
+
+  /**
    * Paiement en espèces : l'acheteur confirme avoir reçu et payé, chaque producteur confirme
    * avoir reçu l'argent. Le paiement espèces passe à « réussi » seulement quand tous ont confirmé.
    * Idempotent : une confirmation déjà enregistrée ne change rien.
@@ -345,8 +625,12 @@ export class OrderService {
     by: { role: 'buyer' } | { role: 'producer'; producerId: string },
   ): Promise<OrderRecord | CheckoutError> {
     if (o.paymentMethod !== 'cash_on_delivery') return 'not_cash';
-    if (!['in_transit', 'delivered', 'picked_up'].includes(o.status)) return 'bad_transition';
     const items = await this.d.orders.listItems(o.id);
+    // Le producteur confirme dès que SA part est en route ou livrée, même si d'autres traînent
+    const stepOf =
+      by.role === 'producer' ? items.find((i) => i.producerId === by.producerId)?.status : o.status;
+    if (!stepOf) return 'forbidden';
+    if (!['in_transit', 'delivered', 'picked_up'].includes(stepOf)) return 'bad_transition';
     const producers = [...new Set(items.map((i) => i.producerId))];
     let order = o;
     const now = this.now();
