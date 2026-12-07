@@ -86,7 +86,7 @@ export function Security() {
                   className="flex items-center gap-3 rounded-card border border-line p-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{x.title}</p>
+                    <p className="font-medium">{x.title}</p>
                     <p className="text-table">
                       {x.detail} · {dateTime(x.at)}
                     </p>
@@ -108,7 +108,7 @@ export function Security() {
             {d?.policies.map((p) => (
               <li key={p.title} className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{p.title}</p>
+                  <p className="font-medium">{p.title}</p>
                   <p className="text-table">{p.text}</p>
                 </div>
                 <Badge tone={p.active ? 'green' : 'grey'}>{p.active ? 'Actif' : 'Inactif'}</Badge>
@@ -165,7 +165,7 @@ function AuditLog({ onClose }: { onClose: () => void }) {
         {!d ? (
           <Loading />
         ) : d.items.length === 0 ? (
-          <Empty title="Aucune entrée." />
+          <Empty title="Aucune entrée" />
         ) : (
           <Table head={['Date', 'Action', 'Par', 'Cible', 'Détails']}>
             {d.items.map((a) => (

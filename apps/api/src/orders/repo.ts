@@ -86,7 +86,8 @@ export interface OrdersRepo {
   listForBuyer(buyerId: string): Promise<OrderRecord[]>;
   listForProducer(producerId: string): Promise<OrderRecord[]>;
   listForKiosk(kioskId: string): Promise<OrderRecord[]>;
-  listAll(): Promise<OrderRecord[]>;
+  /** Les plus récentes d'abord ; 500 au plus sauf `unlimited` (tableaux de bord, rapports). */
+  listAll(opts?: { unlimited?: boolean }): Promise<OrderRecord[]>;
   /** Finance : toutes les commandes, lignes et paiements, sans limite (3 lectures). */
   listEverything(): Promise<{
     orders: OrderRecord[];

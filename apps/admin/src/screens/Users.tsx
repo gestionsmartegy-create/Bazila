@@ -131,9 +131,7 @@ export function Users() {
       {!d ? (
         <Loading />
       ) : d.items.length === 0 ? (
-        <Empty title="Aucun utilisateur ne correspond.">
-          Modifiez la recherche ou les filtres.
-        </Empty>
+        <Empty title="Aucun utilisateur ne correspond">Modifiez la recherche ou les filtres.</Empty>
       ) : (
         <Table head={['Utilisateur', 'Rôle', 'Zone', 'État', 'Dernière activité']}>
           {d.items.map((u) => (
@@ -283,8 +281,8 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
             <Field k="Label BAZILA" v={u.isCertified ? 'Certifié' : 'Non'} />
           </div>
           {d.franchiseRequest?.status === 'pending' && can('users.manage') && (
-            <div className="rounded-card bg-amber p-4">
-              <p className="font-semibold">Demande « Devenir franchisé » en attente</p>
+            <div className="rounded-card border border-line p-4">
+              <p className="font-medium">Demande « Devenir franchisé » en attente</p>
               {d.franchiseRequest.message && <p className="mt-1">{d.franchiseRequest.message}</p>}
               <div className="mt-3 flex gap-2">
                 <Button
@@ -312,7 +310,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
             <div>
-              <h3 className="text-eyebrow uppercase">Appareils connus</h3>
+              <h3 className="text-[13px] font-medium text-ink">Appareils connus</h3>
               <ul className="mt-2 flex flex-col gap-1 text-table">
                 {d.devices.length === 0 && (
                   <li className="text-ink-muted">Aucun appareil mémorisé.</li>
@@ -325,7 +323,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
               </ul>
             </div>
             <div>
-              <h3 className="text-eyebrow uppercase">Activité</h3>
+              <h3 className="text-[13px] font-medium text-ink">Activité</h3>
               <p className="mt-2 text-table">
                 {d.activeProductsCount} produit{d.activeProductsCount > 1 ? 's' : ''} en vente sur{' '}
                 {d.productsCount} · {d.offersCount} offres · {d.kycDocCount} pièces KYC
@@ -352,7 +350,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           {d.products.length > 0 && (
             <div>
-              <h3 className="text-eyebrow uppercase">Ce qu’il vend</h3>
+              <h3 className="text-[13px] font-medium text-ink">Ce qu’il vend</h3>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full text-table">
                   <thead className="text-left text-ink-muted">
@@ -387,7 +385,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           {d.withdrawals.length > 0 && (
             <div>
-              <h3 className="text-eyebrow uppercase">Derniers retraits</h3>
+              <h3 className="text-[13px] font-medium text-ink">Derniers retraits</h3>
               <ul className="mt-2 flex flex-col gap-1 text-table">
                 {d.withdrawals.map((w) => (
                   <li key={w.id}>
@@ -400,7 +398,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
           )}
           <div>
-            <h3 className="text-eyebrow uppercase">Historique des décisions</h3>
+            <h3 className="text-[13px] font-medium text-ink">Historique des décisions</h3>
             <ul className="mt-2 flex flex-col gap-1 text-table">
               {d.history.length === 0 && (
                 <li className="text-ink-muted">Aucune décision enregistrée.</li>

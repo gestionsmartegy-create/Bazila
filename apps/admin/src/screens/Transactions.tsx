@@ -115,9 +115,9 @@ export function Transactions() {
               type="button"
               onClick={() => setFlux(f)}
               aria-pressed={flux === f}
-              className={`rounded-card border p-4 text-left ${flux === f ? 'border-action bg-action-soft' : 'border-line bg-surface hover:border-action'}`}
+              className={`rounded-card border p-4 text-left ${flux === f ? 'border-action bg-line-soft' : 'border-line bg-surface hover:border-action'}`}
             >
-              <p className="text-table font-semibold">
+              <p className="text-table font-medium">
                 {f ? FLUX[f].label : 'Tous les flux'} · {s?.count ?? '—'}
               </p>
               <p className="mt-1 text-table text-ink-muted tabular-nums">
@@ -160,7 +160,7 @@ export function Transactions() {
       {!d ? (
         <Loading />
       ) : d.items.length === 0 ? (
-        <Empty title="Aucune transaction pour ces filtres.">
+        <Empty title="Aucune transaction pour ces filtres">
           Élargissez la période ou retirez un filtre.
         </Empty>
       ) : (
@@ -187,7 +187,7 @@ export function Transactions() {
                 <p>{t.from}</p>
                 <p className="text-ink-muted">{t.to}</p>
               </td>
-              <td className="font-semibold tabular-nums">{fcfa(t.amountFcfa)}</td>
+              <td className="font-medium tabular-nums">{fcfa(t.amountFcfa)}</td>
               <td>{t.channel}</td>
               <td>
                 <Badge tone={STATE[t.state].tone}>{STATE[t.state].label}</Badge>
@@ -274,7 +274,7 @@ function TxModal({ id, onClose }: { id: string; onClose: () => void }) {
             ].map(([k, v]) => (
               <div key={k} className="p-3">
                 <p className="text-ink-muted">{k}</p>
-                <p className="font-semibold">{v}</p>
+                <p className="font-medium">{v}</p>
               </div>
             ))}
           </div>

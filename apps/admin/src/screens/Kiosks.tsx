@@ -47,10 +47,10 @@ const STEPS = [
 ] as const;
 
 const PIN_COLOR: Record<KioskStatus, string> = {
-  actif: '#007F40',
-  en_audit: '#6258A0',
-  a_valider: '#C9952B',
-  sous_surveillance: '#B24F59',
+  actif: '#00853F',
+  en_audit: '#737373',
+  a_valider: '#FDEF42',
+  sous_surveillance: '#E31B23',
 };
 
 /** US-WEB-008 · Kiosques BAZILA (A10) et activation (A11). */
@@ -100,7 +100,7 @@ export function Kiosks() {
       />
       <Banner
         tone="forest"
-        title="Chaque kiosque est validé avant son premier encaissement."
+        title="Quatre étapes avant le premier encaissement"
         action={
           <Button variant="light" className="w-48" onClick={() => setCreating(true)}>
             Créer un dossier
@@ -113,7 +113,7 @@ export function Kiosks() {
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {STEPS.map(([t, s]) => (
           <div key={t} className="rounded-card border border-line bg-surface p-4">
-            <p className="font-semibold">{t}</p>
+            <p className="font-medium">{t}</p>
             <p className="mt-2 text-table">{s}</p>
           </div>
         ))}
@@ -232,7 +232,7 @@ export function Kiosks() {
       {!d ? (
         <Loading />
       ) : d.items.length === 0 ? (
-        <Empty title="Aucun kiosque dans cette vue." />
+        <Empty title="Aucun kiosque dans cette vue" />
       ) : (
         <Table
           head={[
@@ -361,7 +361,7 @@ function Decision({ k, onClose }: { k: NetworkKiosk; onClose: () => void }) {
         {k.checks.map((c) => (
           <section key={c.step} className="rounded-card border border-line p-4">
             <div className="flex items-center gap-3">
-              <p className="flex-1 font-semibold">{c.label}</p>
+              <p className="flex-1 font-medium">{c.label}</p>
               <Badge
                 tone={c.state === 'ok' ? 'green' : c.state === 'en_cours' ? 'lavender' : 'amber'}
               >

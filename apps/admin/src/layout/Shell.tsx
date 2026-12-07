@@ -73,7 +73,7 @@ export function Shell() {
       <aside
         className={clsx(
           'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] md:flex',
-          rail ? 'w-[76px]' : 'w-side',
+          rail ? 'w-[72px]' : 'w-side',
         )}
         aria-label="Menu principal"
       >
@@ -135,7 +135,7 @@ export function Shell() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-surface px-4 md:h-[90px] md:gap-3 md:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-surface px-4 md:h-[72px] md:gap-3 md:px-8">
           <button
             type="button"
             onClick={() => setDrawer(true)}
@@ -155,7 +155,7 @@ export function Shell() {
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <p className="min-w-0 flex-1 truncate text-[15px] font-semibold md:text-[16px]">
+          <p className="min-w-0 flex-1 truncate text-[15px] font-medium md:text-[16px]">
             <span className="hidden sm:inline">{current ? `${current.section} / ` : ''}</span>
             {current ? current.label : 'BAZILA'}
           </p>
@@ -199,7 +199,7 @@ function SideNav({
 }) {
   return (
     <>
-      <div className="flex h-16 shrink-0 items-center gap-2 px-5 md:h-[90px]">
+      <div className="flex h-16 shrink-0 items-center gap-2 px-5 md:h-[72px]">
         <Link to="/" aria-label="BAZILA — vue d'ensemble" className={rail ? 'hidden' : 'flex-1'}>
           <BrandMark />
         </Link>
@@ -210,10 +210,8 @@ function SideNav({
           const group = items.filter((n) => n.group === g);
           if (!group.length) return null;
           return (
-            <div key={g} className="mb-3">
-              {!rail && (
-                <p className="mb-1 px-2 text-[10.5px] font-semibold uppercase tracking-wide">{g}</p>
-              )}
+            <div key={g}>
+              {!rail && <p className="mb-2 mt-4 px-3 text-[12px] text-ink-faint">{g}</p>}
               {group.map((n) => {
                 const on = current === n.path;
                 const count = n.count ? counts?.[n.count] : undefined;
@@ -224,15 +222,17 @@ function SideNav({
                     title={rail ? n.label : undefined}
                     aria-current={on ? 'page' : undefined}
                     className={clsx(
-                      'mb-0.5 flex h-11 items-center gap-3 rounded-ctl px-3 text-body font-medium',
-                      on ? 'bg-action-soft text-action' : 'text-ink hover:bg-page',
+                      'mb-0.5 flex h-9 items-center gap-2.5 rounded-ctl px-3 text-body transition-colors',
+                      on
+                        ? 'bg-line-soft font-medium text-ink [&_svg]:text-action'
+                        : 'text-ink-muted hover:bg-line-soft hover:text-ink',
                       rail && 'justify-center px-0',
                     )}
                   >
                     <Icon name={n.icon} />
                     {!rail && <span className="flex-1">{n.label}</span>}
                     {!rail && count ? (
-                      <span className="min-w-[22px] rounded-full bg-amber px-1.5 text-center text-[11px] font-semibold text-amber-ink">
+                      <span className="font-mono text-[12px] tabular-nums text-ink-faint">
                         {count}
                       </span>
                     ) : null}
@@ -465,7 +465,7 @@ function Group({
   if (!items.length) return null;
   return (
     <div>
-      <p className="mb-1 text-eyebrow uppercase text-ink-muted">{title}</p>
+      <p className="mb-1 text-[12px] text-ink-faint">{title}</p>
       {items.map((i) => (
         <button
           key={i.key}

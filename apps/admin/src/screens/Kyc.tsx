@@ -70,7 +70,7 @@ export function Kyc() {
         title="Validation KYC"
         subtitle="Contrôlez les dossiers avant d’autoriser les opérations sensibles."
       />
-      <Banner tone="lavender" title="Décision assistée, jamais automatique.">
+      <Banner tone="lavender" title="Chaque décision est humaine et tracée">
         Chaque validation est tracée ; les pièces, contrôles et incohérences restent consultables
         avant toute décision.
         {d?.dualControl &&
@@ -132,7 +132,7 @@ export function Kyc() {
       {!d ? (
         <Loading />
       ) : d.items.length === 0 ? (
-        <Empty title="Aucun dossier dans cette vue.">
+        <Empty title="Aucun dossier dans cette vue">
           Les nouveaux dossiers apparaissent ici dès leur soumission.
         </Empty>
       ) : (
@@ -353,9 +353,9 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
           <div className="overflow-x-auto rounded-card border border-line">
             <table className="w-full text-table">
               <thead>
-                <tr className="bg-action-soft text-left">
+                <tr className="bg-page text-left text-ink-muted">
                   {['Statut', 'Soumis', 'Pièces', 'Décision requise'].map((h) => (
-                    <th key={h} className="px-3 py-2 font-semibold">
+                    <th key={h} className="px-3 py-2 font-medium">
                       {h}
                     </th>
                   ))}
@@ -397,7 +397,7 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
           </div>
 
           {waitingSecond && r.firstApproval && (
-            <p className="rounded-ctl bg-lavender px-4 py-3 text-lavender-ink">
+            <p className="rounded-ctl bg-line-soft px-4 py-3 text-ink-muted">
               Première validation par {r.firstApproval.name} le {dateTime(r.firstApproval.at)}. Un
               autre membre de l’équipe confirme.
             </p>
@@ -418,11 +418,11 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
                         onClick={() => x && setDocId(x.id)}
                         className={clsx(
                           'rounded-ctl border px-3 py-2 text-left',
-                          current?.type === t ? 'border-action bg-action-soft' : 'border-line',
+                          current?.type === t ? 'border-action bg-line-soft' : 'border-line',
                           !x && 'opacity-60',
                         )}
                       >
-                        <p className="text-table font-semibold">
+                        <p className="text-table font-medium">
                           {i + 1} · {DOC_LABEL[t] ?? t}
                         </p>
                         <p className="text-[12px] text-ink-muted">{x ? 'Reçue' : 'Manquante'}</p>
@@ -492,7 +492,7 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
           </div>
 
           {mode === 'reject' && (
-            <section className="rounded-card border border-coral-ink/30 bg-coral/40 p-4">
+            <section className="rounded-card border border-line p-4">
               <h3 className="text-h2">Motif du refus</h3>
               <div className="mt-3 flex flex-wrap gap-2">
                 {d.reasons.map((x) => (
@@ -503,7 +503,7 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
                     className={clsx(
                       'rounded-ctl border px-3 py-2 text-table',
                       reason === x.code
-                        ? 'border-coral-ink bg-surface font-semibold'
+                        ? 'border-coral-ink bg-surface font-medium'
                         : 'border-line bg-surface',
                     )}
                   >
@@ -523,7 +523,7 @@ function KycModal({ userId, onClose }: { userId: string; onClose: () => void }) 
             </section>
           )}
           {mode === 'info' && (
-            <section className="rounded-card border border-line bg-amber/50 p-4">
+            <section className="rounded-card border border-line p-4">
               <h3 className="text-h2">Demander un complément</h3>
               <label className="mt-3 flex flex-col gap-1 text-table">
                 Pièce attendue

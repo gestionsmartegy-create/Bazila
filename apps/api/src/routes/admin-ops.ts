@@ -1045,7 +1045,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       if (type === 'operationnel') {
         const start = new Date();
         start.setHours(0, 0, 0, 0);
-        const orders = (await opts.orders.listAll()).filter((o) => o.createdAt >= start);
+        const orders = (await opts.orders.listAll({ unlimited: true })).filter((o) => o.createdAt >= start);
         const statuses = [...new Set(orders.map((o) => o.status))];
         return {
           ...meta,

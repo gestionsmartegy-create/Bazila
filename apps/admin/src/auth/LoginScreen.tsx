@@ -196,7 +196,7 @@ function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) =
             set(i, d || ' ');
             if (d && i < 5) refs.current[i + 1]?.focus();
           }}
-          className="h-14 w-full min-w-0 rounded-xl border border-line bg-white text-center text-[22px] font-semibold text-ink outline-none transition focus:border-action focus:ring-4 focus:ring-action-soft"
+          className="h-14 w-full min-w-0 rounded-xl border border-line bg-white text-center text-[22px] font-medium text-ink outline-none transition focus:border-action focus:ring-4 focus:ring-action-soft"
         />
       ))}
     </div>
@@ -208,7 +208,7 @@ function PrimaryButton({ children, disabled }: { children: ReactNode; disabled?:
     <button
       type="submit"
       disabled={disabled}
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#0A8A4A] to-action-dark text-body font-semibold text-white shadow-[0_1px_0_rgba(255,255,255,0.25)_inset,0_6px_16px_-6px_rgba(0,101,50,0.6)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#0A8A4A] to-action-dark text-body font-medium text-white shadow-[0_1px_0_rgba(255,255,255,0.25)_inset,0_6px_16px_-6px_rgba(0,101,50,0.6)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
     >
       {children}
     </button>
@@ -416,7 +416,7 @@ export function LoginScreen() {
           <Logo className="h-5 w-5" />
         </span>
         <span className="text-[15px] font-bold tracking-tight">BAZILA</span>
-        <span className="rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-ink-muted ring-1 ring-line">
+        <span className="rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-medium text-ink-muted ring-1 ring-line">
           Control Room
         </span>
       </header>
@@ -433,7 +433,7 @@ export function LoginScreen() {
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-action shadow-[0_4px_14px_-4px_rgba(19,32,25,0.25)] ring-1 ring-line">
             <Glyph name={h.icon} className="h-5 w-5" />
           </span>
-          <h1 className="mt-4 text-[20px] font-semibold tracking-tight text-ink">{h.title}</h1>
+          <h1 className="mt-4 text-[20px] font-medium tracking-tight text-ink">{h.title}</h1>
           <p className="mt-1.5 text-table text-ink-muted">{h.text}</p>
         </div>
 
