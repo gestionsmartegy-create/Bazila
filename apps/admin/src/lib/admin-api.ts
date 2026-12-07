@@ -26,6 +26,10 @@ export const verifyStaffCode = (challengeToken: string, code: string) =>
     token: null,
   });
 
+/** Mot de passe oublié : lien de réinitialisation envoyé par email (réponse identique si inconnu). */
+export const forgotStaffPassword = (email: string) =>
+  api<{ ok: true }>('/v1/auth/staff/forgot-password', { json: { email }, token: null });
+
 /** Lien d'activation : le collaborateur choisit son mot de passe (invitation ou oubli). */
 export const setupStaffPassword = (token: string, password: string) =>
   api<{ email: string }>('/v1/auth/staff/setup-password', {
@@ -527,6 +531,8 @@ export const getTeam = () =>
 export interface SetupLink {
   setupUrl: string;
   expiresInHours: number;
+  /** false si l'envoi de l'email a échoué : transmettre le lien autrement. */
+  emailSent?: boolean | undefined;
 }
 export const inviteMember = (b: {
   phone: string;

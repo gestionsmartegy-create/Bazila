@@ -311,8 +311,14 @@ const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 function LinkResult({ link }: { link: SetupLink }) {
   const toast = useToast();
   return (
-    <div className="flex flex-col gap-2 rounded-ctl bg-mint p-3 text-table text-mint-ink">
-      <p className="font-semibold">Lien d’activation envoyé par SMS au collaborateur</p>
+    <div
+      className={`flex flex-col gap-2 rounded-ctl p-3 text-table ${link.emailSent === false ? 'bg-amber text-amber-ink' : 'bg-mint text-mint-ink'}`}
+    >
+      <p className="font-semibold">
+        {link.emailSent === false
+          ? 'L’email n’a pas pu partir : transmettez ce lien au collaborateur'
+          : 'Lien d’activation envoyé par email au collaborateur'}
+      </p>
       <code className="break-all rounded bg-surface px-2 py-1 font-mono text-[12px] text-ink">
         {link.setupUrl}
       </code>
@@ -371,8 +377,12 @@ function Invite({ onClose }: { onClose: () => void }) {
         ...(f.lastName.trim() ? { lastName: f.lastName.trim() } : {}),
       }),
     onSuccess: async (r) => {
-      toast('Invitation envoyée par SMS');
-      setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours });
+      toast(
+        r.emailSent === false
+          ? 'Invitation créée : lien à transmettre'
+          : 'Invitation envoyée par email',
+      );
+      setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours, emailSent: r.emailSent });
       await qc.invalidateQueries({ queryKey: ['team'] });
     },
     onError: (e) => toast(fail(e), 'err'),
@@ -455,8 +465,9 @@ function Invite({ onClose }: { onClose: () => void }) {
             </select>
           </label>
           <p className="text-ink-muted">
-            La personne reçoit par SMS un lien pour choisir son mot de passe. À sa première
-            connexion, elle active la 2FA avec une application d’authentification.
+            La personne reçoit par email un lien pour choisir son mot de passe (et un SMS pour la
+            prévenir). À sa première connexion, elle active la 2FA avec une application
+            d’authentification.
           </p>
         </div>
       )}
@@ -574,7 +585,7 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
         reset2fa,
       }),
     onSuccess: async (r) => {
-      setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours });
+      setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours, emailSent: r.emailSent });
       await done();
     },
     onError: (e) => toast(fail(e), 'err'),

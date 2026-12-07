@@ -38,6 +38,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'connexion équipe (rate-limitée, verrouillage après 5 échecs, 2FA ensuite)',
   'POST /v1/auth/staff/totp':
     'second facteur : jeton de défi signé (5 min), verrouillage après 5 échecs',
+  'POST /v1/auth/staff/forgot-password':
+    'lien de réinitialisation par email ; réponse identique pour un email inconnu, rate-limité',
   'POST /v1/auth/staff/setup-password': 'lien d’activation signé (72 h, usage unique), rate-limité',
   'POST /v1/auth/passkey/login/options': 'défi WebAuthn signé',
   'POST /v1/auth/passkey/login/verify': 'vérification WebAuthn',

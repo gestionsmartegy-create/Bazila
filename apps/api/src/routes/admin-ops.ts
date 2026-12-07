@@ -29,6 +29,8 @@ import {
   unusablePassword,
 } from '../auth/staff-setup.js';
 import { hashPassword } from './staff-auth.js';
+import { sendAccessEmail } from '../auth/staff-mail.js';
+import type { EmailProvider } from '../sms/provider.js';
 
 export interface AdminOpsRoutesOptions {
   admin: AdminRepo;
@@ -45,6 +47,8 @@ export interface AdminOpsRoutesOptions {
   adminUrl: string | null;
   /** Identifiants email + 2FA de l'équipe (API-WEB-017). */
   credentials: StaffCredentialsRepo;
+  /** Envoi du lien d'activation par email (Resend en staging/production). */
+  email: EmailProvider;
   jwtSecret: string;
 }
 
@@ -628,23 +632,36 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     };
   };
   /**
-   * Prépare (ou renouvelle) l'accès email : mot de passe aléatoire jamais communiqué, lien
-   * d'activation de 72 h envoyé par SMS au collaborateur et affiché au Super Admin.
+   * Prépare ou renouvelle l'accès email et envoie le lien d'activation (72 h, usage unique) par
+   * email ; le collaborateur est prévenu par SMS. Un nouvel accès reçoit un mot de passe aléatoire
+   * jamais communiqué ; un accès existant garde son mot de passe jusqu'à l'utilisation du lien.
    */
   const issueAccess = async (u: UserRecord, email: string, reset2fa: boolean) => {
-    await opts.credentials.setPassword(
-      u.id,
-      email,
-      await hashPassword(unusablePassword()),
-      reset2fa,
-    );
+    const prev = await opts.credentials.findByUserId(u.id);
+    if (!prev)
+      await opts.credentials.setPassword(u.id, email, await hashPassword(unusablePassword()), true);
+    else if (prev.email !== email || reset2fa)
+      await opts.credentials.setPassword(u.id, email, prev.passwordHash, reset2fa);
     const cred = (await opts.credentials.findByUserId(u.id))!;
     const url = setupUrl(opts.adminUrl, await signSetupToken(cred, opts.jwtSecret));
-    await opts.sms.send(
-      u.phone,
-      `BAZILA : activez votre accès à la Control Room (${cred.email}) avec ce lien, valable ${SETUP_LINK_TTL_HOURS} h : ${url}`,
-    );
-    return { setupUrl: url, expiresInHours: SETUP_LINK_TTL_HOURS };
+    let emailSent = true;
+    try {
+      await sendAccessEmail(opts.email, {
+        to: cred.email,
+        firstName: u.firstName,
+        url,
+        hours: SETUP_LINK_TTL_HOURS,
+        kind: prev ? 'reset' : 'invite',
+      });
+    } catch {
+      emailSent = false; // le lien reste affiché au Super Admin, qui peut le transmettre autrement
+    }
+    if (emailSent)
+      await opts.sms.send(
+        u.phone,
+        `BAZILA : un lien d'accès à la Control Room vient d'être envoyé à ${cred.email}. Valable ${SETUP_LINK_TTL_HOURS} h.`,
+      );
+    return { setupUrl: url, expiresInHours: SETUP_LINK_TTL_HOURS, emailSent };
   };
   const teamDto = async (u: UserRecord, audit: AuditEntry[]) => {
     const role = staffRoleOf(u.roles)!;

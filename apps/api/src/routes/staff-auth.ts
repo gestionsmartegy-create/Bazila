@@ -9,7 +9,14 @@ import { clearFailures, lockState, recordFailure } from '../auth/pin.js';
 import { deviceNameFrom } from '../auth/remember.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { normalizeEmail, type StaffCredentialsRepo } from '../auth/staff-credentials.js';
-import { readSetupToken } from '../auth/staff-setup.js';
+import { sendAccessEmail } from '../auth/staff-mail.js';
+import {
+  readSetupToken,
+  SETUP_LINK_TTL_HOURS,
+  setupUrl,
+  signSetupToken,
+} from '../auth/staff-setup.js';
+import type { EmailProvider } from '../sms/provider.js';
 import { signAccessToken } from '../auth/tokens.js';
 import {
   decryptSecret,
@@ -28,6 +35,9 @@ export interface StaffAuthRoutesOptions {
   credentials: StaffCredentialsRepo;
   jwtSecret: string;
   audit?: AdminRepo;
+  /** Lien « mot de passe oublié » envoyé par email (absent : la route répond sans rien envoyer). */
+  email?: EmailProvider;
+  adminUrl?: string | null;
 }
 
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
@@ -317,6 +327,49 @@ export const staffAuthRoutes: FastifyPluginAsyncZod<StaffAuthRoutesOptions> = as
         details: JSON.stringify({ device: deviceNameFrom(req.headers['user-agent']) }),
       });
       return { email: cred.email };
+    },
+  );
+  // Mot de passe oublié en libre-service : lien de réinitialisation par email (2FA conservée).
+  // Réponse identique que l'email existe ou non (pas d'énumération) ; le mot de passe actuel reste
+  // valable tant que le lien n'est pas utilisé, donc une demande malveillante ne bloque personne.
+  app.post(
+    '/staff/forgot-password',
+    {
+      config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+      schema: {
+        body: z.object({ email: z.string().trim().min(3).max(254) }),
+        response: { 202: z.object({ ok: z.literal(true) }) },
+      },
+    },
+    async (req, reply) => {
+      const email = normalizeEmail(req.body.email);
+      // Une demande au plus toutes les 15 minutes par compte (même mécanisme que le blocage), pour ne pas inonder sa boîte.
+      const throttleKey = `staff-forgot:${email}`;
+      const cred = await opts.credentials.findByEmail(email);
+      const who = cred ? await staffUser(cred.userId) : null;
+      if (cred && who && !('error' in who) && opts.email) {
+        const recent = await lockState(opts.sessions, throttleKey);
+        if (!recent.locked) {
+          for (let i = 0; i < 5; i++) await recordFailure(opts.sessions, throttleKey);
+          const url = setupUrl(opts.adminUrl ?? null, await signSetupToken(cred, opts.jwtSecret));
+          await sendAccessEmail(opts.email, {
+            to: cred.email,
+            firstName: who.user.firstName,
+            url,
+            hours: SETUP_LINK_TTL_HOURS,
+            kind: 'reset',
+          }).catch((e: unknown) =>
+            req.log.error({ err: e }, 'email de réinitialisation non envoyé'),
+          );
+          await opts.audit?.log({
+            adminId: cred.userId,
+            action: 'staff_password_reset_requested',
+            targetUserId: cred.userId,
+            details: JSON.stringify({ device: deviceNameFrom(req.headers['user-agent']) }),
+          });
+        }
+      }
+      return reply.code(202).send({ ok: true as const });
     },
   );
 };

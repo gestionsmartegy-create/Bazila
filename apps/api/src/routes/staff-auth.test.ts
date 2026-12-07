@@ -79,7 +79,9 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
     sessionStore: new MemorySessionStore(),
     staffCredentialsRepo: credentials,
     notificationsRepo: new MemoryNotificationsRepo(),
+    email: { send: async (to, subject, text) => void emails.push({ to, subject, text }) },
   });
+  const emails: { to: string; subject: string; text: string }[] = [];
   const ids: Record<string, string> = {};
   /** Secret TOTP du collaborateur, tel que lu dans le QR code (ce que fait l'application). */
   let awaSecret = '';
@@ -248,6 +250,13 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
       protection: 'Activation en attente',
       expiresInHours: 72,
     });
+    expect(inv.json().emailSent).toBe(true);
+    // Le lien part par email (Resend en production), le même que celui affiché au Super Admin.
+    expect(emails.at(-1)).toMatchObject({
+      to: 'binta@bazila.sn',
+      subject: 'Votre accès à la BAZILA Control Room',
+    });
+    expect(emails.at(-1)!.text).toContain(inv.json().setupUrl);
     const token = new URL(inv.json().setupUrl).searchParams.get('activation')!;
     // Email déjà pris par un autre collaborateur : refusé.
     expect(
@@ -326,5 +335,29 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
     });
     expect(again.json().setupUrl).toContain('activation=');
     expect(admin.audit.some((a) => a.action === 'staff_access_link')).toBe(true);
+  });
+  it('mot de passe oublié : email de réinitialisation, réponse identique pour un inconnu', async () => {
+    const app = await appP;
+    const forgot = (email: string) =>
+      app.inject({ method: 'POST', url: '/v1/auth/staff/forgot-password', payload: { email } });
+    const before = emails.length;
+    expect((await forgot('personne@bazila.sn')).json()).toEqual({ ok: true });
+    expect(emails.length).toBe(before);
+    expect((await forgot('Moussa@bazila.sn')).statusCode).toBe(202);
+    expect(emails.length).toBe(before + 1);
+    const mail = emails.at(-1)!;
+    expect(mail).toMatchObject({ to: 'moussa@bazila.sn' });
+    expect(mail.subject).toMatch(/Réinitialisation/);
+    // Une seconde demande rapprochée n'envoie rien de plus.
+    await forgot('moussa@bazila.sn');
+    expect(emails.length).toBe(before + 1);
+    // Le mot de passe actuel reste valable tant que le lien n'a pas servi.
+    const token = new URL(mail.text.match(/https?:\/\/\S+/)![0]).searchParams.get('activation')!;
+    const reset = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/staff/setup-password',
+      payload: { token, password: 'nouveau mot de passe solide' },
+    });
+    expect(reset.json()).toEqual({ email: 'moussa@bazila.sn' });
   });
 });

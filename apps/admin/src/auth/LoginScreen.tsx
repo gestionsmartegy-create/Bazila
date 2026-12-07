@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import {
+  forgotStaffPassword,
   passwordLogin,
   setupStaffPassword,
   verifyStaffCode,
@@ -9,7 +10,8 @@ import {
 } from '../lib/admin-api';
 import { setToken } from '../lib/session';
 
-type Step = 'credentials' | 'code' | 'recovery' | 'activate' | 'activated';
+type Step =
+  'credentials' | 'code' | 'recovery' | 'activate' | 'activated' | 'forgot' | 'forgotSent';
 type Setup = Extract<PasswordLoginResult, { step: 'totp_setup' }>;
 
 const PASSWORD_MIN = 12;
@@ -250,7 +252,6 @@ export function LoginScreen() {
   const [useRecovery, setUseRecovery] = useState(false);
   const [recovery, setRecovery] = useState<{ codes: string[]; token: string } | null>(null);
   const [saved, setSaved] = useState(false);
-  const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -305,7 +306,12 @@ export function LoginScreen() {
         setConfirm('');
         setStep('activated');
       });
-    if (step === 'activated') restart();
+    if (step === 'activated' || step === 'forgotSent') restart();
+    if (step === 'forgot')
+      void run(async () => {
+        await forgotStaffPassword(email);
+        setStep('forgotSent');
+      });
   };
 
   const codeValid = useRecovery
@@ -362,6 +368,16 @@ export function LoginScreen() {
       title: 'Activez votre accès',
       text: `Choisissez votre mot de passe (${PASSWORD_MIN} caractères minimum).`,
     },
+    forgot: {
+      icon: 'mail',
+      title: 'Mot de passe oublié',
+      text: 'Indiquez votre email professionnel : nous vous envoyons un lien pour en choisir un nouveau.',
+    },
+    forgotSent: {
+      icon: 'mail',
+      title: 'Vérifiez votre boîte mail',
+      text: 'Si un accès existe pour cette adresse, un lien valable 72 h vient d’être envoyé. Pensez aux courriers indésirables.',
+    },
     activated: {
       icon: 'check',
       title: 'Mot de passe enregistré',
@@ -375,7 +391,8 @@ export function LoginScreen() {
     (step === 'credentials' && (!email.includes('@') || password.length === 0)) ||
     (step === 'code' && !codeValid) ||
     (step === 'recovery' && !saved) ||
-    (step === 'activate' && (password.length < PASSWORD_MIN || password !== confirm));
+    (step === 'activate' && (password.length < PASSWORD_MIN || password !== confirm)) ||
+    (step === 'forgot' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
 
   const label = busy
     ? 'Vérification…'
@@ -385,6 +402,8 @@ export function LoginScreen() {
         recovery: 'Accéder à la Control Room',
         activate: 'Enregistrer le mot de passe',
         activated: 'Se connecter',
+        forgot: 'Recevoir le lien',
+        forgotSent: 'Retour à la connexion',
       }[step];
 
   return (
@@ -455,16 +474,18 @@ export function LoginScreen() {
                 autoComplete="current-password"
               />
               <div className="flex justify-end">
-                <button type="button" className={linkCls} onClick={() => setForgot((v) => !v)}>
+                <button
+                  type="button"
+                  className={linkCls}
+                  onClick={() => {
+                    setError(null);
+                    setPassword('');
+                    setStep('forgot');
+                  }}
+                >
                   Mot de passe oublié ?
                 </button>
               </div>
-              {forgot && (
-                <p className="rounded-xl bg-action-soft px-3 py-2.5 text-left text-table text-ink">
-                  Pour votre sécurité, un Super Admin vous envoie un lien de réinitialisation par
-                  SMS depuis <strong>Accès &amp; rôles</strong>. Votre 2FA est conservée.
-                </p>
-              )}
             </>
           )}
 
@@ -579,6 +600,20 @@ export function LoginScreen() {
             </>
           )}
 
+          {step === 'forgot' && (
+            <Field icon="mail" label="Email professionnel">
+              <input
+                type="email"
+                autoFocus
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="prenom@bazila.sn"
+                className={fieldCls}
+              />
+            </Field>
+          )}
+
           {step === 'activated' && (
             <p className="rounded-xl bg-action-soft px-3 py-2.5 text-table text-ink">
               Votre identifiant : <strong>{email}</strong>
@@ -600,6 +635,12 @@ export function LoginScreen() {
               {!busy && <Glyph name="arrow" />}
             </PrimaryButton>
           </div>
+
+          {step === 'forgot' && (
+            <button type="button" className={clsx(linkCls, 'self-center')} onClick={restart}>
+              Retour à la connexion
+            </button>
+          )}
 
           {step === 'code' && (
             <div className="flex items-center justify-between pt-1">
