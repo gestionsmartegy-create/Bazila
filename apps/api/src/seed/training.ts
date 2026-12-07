@@ -124,8 +124,11 @@ const audit = (
     createdAt: new Date(at),
   });
 
-// Commission BAZILA à 3 % (paramètre de la plateforme, historisé)
-await new DrizzleAdminRepo(db).setSettings({ producerCommissionPercent: COMMISSION }, adminId);
+// Commission BAZILA à 3 % et second contrôle des KYC à risque élevé (paramètres historisés)
+await new DrizzleAdminRepo(db).setSettings(
+  { producerCommissionPercent: COMMISSION, kycDualControlHighRisk: true },
+  adminId,
+);
 
 // ---------- Producteurs, pièces KYC et produits
 
