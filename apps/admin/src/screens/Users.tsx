@@ -308,7 +308,7 @@ function UserPanel({ id, onClose }: { id: string; onClose: () => void }) {
               </div>
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
             <div>
               <h3 className="text-eyebrow uppercase">Appareils connus</h3>
               <ul className="mt-2 flex flex-col gap-1 text-table">

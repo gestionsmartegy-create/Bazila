@@ -130,7 +130,7 @@ export function Kiosks() {
         />
       </div>
       {d && (
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.4fr_1fr]">
           <Card>
             <CardTitle>Couverture opérationnelle</CardTitle>
             <div className="grid grid-cols-2 gap-2 p-5 text-body sm:grid-cols-3">

@@ -172,7 +172,7 @@ export function Access() {
           { value: 'support', label: 'Support' },
         ]}
       />
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card className="p-5">
           <p className="text-eyebrow uppercase">Rôle sélectionné · {r.title}</p>
           <h2 className="mt-2 text-[22px] font-semibold">

@@ -52,80 +52,111 @@ export function Shell() {
   }, [rail]);
   const current = navFor(path);
   const visible = NAV.filter((n) => can(n.permission));
+  const counts = inbox.data?.counts;
+  // Mobile : menu en tiroir, refermé à chaque navigation.
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => setDrawer(false), [path]);
+  useEffect(() => {
+    if (!drawer) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);
+    document.addEventListener('keydown', key);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.body.style.overflow = '';
+    };
+  }, [drawer]);
 
   return (
     <div className="flex min-h-screen">
       <aside
         className={clsx(
-          'sticky top-0 flex h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width]',
+          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] md:flex',
           rail ? 'w-[76px]' : 'w-side',
         )}
         aria-label="Menu principal"
       >
-        <div className="flex h-[90px] items-center gap-2 px-5">
-          {!rail && (
-            <Link to="/" className="flex-1 text-[16px] font-bold leading-5 text-action">
-              BAZILA
-              <br />
-              CONTROL ROOM
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={() => setRail(!rail)}
-            aria-label={rail ? 'Déplier le menu' : 'Réduire le menu'}
-            className="grid h-9 w-9 place-items-center rounded-ctl border border-line text-ink-muted hover:text-action"
-          >
-            <Icon name="panel" />
-          </button>
-        </div>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4">
-          {(['Pilotage', 'Configuration'] as const).map((g) => {
-            const items = visible.filter((n) => n.group === g);
-            if (!items.length) return null;
-            return (
-              <div key={g} className="mb-3">
-                {!rail && (
-                  <p className="mb-1 px-2 text-[10.5px] font-semibold uppercase tracking-wide">
-                    {g}
-                  </p>
-                )}
-                {items.map((n) => {
-                  const on = current?.path === n.path;
-                  const count = n.count ? inbox.data?.counts[n.count] : undefined;
-                  return (
-                    <Link
-                      key={n.path}
-                      to={n.path}
-                      title={rail ? n.label : undefined}
-                      aria-current={on ? 'page' : undefined}
-                      className={clsx(
-                        'mb-0.5 flex h-11 items-center gap-3 rounded-ctl px-3 text-body font-medium',
-                        on ? 'bg-action-soft text-action' : 'text-ink hover:bg-page',
-                        rail && 'justify-center px-0',
-                      )}
-                    >
-                      <Icon name={n.icon} />
-                      {!rail && <span className="flex-1">{n.label}</span>}
-                      {!rail && count ? (
-                        <span className="min-w-[22px] rounded-full bg-amber px-1.5 text-center text-[11px] font-semibold text-amber-ink">
-                          {count}
-                        </span>
-                      ) : null}
-                    </Link>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </nav>
-        {!rail && <p className="px-5 pb-4 text-[11px] text-ink-faint">Version {__APP_VERSION__}</p>}
+        <SideNav
+          items={visible}
+          current={current?.path}
+          counts={counts}
+          rail={rail}
+          toggle={
+            <button
+              type="button"
+              onClick={() => setRail(!rail)}
+              aria-label={rail ? 'Déplier le menu' : 'Réduire le menu'}
+              className="grid h-9 w-9 place-items-center rounded-ctl border border-line text-ink-muted hover:text-action"
+            >
+              <Icon name="panel" />
+            </button>
+          }
+        />
       </aside>
 
+      {drawer && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal aria-label="Menu">
+          <button
+            type="button"
+            aria-label="Fermer le menu"
+            className="absolute inset-0 bg-night/30"
+            onClick={() => setDrawer(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col bg-surface shadow-pop">
+            <SideNav
+              items={visible}
+              current={current?.path}
+              counts={counts}
+              rail={false}
+              toggle={
+                <button
+                  type="button"
+                  onClick={() => setDrawer(false)}
+                  aria-label="Fermer le menu"
+                  className="grid h-9 w-9 place-items-center rounded-ctl border border-line text-ink-muted hover:text-action"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-[18px] w-[18px]"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    aria-hidden
+                  >
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              }
+            />
+          </aside>
+        </div>
+      )}
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-[90px] items-center gap-3 border-b border-line bg-surface px-8">
-          <p className="min-w-0 flex-1 truncate text-[16px] font-semibold">
-            {current ? `${current.section} / ${current.label}` : 'BAZILA'}
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-surface px-4 md:h-[90px] md:gap-3 md:px-8">
+          <button
+            type="button"
+            onClick={() => setDrawer(true)}
+            aria-label="Ouvrir le menu"
+            aria-expanded={drawer}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-ctl border border-line text-ink-muted hover:text-action md:hidden"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-[18px] w-[18px]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <p className="min-w-0 flex-1 truncate text-[15px] font-semibold md:text-[16px]">
+            <span className="hidden sm:inline">{current ? `${current.section} / ` : ''}</span>
+            {current ? current.label : 'BAZILA'}
           </p>
           <SearchBox />
           <TodayButton />
@@ -139,16 +170,84 @@ export function Shell() {
             onClick={() => setToken(null)}
             aria-label="Se déconnecter"
             title="Se déconnecter"
-            className="grid h-10 w-10 place-items-center rounded-ctl border border-line text-ink-muted hover:text-coral-ink"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-ctl border border-line text-ink-muted hover:text-coral-ink"
           >
             <Icon name="out" />
           </button>
         </header>
-        <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 py-10">
+        <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-6 md:gap-6 md:px-8 md:py-10">
           <Outlet />
         </main>
       </div>
     </div>
+  );
+}
+
+function SideNav({
+  items,
+  current,
+  counts,
+  rail,
+  toggle,
+}: {
+  items: typeof NAV;
+  current: string | undefined;
+  counts: Record<string, number> | undefined;
+  rail: boolean;
+  toggle: ReactNode;
+}) {
+  return (
+    <>
+      <div className="flex h-16 shrink-0 items-center gap-2 px-5 md:h-[90px]">
+        {!rail && (
+          <Link to="/" className="flex-1 text-[16px] font-bold leading-5 text-action">
+            BAZILA
+            <br />
+            CONTROL ROOM
+          </Link>
+        )}
+        {toggle}
+      </div>
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {(['Pilotage', 'Configuration'] as const).map((g) => {
+          const group = items.filter((n) => n.group === g);
+          if (!group.length) return null;
+          return (
+            <div key={g} className="mb-3">
+              {!rail && (
+                <p className="mb-1 px-2 text-[10.5px] font-semibold uppercase tracking-wide">{g}</p>
+              )}
+              {group.map((n) => {
+                const on = current === n.path;
+                const count = n.count ? counts?.[n.count] : undefined;
+                return (
+                  <Link
+                    key={n.path}
+                    to={n.path}
+                    title={rail ? n.label : undefined}
+                    aria-current={on ? 'page' : undefined}
+                    className={clsx(
+                      'mb-0.5 flex h-11 items-center gap-3 rounded-ctl px-3 text-body font-medium',
+                      on ? 'bg-action-soft text-action' : 'text-ink hover:bg-page',
+                      rail && 'justify-center px-0',
+                    )}
+                  >
+                    <Icon name={n.icon} />
+                    {!rail && <span className="flex-1">{n.label}</span>}
+                    {!rail && count ? (
+                      <span className="min-w-[22px] rounded-full bg-amber px-1.5 text-center text-[11px] font-semibold text-amber-ink">
+                        {count}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })}
+      </nav>
+      {!rail && <p className="px-5 pb-4 text-[11px] text-ink-faint">Version {__APP_VERSION__}</p>}
+    </>
   );
 }
 
@@ -195,7 +294,7 @@ function Popover({
   return (
     <div
       ref={ref}
-      className="absolute right-0 top-12 z-40 w-[380px] rounded-card border border-line bg-surface p-5 shadow-pop"
+      className="absolute right-0 top-12 z-40 w-[min(380px,calc(100vw-2rem))] rounded-card border border-line bg-surface p-5 shadow-pop"
     >
       {children}
     </div>

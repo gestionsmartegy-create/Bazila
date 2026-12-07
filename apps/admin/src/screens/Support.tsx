@@ -95,7 +95,7 @@ export function Support() {
         Le support voit le contexte utile, agit uniquement avec consentement et laisse une trace de
         chaque intervention.
       </Banner>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
         <Banner tone="mint" title="Règle non négociable">
           Les équipes BAZILA ne voient jamais le PIN, le code OTP ni les codes de récupération.
         </Banner>
@@ -139,7 +139,7 @@ export function Support() {
           )}
         </div>
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle>Qualité de service</CardTitle>
           <div className="p-5">
@@ -364,7 +364,7 @@ function TicketPanel({
               J’ai vérifié l’identité de la personne (questions sur le compte, pièce présentée au
               kiosque).
             </label>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
               <Action
                 title="Réinitialiser l’accès"
                 text="Débloque le compte et envoie par SMS la marche « Code PIN oublié ». Aucun PIN n’est défini par le support."
