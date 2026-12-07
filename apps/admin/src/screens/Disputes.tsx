@@ -10,6 +10,7 @@ import {
   requestDisputeInfo,
   resolveDispute,
   type DisputeDto,
+  getSettings,
 } from '../lib/admin-api';
 import { fcfa } from '../lib/format';
 import {
@@ -40,6 +41,9 @@ export function Disputes() {
   const search = useSearch({ from: '/shell/litiges' });
   const navigate = useNavigate({ from: '/litiges' });
   const q = useQuery({ queryKey: ['disputes'], queryFn: () => getDisputes('all') });
+  // Délai cible réglé dans Paramètres (A16), 4 h par défaut.
+  const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings });
+  const firstResponseH = settings.data?.current.disputeFirstResponseHours ?? 4;
   const [rules, setRules] = useState(false);
   const d = q.data;
   const open = d?.items.filter((x) => x.status === 'open') ?? [];
@@ -61,7 +65,7 @@ export function Disputes() {
         <>
           <Banner
             tone="coral"
-            title={`${open.length + progress.length} litige${open.length + progress.length > 1 ? 's' : ''} ouvert${open.length + progress.length > 1 ? 's' : ''} · Première réponse sous 4 heures`}
+            title={`${open.length + progress.length} litige${open.length + progress.length > 1 ? 's' : ''} ouvert${open.length + progress.length > 1 ? 's' : ''} · Première réponse sous ${firstResponseH} heure${firstResponseH > 1 ? 's' : ''}`}
             action={
               <Button className="w-48" onClick={() => setRules(true)}>
                 Règles de résolution

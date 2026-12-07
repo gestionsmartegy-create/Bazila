@@ -9,6 +9,14 @@ import { clearFailures, lockState, recordFailure } from '../auth/pin.js';
 import { deviceNameFrom } from '../auth/remember.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { normalizeEmail, type StaffCredentialsRepo } from '../auth/staff-credentials.js';
+import { sendAccessEmail } from '../auth/staff-mail.js';
+import {
+  readSetupToken,
+  SETUP_LINK_TTL_HOURS,
+  setupUrl,
+  signSetupToken,
+} from '../auth/staff-setup.js';
+import type { EmailProvider } from '../sms/provider.js';
 import { signAccessToken } from '../auth/tokens.js';
 import {
   decryptSecret,
@@ -27,6 +35,9 @@ export interface StaffAuthRoutesOptions {
   credentials: StaffCredentialsRepo;
   jwtSecret: string;
   audit?: AdminRepo;
+  /** Lien « mot de passe oublié » envoyé par email (absent : la route répond sans rien envoyer). */
+  email?: EmailProvider;
+  adminUrl?: string | null;
 }
 
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
@@ -270,6 +281,95 @@ export const staffAuthRoutes: FastifyPluginAsyncZod<StaffAuthRoutesOptions> = as
         details: JSON.stringify({ remaining: remaining.length, device }),
       });
       return openSession('password+recovery_code');
+    },
+  );
+  // Lien d'activation (invitation ou mot de passe oublié) : le collaborateur choisit son mot de passe.
+  app.post(
+    '/staff/setup-password',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
+      schema: {
+        body: z.object({
+          token: z.string().min(1).max(2000),
+          password: z.string().min(PASSWORD_MIN_LENGTH).max(256),
+        }),
+        response: {
+          200: z.object({ email: z.string() }),
+          401: z.object({ error: z.enum(['link_expired', 'link_used']) }),
+          403: z.object({ error: z.enum(['staff_only', 'suspended']) }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const t = await readSetupToken(req.body.token, opts.jwtSecret);
+      if (!t) return reply.code(401).send({ error: 'link_expired' });
+      const cred = await opts.credentials.findByUserId(t.userId);
+      if (!cred || cred.passwordUpdatedAt.getTime() !== t.version)
+        return reply.code(401).send({ error: 'link_used' });
+      const who = await staffUser(t.userId);
+      if ('error' in who) {
+        if (who.error === 'invalid_credentials')
+          return reply.code(401).send({ error: 'link_used' });
+        return reply.code(403).send({ error: who.error });
+      }
+      // La 2FA reste dans l'état choisi par le Super Admin (réinitialisée ou conservée).
+      await opts.credentials.setPassword(
+        t.userId,
+        cred.email,
+        await hashPassword(req.body.password),
+        false,
+      );
+      await clearFailures(opts.sessions, `staff-email:${cred.email}`);
+      await opts.audit?.log({
+        adminId: t.userId,
+        action: 'staff_password_set',
+        targetUserId: t.userId,
+        details: JSON.stringify({ device: deviceNameFrom(req.headers['user-agent']) }),
+      });
+      return { email: cred.email };
+    },
+  );
+  // Mot de passe oublié en libre-service : lien de réinitialisation par email (2FA conservée).
+  // Réponse identique que l'email existe ou non (pas d'énumération) ; le mot de passe actuel reste
+  // valable tant que le lien n'est pas utilisé, donc une demande malveillante ne bloque personne.
+  app.post(
+    '/staff/forgot-password',
+    {
+      config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+      schema: {
+        body: z.object({ email: z.string().trim().min(3).max(254) }),
+        response: { 202: z.object({ ok: z.literal(true) }) },
+      },
+    },
+    async (req, reply) => {
+      const email = normalizeEmail(req.body.email);
+      // Une demande au plus toutes les 15 minutes par compte (même mécanisme que le blocage), pour ne pas inonder sa boîte.
+      const throttleKey = `staff-forgot:${email}`;
+      const cred = await opts.credentials.findByEmail(email);
+      const who = cred ? await staffUser(cred.userId) : null;
+      if (cred && who && !('error' in who) && opts.email) {
+        const recent = await lockState(opts.sessions, throttleKey);
+        if (!recent.locked) {
+          for (let i = 0; i < 5; i++) await recordFailure(opts.sessions, throttleKey);
+          const url = setupUrl(opts.adminUrl ?? null, await signSetupToken(cred, opts.jwtSecret));
+          await sendAccessEmail(opts.email, {
+            to: cred.email,
+            firstName: who.user.firstName,
+            url,
+            hours: SETUP_LINK_TTL_HOURS,
+            kind: 'reset',
+          }).catch((e: unknown) =>
+            req.log.error({ err: e }, 'email de réinitialisation non envoyé'),
+          );
+          await opts.audit?.log({
+            adminId: cred.userId,
+            action: 'staff_password_reset_requested',
+            targetUserId: cred.userId,
+            details: JSON.stringify({ device: deviceNameFrom(req.headers['user-agent']) }),
+          });
+        }
+      }
+      return reply.code(202).send({ ok: true as const });
     },
   );
 };

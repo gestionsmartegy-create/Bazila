@@ -4,7 +4,7 @@ import { MemoryAdminRepo } from '../admin/repo.js';
 import { MemoryOtpStore } from '../auth/otp-store.js';
 import { MemorySessionStore } from '../auth/session-store.js';
 import { MemoryStaffCredentialsRepo } from '../auth/staff-credentials.js';
-import { signOnboardingToken } from '../auth/tokens.js';
+import { signAccessToken, signOnboardingToken } from '../auth/tokens.js';
 import {
   base32Decode,
   base32Encode,
@@ -79,7 +79,9 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
     sessionStore: new MemorySessionStore(),
     staffCredentialsRepo: credentials,
     notificationsRepo: new MemoryNotificationsRepo(),
+    email: { send: async (to, subject, text) => void emails.push({ to, subject, text }) },
   });
+  const emails: { to: string; subject: string; text: string }[] = [];
   const ids: Record<string, string> = {};
   /** Secret TOTP du collaborateur, tel que lu dans le QR code (ce que fait l'application). */
   let awaSecret = '';
@@ -224,5 +226,138 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
     expect((await login('moussa@bazila.sn', 'mauvais')).statusCode).toBe(423);
     // Même avec le bon mot de passe, il faut attendre la fin du blocage.
     expect((await login('moussa@bazila.sn', PASSWORD)).statusCode).toBe(423);
+  });
+  it('invitation par email : lien d’activation à usage unique, puis réinitialisation de la 2FA', async () => {
+    const app = await appP;
+    await users.addRole(ids.Fatou!, 'super_admin');
+    const sa = {
+      authorization: `Bearer ${await signAccessToken({ userId: ids.Fatou!, roles: ['super_admin'] }, env.JWT_SECRET)}`,
+    };
+    const inv = await app.inject({
+      method: 'POST',
+      url: '/v1/admin/team/invite',
+      headers: sa,
+      payload: {
+        phone: '+221776000009',
+        email: 'Binta@Bazila.sn',
+        role: 'support',
+        firstName: 'Binta',
+      },
+    });
+    expect(inv.statusCode).toBe(201);
+    expect(inv.json()).toMatchObject({
+      access: { email: 'binta@bazila.sn', totpEnabled: false },
+      protection: 'Activation en attente',
+      expiresInHours: 72,
+    });
+    expect(inv.json().emailSent).toBe(true);
+    // Le lien part par email (Resend en production), le même que celui affiché au Super Admin.
+    expect(emails.at(-1)).toMatchObject({
+      to: 'binta@bazila.sn',
+      subject: 'Votre accès à la BAZILA Control Room',
+    });
+    expect(emails.at(-1)!.text).toContain(inv.json().setupUrl);
+    const token = new URL(inv.json().setupUrl).searchParams.get('activation')!;
+    // Email déjà pris par un autre collaborateur : refusé.
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/admin/team/invite',
+          headers: sa,
+          payload: { phone: '+221776000010', email: 'awa@bazila.sn', role: 'support' },
+        })
+      ).json(),
+    ).toEqual({ error: 'email_taken' });
+    // Avant activation, aucun mot de passe ne fonctionne.
+    expect((await login('binta@bazila.sn', PASSWORD)).statusCode).toBe(401);
+    const short = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/staff/setup-password',
+      payload: { token, password: 'court' },
+    });
+    expect(short.statusCode).toBe(400);
+    const set = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/staff/setup-password',
+      payload: { token, password: PASSWORD },
+    });
+    expect(set.json()).toEqual({ email: 'binta@bazila.sn' });
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/auth/staff/setup-password',
+          payload: { token, password: 'un autre mot de passe' },
+        })
+      ).json(),
+    ).toEqual({ error: 'link_used' });
+    const first = await login('binta@bazila.sn', PASSWORD);
+    expect(first.json().step).toBe('totp_setup');
+    const ok = await totp(first.json().challengeToken, hotp(first.json().secret, totpStep()));
+    expect(ok.statusCode).toBe(200);
+
+    // Téléphone perdu : 2FA réinitialisée par le Super Admin, mot de passe conservé.
+    const bintaId = ok.json().userId as string;
+    const team = (await app.inject({ method: 'GET', url: '/v1/admin/team', headers: sa })).json();
+    expect(team.members.find((m: { id: string }) => m.id === bintaId)).toMatchObject({
+      protection: 'Mot de passe + 2FA',
+      access: { totpEnabled: true, recoveryCodesLeft: 10 },
+    });
+    const reset = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/team/${bintaId}/reset-2fa`,
+      headers: sa,
+      payload: {},
+    });
+    expect(reset.json().access.totpEnabled).toBe(false);
+    expect((await login('binta@bazila.sn', PASSWORD)).json().step).toBe('totp_setup');
+
+    // Mot de passe oublié : nouveau lien, la 2FA peut être conservée ; un admin n'y a pas accès.
+    const awa = {
+      authorization: `Bearer ${await signAccessToken({ userId: ids.Awa!, roles: ['admin'] }, env.JWT_SECRET)}`,
+    };
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/admin/team/${bintaId}/access`,
+          headers: awa,
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(403);
+    const again = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/team/${bintaId}/access`,
+      headers: sa,
+      payload: {},
+    });
+    expect(again.json().setupUrl).toContain('activation=');
+    expect(admin.audit.some((a) => a.action === 'staff_access_link')).toBe(true);
+  });
+  it('mot de passe oublié : email de réinitialisation, réponse identique pour un inconnu', async () => {
+    const app = await appP;
+    const forgot = (email: string) =>
+      app.inject({ method: 'POST', url: '/v1/auth/staff/forgot-password', payload: { email } });
+    const before = emails.length;
+    expect((await forgot('personne@bazila.sn')).json()).toEqual({ ok: true });
+    expect(emails.length).toBe(before);
+    expect((await forgot('Moussa@bazila.sn')).statusCode).toBe(202);
+    expect(emails.length).toBe(before + 1);
+    const mail = emails.at(-1)!;
+    expect(mail).toMatchObject({ to: 'moussa@bazila.sn' });
+    expect(mail.subject).toMatch(/Réinitialisation/);
+    // Une seconde demande rapprochée n'envoie rien de plus.
+    await forgot('moussa@bazila.sn');
+    expect(emails.length).toBe(before + 1);
+    // Le mot de passe actuel reste valable tant que le lien n'a pas servi.
+    const token = new URL(mail.text.match(/https?:\/\/\S+/)![0]).searchParams.get('activation')!;
+    const reset = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/staff/setup-password',
+      payload: { token, password: 'nouveau mot de passe solide' },
+    });
+    expect(reset.json()).toEqual({ email: 'moussa@bazila.sn' });
   });
 });

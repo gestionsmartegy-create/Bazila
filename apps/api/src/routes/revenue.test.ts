@@ -257,6 +257,7 @@ describe('revenus, retraits et évaluations (US-PROD-009..011, US-ACH-012)', () 
       payload: { firstName: 'Admin', lastName: 'Test', language: 'fr', role: 'acheteur' },
     });
     await users.addRole(ar.json().user.id, 'admin');
+    await users.addRole(ar.json().user.id, 'super_admin'); // règles métier : Super Admin seulement
     const admin = { authorization: `Bearer ${ar.json().accessToken}` };
     await app.inject({
       method: 'PUT',

@@ -158,11 +158,18 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
     expect((await call('Ousmane', 'GET', '/team')).statusCode).toBe(403);
     const inv = await call('Awa', 'POST', '/team/invite', {
       phone: '+221778000010',
+      email: 'rokhaya@bazila.sn',
       role: 'support',
       firstName: 'Rokhaya',
     });
-    expect(inv.json()).toMatchObject({ role: 'support', protection: 'Aucune', reviewDue: true });
-    expect(sms.at(-1)!.text).toMatch(/http:\/\/localhost:5174/);
+    expect(inv.json()).toMatchObject({
+      role: 'support',
+      protection: 'Activation en attente',
+      reviewDue: true,
+    });
+    // Le lien d'activation part par email ; le SMS prévient seulement le collaborateur.
+    expect(inv.json().setupUrl).toMatch(/^http:\/\/localhost:5174\/\?activation=/);
+    expect(sms.at(-1)!.text).toMatch(/rokhaya@bazila\.sn/);
     const g = await call('Awa', 'POST', `/team/${ids.Ousmane}/grants`, {
       permission: 'payouts.approve',
       on: true,

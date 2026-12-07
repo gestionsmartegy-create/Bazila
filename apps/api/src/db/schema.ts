@@ -483,11 +483,12 @@ export const adminAuditLog = pgTable(
   'admin_audit_log',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    // Registre en ajout seul (API-WEB-012) : supprimer un compte ne doit jamais effacer ses traces.
     adminId: uuid('admin_id')
       .notNull()
-      .references(() => users.id, { onDelete: 'set null' }),
+      .references(() => users.id, { onDelete: 'restrict' }),
     action: text('action').notNull(),
-    targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'cascade' }),
+    targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'restrict' }),
     details: text('details'), // JSON
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { withdrawals } from '../db/schema.js';
 import type {
@@ -49,6 +49,14 @@ export class DrizzleWithdrawalsRepo implements WithdrawalsRepo {
       .update(withdrawals)
       .set(patch)
       .where(eq(withdrawals.id, id))
+      .returning();
+    return row ? toRec(row) : null;
+  }
+  async transition(id: string, from: readonly WithdrawalStatus[], patch: WithdrawalPatch) {
+    const [row] = await this.db
+      .update(withdrawals)
+      .set(patch)
+      .where(and(eq(withdrawals.id, id), inArray(withdrawals.status, [...from])))
       .returning();
     return row ? toRec(row) : null;
   }

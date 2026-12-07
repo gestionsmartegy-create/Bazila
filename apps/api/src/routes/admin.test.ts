@@ -59,6 +59,8 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     producerRepo,
     notificationsRepo: inbox,
   });
+  let superAdmin: Record<string, string> = {};
+  let superAdminId = '';
   let admin: Record<string, string> = {},
     producer: Record<string, string> = {},
     buyer: Record<string, string> = {},
@@ -83,6 +85,10 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     const a = await reg('+221774000001', 'Admin', 'acheteur');
     await users.addRole(a.id, 'admin');
     admin = a.auth;
+    const sa = await reg('+221774000009', 'Super', 'acheteur');
+    await users.addRole(sa.id, 'super_admin');
+    superAdmin = sa.auth;
+    superAdminId = sa.id;
     const p = await reg('+221774000002', 'Oumar', 'producteur');
     producer = p.auth;
     producerId = p.id;
@@ -138,7 +144,7 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
       docTypes: ['cni_front', 'cni_back', 'selfie', 'farm'],
     });
     const dash = await app.inject({ method: 'GET', url: '/v1/admin/dashboard', headers: admin });
-    expect(dash.json().counts).toMatchObject({ producers: 1, buyers: 2, pendingKyc: 1 });
+    expect(dash.json().counts).toMatchObject({ producers: 1, buyers: 3, pendingKyc: 1 }); // 3 acheteurs : Admin, Super, Mariama
     expect(dash.json().pendingValidations[0]).toMatchObject({ kind: 'kyc', id: producerId });
     // dossier + image accessible à l'admin
     const detail = await app.inject({
@@ -175,6 +181,17 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
       title: 'Dossier à reprendre',
       link: '/profile/kyc',
     });
+    // Un dossier refusé ne se valide pas sans nouvelle soumission.
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/v1/admin/kyc/${producerId}/approve`,
+          headers: admin,
+        })
+      ).json().error,
+    ).toBe('not_pending');
+    await users.update(producerId, { kycStatus: 'pending' }); // l'utilisateur renvoie ses pièces
     const appr = await app.inject({
       method: 'POST',
       url: `/v1/admin/kyc/${producerId}/approve`,
@@ -301,10 +318,21 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     expect(
       (await app.inject({ method: 'GET', url: '/v1/settings/public' })).json().deliveryFeeFcfa,
     ).toBe(1500);
+    // Les règles métier sont réservées au Super Admin.
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/v1/admin/settings',
+          headers: admin,
+          payload: { deliveryFeeFcfa: 2000 },
+        })
+      ).statusCode,
+    ).toBe(403);
     const put = await app.inject({
       method: 'PUT',
       url: '/v1/admin/settings',
-      headers: admin,
+      headers: superAdmin,
       payload: { deliveryFeeFcfa: 2000, offerExpiryMinutes: 180 },
     });
     expect(put.json().current).toMatchObject({
@@ -315,12 +343,31 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     expect(
       (await app.inject({ method: 'GET', url: '/v1/settings/public' })).json().deliveryFeeFcfa,
     ).toBe(2000);
+    // Un enregistrement partiel ne remet pas les autres règles à leur valeur par défaut.
+    const one = await app.inject({
+      method: 'PUT',
+      url: '/v1/admin/settings',
+      headers: superAdmin,
+      payload: { kycDualControlHighRisk: false },
+    });
+    expect(one.json().current).toMatchObject({ deliveryFeeFcfa: 2000, offerExpiryMinutes: 180 });
+    // Le seuil de double approbation des retraits reste borné.
     expect(
       (
         await app.inject({
           method: 'PUT',
           url: '/v1/admin/settings',
-          headers: admin,
+          headers: superAdmin,
+          payload: { payoutDualApprovalThresholdFcfa: 900_000_000 },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/v1/admin/settings',
+          headers: superAdmin,
           payload: { deliveryFeeFcfa: -5 },
         })
       ).statusCode,
@@ -328,7 +375,7 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     const price = await app.inject({
       method: 'PUT',
       url: '/v1/admin/market-prices',
-      headers: admin,
+      headers: superAdmin,
       payload: { productName: 'Tomates', category: 'legumes', pricePerKg: 418 },
     });
     expect(price.json()).toMatchObject({ searchName: 'tomates', pricePerKg: 418, trendPct: 10 });
@@ -339,7 +386,7 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
     const added = await app.inject({
       method: 'PUT',
       url: '/v1/admin/market-prices',
-      headers: admin,
+      headers: superAdmin,
       payload: {
         productName: 'Gombo',
         category: 'legumes',
@@ -352,5 +399,44 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
       trendPct: 0,
       source: 'Marché Tilène, Dakar',
     });
+  });
+  it('permissions précises : support en lecture, admin sans prise sur un Super Admin', async () => {
+    const app = await appP;
+    const onb = await signOnboardingToken(
+      { phone: '+221774000010', isNewUser: true },
+      env.JWT_SECRET,
+    );
+    const sr = await app.inject({
+      method: 'POST',
+      url: '/v1/register',
+      headers: { authorization: `Bearer ${onb}` },
+      payload: { firstName: 'Moussa', lastName: 'Support', language: 'fr', role: 'acheteur' },
+    });
+    await users.addRole(sr.json().user.id, 'support');
+    const support = { authorization: `Bearer ${sr.json().accessToken}` };
+    // Le support consulte une fiche (users.view) mais n'agit pas dessus (users.manage).
+    expect(
+      (await app.inject({ method: 'GET', url: `/v1/admin/users/${buyerId}`, headers: support }))
+        .statusCode,
+    ).toBe(200);
+    const sus = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/users/${buyerId}/suspend`,
+      headers: support,
+      payload: {},
+    });
+    expect(sus.json()).toMatchObject({ error: 'forbidden', permission: 'users.manage' });
+    // Ni KYC, ni litiges, ni paramètres pour le support.
+    for (const url of ['/v1/admin/kyc', '/v1/admin/disputes', '/v1/admin/settings'])
+      expect((await app.inject({ method: 'GET', url, headers: support })).statusCode).toBe(403);
+    // Un admin ne suspend pas un Super Admin.
+    const up = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/users/${superAdminId}/suspend`,
+      headers: admin,
+      payload: {},
+    });
+    expect(up.statusCode).toBe(403);
+    expect(up.json()).toEqual({ error: 'higher_role' });
   });
 });

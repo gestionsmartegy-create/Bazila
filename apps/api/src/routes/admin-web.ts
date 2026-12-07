@@ -15,6 +15,7 @@ import { normalize } from '../catalog/repo.js';
 import type { DisputesRepo } from '../disputes/repo.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
+import type { SmsProvider } from '../sms/provider.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
 import type { WithdrawalsRepo } from '../revenue/repo.js';
 import type { KioskNetworkRepo } from '../network/repo.js';
@@ -31,6 +32,8 @@ export interface AdminWebRoutesOptions {
   withdrawals: WithdrawalsRepo;
   network: KioskNetworkRepo;
   support: SupportRepo;
+  /** SMS de demande de complément KYC (US-WEB-004). */
+  sms?: SmsProvider;
   jwtSecret: string;
 }
 
@@ -574,6 +577,10 @@ export const adminWebRoutes: FastifyPluginAsyncZod<AdminWebRoutesOptions> = asyn
         body: `${req.body.message} Pièce attendue : ${label}.`,
         link: '/profile/kyc',
       });
+      await opts.sms?.send(
+        u.phone,
+        `BAZILA : votre dossier d'identité est incomplet. Pièce attendue : ${label}. Ouvrez l'application, rubrique Profil > Vérification.`,
+      );
       return { userId: u.id, status: 'a_completer' as const };
     },
   );

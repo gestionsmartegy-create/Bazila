@@ -73,7 +73,12 @@ export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, 
     '/me/addresses/:id',
     {
       preHandler: guard,
-      schema: { params: z.object({ id: z.string() }), body: AddressBody.partial() },
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: AddressBody.extend({
+          type: z.enum(['home', 'office', 'warehouse', 'other']),
+        }).partial(),
+      },
     },
     async (req, reply) => {
       const patch = Object.fromEntries(Object.entries(req.body).filter(([, v]) => v !== undefined));

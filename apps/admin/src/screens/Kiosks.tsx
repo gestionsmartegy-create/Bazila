@@ -1,6 +1,6 @@
 import { toE164Senegal } from '@bazila/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ApiError } from '../lib/api';
 import {
   activateKiosk,
@@ -56,7 +56,21 @@ export function Kiosks() {
     queryFn: () => getKiosks(tab, q || undefined),
   });
   const d = r.data;
-  const selected = d?.items.find((k) => k.id === open);
+  const found = d?.items.find((k) => k.id === open);
+  // Un contrôle validé fait changer le kiosque d'onglet (À valider → En audit…) : on garde la fenêtre
+  // ouverte en suivant le kiosque dans son nouvel onglet au lieu de la fermer.
+  const [last, setLast] = useState<typeof found>(undefined);
+  useEffect(() => {
+    if (found) setLast(found);
+    else if (open && d && last?.id === open) {
+      void getKiosks(undefined, last.name).then((all) => {
+        const k = all.items.find((x) => x.id === open);
+        if (k && k.status !== tab) setTab(k.status);
+        else if (!k) setOpen(null);
+      });
+    }
+  }, [found, open, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selected = found ?? (open && last?.id === open ? last : undefined);
   return (
     <>
       <PageHeader

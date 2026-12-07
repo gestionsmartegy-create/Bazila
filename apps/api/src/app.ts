@@ -79,7 +79,14 @@ import { DrizzleSessionStore } from './auth/session-store.drizzle.js';
 import { MemorySessionStore, type SessionStore } from './auth/session-store.js';
 import { DrizzleStaffCredentialsRepo } from './auth/staff-credentials.drizzle.js';
 import { MemoryStaffCredentialsRepo, type StaffCredentialsRepo } from './auth/staff-credentials.js';
-import { ConsoleEmailProvider, ConsoleSmsProvider, type SmsProvider } from './sms/provider.js';
+import {
+  ConsoleEmailProvider,
+  ConsoleSmsProvider,
+  ResendEmailProvider,
+  SmtpEmailProvider,
+  type EmailProvider,
+  type SmsProvider,
+} from './sms/provider.js';
 import { installRouteInventory, type RouteInfo } from './auth/route-inventory.js';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
@@ -89,6 +96,7 @@ export interface AppOptions {
   /** Surcharges pour les tests. */
   otpStore?: OtpStore;
   sms?: SmsProvider;
+  email?: EmailProvider;
   usersRepo?: UsersRepo;
   storage?: ObjectStorage | null;
   sessionStore?: SessionStore;
@@ -127,6 +135,7 @@ export async function buildApp({
   logger = true,
   otpStore,
   sms,
+  email,
   usersRepo,
   storage,
   sessionStore,
@@ -227,10 +236,27 @@ export async function buildApp({
   if (!db) app.log.warn('DATABASE_URL absent : OTP en mémoire, aucun utilisateur persisté');
 
   const smsProvider: SmsProvider = sms ?? new ConsoleSmsProvider(app.log);
+  const emailProvider: EmailProvider =
+    email ??
+    (env.EMAIL_PROVIDER === 'smtp' && env.SMTP_USER && env.SMTP_PASSWORD
+      ? new SmtpEmailProvider(
+          {
+            host: env.SMTP_HOST,
+            port: env.SMTP_PORT,
+            user: env.SMTP_USER,
+            password: env.SMTP_PASSWORD,
+          },
+          env.EMAIL_FROM,
+          app.log,
+          env.EMAIL_REPLY_TO,
+        )
+      : env.EMAIL_PROVIDER === 'resend' && env.RESEND_API_KEY
+        ? new ResendEmailProvider(env.RESEND_API_KEY, env.EMAIL_FROM, app.log, env.EMAIL_REPLY_TO)
+        : new ConsoleEmailProvider(app.log));
   const otp = new OtpService({
     store: otpStore ?? (db ? new DrizzleOtpStore(db) : new MemoryOtpStore()),
     sms: smsProvider,
-    email: new ConsoleEmailProvider(app.log),
+    email: emailProvider,
     pepper: env.OTP_PEPPER,
     webOtpDomain: new URL(env.PWA_PUBLIC_URL).host,
     exposeCode: env.OTP_EXPOSE_CODE,
@@ -466,6 +492,7 @@ export async function buildApp({
     withdrawals: withdrawalsStore,
     network: networkStore,
     support: supportStore,
+    sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminTreasuryRoutes, {
@@ -481,8 +508,13 @@ export async function buildApp({
     sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
   });
+  const staffCredentials =
+    staffCredentialsRepo ??
+    (db ? new DrizzleStaffCredentialsRepo(db) : new MemoryStaffCredentialsRepo());
   await app.register(adminOpsRoutes, {
     prefix: '/v1/admin',
+    credentials: staffCredentials,
+    email: emailProvider,
     admin: adminStore,
     users,
     sessions,
@@ -510,9 +542,9 @@ export async function buildApp({
     prefix: '/v1/auth',
     users,
     sessions,
-    credentials:
-      staffCredentialsRepo ??
-      (db ? new DrizzleStaffCredentialsRepo(db) : new MemoryStaffCredentialsRepo()),
+    credentials: staffCredentials,
+    email: emailProvider,
+    adminUrl: env.ADMIN_PUBLIC_URL ?? null,
     jwtSecret: env.JWT_SECRET,
     audit: adminStore,
   });

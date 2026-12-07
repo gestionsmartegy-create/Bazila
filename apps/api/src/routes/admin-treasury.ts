@@ -172,29 +172,34 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
       if (w.status !== 'pending_review' && w.status !== 'second_review')
         return reply.code(409).send({ error: 'not_in_review' });
       if (w.userId === me.id) return reply.code(409).send({ error: 'own_withdrawal' });
+      // Statut lu une fois : c'est lui que l'écriture conditionnelle exige encore au moment d'écrire.
+      const status = w.status;
       const threshold = (await opts.settings.get()).payoutDualApprovalThresholdFcfa;
       const dto = await payoutDto(w, threshold);
       if (!dto.checks.balanceOk) return reply.code(409).send({ error: 'insufficient_balance' });
       // Séparation des tâches : au-delà du seuil, deux approbateurs distincts.
-      if (w.status === 'pending_review' && w.amountFcfa > threshold) {
-        const updated = (await opts.withdrawals.update(w.id, {
+      if (status === 'pending_review' && w.amountFcfa > threshold) {
+        const updated = await opts.withdrawals.transition(w.id, ['pending_review'], {
           status: 'second_review',
           firstApprovedBy: me.id,
           firstApprovedAt: new Date(),
-        }))!;
+        });
+        if (!updated) return reply.code(409).send({ error: 'not_in_review' });
         await log(me.id, 'payout_first_approval', w.userId, {
           payout: payRef(w),
           amountFcfa: w.amountFcfa,
         });
         return reply.code(202).send(await payoutDto(updated, threshold));
       }
-      if (w.status === 'second_review' && w.firstApprovedBy === me.id)
+      if (status === 'second_review' && w.firstApprovedBy === me.id)
         return reply.code(409).send({ error: 'same_approver' });
-      const approved = (await opts.withdrawals.update(w.id, {
+      // Écriture conditionnelle : si un autre membre a déjà validé ou refusé, on s'arrête ici.
+      const approved = await opts.withdrawals.transition(w.id, [status], {
         status: 'pending',
         approvedBy: me.id,
         approvedAt: new Date(),
-      }))!;
+      });
+      if (!approved) return reply.code(409).send({ error: 'not_in_review' });
       await log(me.id, 'payout_approved', w.userId, {
         payout: payRef(w),
         amountFcfa: w.amountFcfa,
@@ -227,12 +232,13 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
       if (!w) return reply.code(404).send({ error: 'not_found' });
       if (w.status !== 'pending_review' && w.status !== 'second_review')
         return reply.code(409).send({ error: 'not_in_review' });
-      const updated = (await opts.withdrawals.update(w.id, {
+      const updated = await opts.withdrawals.transition(w.id, ['pending_review', 'second_review'], {
         status: 'rejected',
         rejectedBy: me.id,
         rejectedReason: req.body.reason,
         settledAt: new Date(),
-      }))!;
+      });
+      if (!updated) return reply.code(409).send({ error: 'not_in_review' });
       await log(me.id, 'payout_rejected', w.userId, { payout: payRef(w), reason: req.body.reason });
       const amount = w.amountFcfa.toLocaleString('fr-FR');
       await opts.notify({

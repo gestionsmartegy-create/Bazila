@@ -58,9 +58,8 @@ const ADMIN: Permission[] = [
   'reports.view',
   'reports.export',
   'settings.view',
-  // Transitoire : tant qu'aucun Super Admin n'est désigné en staging, les admins gardent la main
-  // sur les paramètres (comme dans la PWA). Retiré avec API-WEB-011.
-  'settings.manage',
+  // Les règles métier (seuils de double contrôle, commissions…) sont réservées au Super Admin :
+  // un admin ne peut pas abaisser lui-même un contrôle qui s'applique à lui.
 ];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {

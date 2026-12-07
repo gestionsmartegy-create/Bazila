@@ -1,6 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { adminGuard } from '../auth/admin-guard.js';
+import { staffGuard } from '../auth/staff-guard.js';
 import { accessGuard, getAuth } from '../auth/guards.js';
 import type { DisputeRecord, DisputesRepo } from '../disputes/repo.js';
 import type { Notifier } from '../notifications/repo.js';
@@ -29,7 +29,7 @@ const DISPUTABLE = ['in_transit', 'ready_for_pickup', 'delivered', 'picked_up', 
 /** US-ADM-004 · Litiges : ouverture par l'acheteur depuis la commande, traitement par l'Admin (remboursement / médiation). */
 export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = async (app, opts) => {
   const guard = accessGuard(opts.jwtSecret);
-  const admin = adminGuard(opts.jwtSecret, opts.users);
+  const admin = staffGuard(opts.jwtSecret, opts.users, 'disputes.manage');
   const nameOf = async (id: string | null) => {
     if (!id) return '—';
     const u = await opts.users.findById(id);
