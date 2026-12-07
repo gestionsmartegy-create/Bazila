@@ -34,6 +34,8 @@ const Env = z.object({
   EMAIL_FROM: z.string().default('BAZILA <noreply@bazila.sn>'),
   /** Adresse de réponse facultative (ex. support@bazila.sn). */
   EMAIL_REPLY_TO: z.preprocess((v) => (v === '' ? undefined : v), z.string().email().optional()),
+  /** Équipe de contrôle : destinataire par défaut des reçus envoyés depuis la Control Room. */
+  CONTROL_EMAIL: z.preprocess((v) => (v === '' ? undefined : v), z.string().email().optional()),
   /** Secret HMAC pour hacher les codes OTP. Obligatoire hors développement/test. */
   OTP_PEPPER: z.string().min(32).default('dev-only-pepper-dev-only-pepper-dev-only'),
   /** Secret des jetons JWT (HS256). Obligatoire hors développement/test. */

@@ -133,9 +133,15 @@ describe('litiges et analyses admin (US-ADM-001/002/004)', () => {
       method: 'POST',
       url: '/v1/me/orders/checkout',
       headers: buyer,
-      payload: { method: 'cash_on_delivery' },
+      payload: { method: 'wave' },
     });
     orderId = co.json().order.id;
+    await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${co.json().paymentId}/settle`,
+      headers: buyer,
+      payload: { outcome: 'succeeded' },
+    });
     for (const status of ['preparing', 'in_transit', 'delivered'])
       await app.inject({
         method: 'POST',

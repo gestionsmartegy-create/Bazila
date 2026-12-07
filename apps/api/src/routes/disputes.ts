@@ -1,3 +1,4 @@
+import { permissionsFor, staffRoleOf } from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { staffGuard } from '../auth/staff-guard.js';
@@ -222,6 +223,21 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
       return dto(updated);
     },
   );
+  /** Membres de l'équipe qui peuvent suivre un litige (permission disputes.manage). */
+  const canHandle = async (u: { id: string; roles: string[] }) =>
+    permissionsFor(u.roles, await opts.users.listGrants(u.id)).includes('disputes.manage');
+  app.get('/admin/disputes/assignees', { preHandler: admin }, async () => {
+    const staff = (await opts.users.listAll()).filter((u) => staffRoleOf(u.roles));
+    const items = [];
+    for (const u of staff)
+      if (await canHandle(u))
+        items.push({
+          id: u.id,
+          name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.phone,
+          role: staffRoleOf(u.roles)!,
+        });
+    return { items: items.sort((a, b) => a.name.localeCompare(b.name)) };
+  });
   // ---- API-WEB-008 · Assigner un dossier à un membre de l'équipe (par défaut : soi-même)
   app.post(
     '/admin/disputes/:id/assign',
@@ -238,8 +254,7 @@ export const disputesRoutes: FastifyPluginAsyncZod<DisputesRoutesOptions> = asyn
       const to = req.body.userId === undefined ? getAuth(req).userId : req.body.userId;
       if (to) {
         const u = await opts.users.findById(to);
-        if (!u || !u.roles.some((r) => r === 'admin' || r === 'super_admin' || r === 'support'))
-          return reply.code(400).send({ error: 'not_staff' });
+        if (!u || !(await canHandle(u))) return reply.code(400).send({ error: 'not_staff' });
       }
       const updated = (await opts.disputes.update(d.id, { assignedTo: to ?? null }))!;
       await opts.admin.log({

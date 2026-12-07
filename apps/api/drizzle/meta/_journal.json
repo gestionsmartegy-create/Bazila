@@ -148,6 +148,13 @@
       "when": 1796648447128,
       "tag": "0020_stocks_promotions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796650967985,
+      "tag": "0021_cash_confirmations",
+      "breakpoints": true
     }
   ]
 }

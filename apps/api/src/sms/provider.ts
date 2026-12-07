@@ -13,15 +13,42 @@ export class ConsoleSmsProvider implements SmsProvider {
   }
 }
 
+/** Pièce jointe construite côté serveur (reçu PDF, export). */
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
 export interface EmailProvider {
-  send(to: string, subject: string, body: string, html?: string): Promise<void>;
+  send(
+    to: string,
+    subject: string,
+    body: string,
+    html?: string,
+    attachments?: EmailAttachment[],
+  ): Promise<void>;
 }
 
 /** Dev / staging : l'email est écrit dans les logs. */
 export class ConsoleEmailProvider implements EmailProvider {
   constructor(private readonly log: FastifyBaseLogger) {}
-  async send(to: string, subject: string, body: string) {
-    this.log.info({ to, subject, body }, 'EMAIL (console)');
+  async send(
+    to: string,
+    subject: string,
+    body: string,
+    _html?: string,
+    attachments?: EmailAttachment[],
+  ) {
+    this.log.info(
+      {
+        to,
+        subject,
+        body,
+        attachments: attachments?.map((a) => `${a.filename} (${a.content.length} o)`),
+      },
+      'EMAIL (console)',
+    );
   }
 }
 
@@ -36,7 +63,13 @@ export class ResendEmailProvider implements EmailProvider {
     private readonly log: FastifyBaseLogger,
     private readonly replyTo?: string,
   ) {}
-  async send(to: string, subject: string, body: string, html?: string) {
+  async send(
+    to: string,
+    subject: string,
+    body: string,
+    html?: string,
+    attachments?: EmailAttachment[],
+  ) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
@@ -47,6 +80,15 @@ export class ResendEmailProvider implements EmailProvider {
         text: body,
         ...(html ? { html } : {}),
         ...(this.replyTo ? { reply_to: this.replyTo } : {}),
+        ...(attachments?.length
+          ? {
+              attachments: attachments.map((a) => ({
+                filename: a.filename,
+                content: a.content.toString('base64'),
+                content_type: a.contentType,
+              })),
+            }
+          : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -85,7 +127,13 @@ export class SmtpEmailProvider implements EmailProvider {
       disableUrlAccess: true,
     });
   }
-  async send(to: string, subject: string, body: string, html?: string) {
+  async send(
+    to: string,
+    subject: string,
+    body: string,
+    html?: string,
+    attachments?: EmailAttachment[],
+  ) {
     try {
       await this.transport.sendMail({
         from: this.from,
@@ -94,6 +142,15 @@ export class SmtpEmailProvider implements EmailProvider {
         text: body,
         ...(html ? { html } : {}),
         ...(this.replyTo ? { replyTo: this.replyTo } : {}),
+        ...(attachments?.length
+          ? {
+              attachments: attachments.map((a) => ({
+                filename: a.filename,
+                content: a.content,
+                contentType: a.contentType,
+              })),
+            }
+          : {}),
       });
     } catch (e) {
       const err = e as { code?: string; responseCode?: number; message?: string };

@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
+  downloadReceipt,
   getTransaction,
   getTransactions,
+  sendReceipt,
   sendTxToControl,
   type Tx,
   type TxFlux,
 } from '../lib/admin-api';
+import { ApiError } from '../lib/api';
 import { downloadCsv, fcfa, millions, time } from '../lib/format';
 import {
   Badge,
@@ -224,6 +227,33 @@ function TxModal({ id, onClose }: { id: string; onClose: () => void }) {
     },
     onError: () => toast('L’envoi au contrôle a échoué.', 'err'),
   });
+  const [mailing, setMailing] = useState(false);
+  const [email, setEmail] = useState(() => localStorage.getItem('bz.controlEmail') ?? '');
+  const [note, setNote] = useState('');
+  const receipt = useMutation({
+    mutationFn: (orderId: string) => downloadReceipt(orderId),
+    onError: () => toast('Le reçu n’a pas pu être téléchargé.', 'err'),
+  });
+  const mail = useMutation({
+    mutationFn: (orderId: string) =>
+      sendReceipt(orderId, {
+        ...(email.trim() ? { email: email.trim() } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      }),
+    onSuccess: (r) => {
+      if (email.trim()) localStorage.setItem('bz.controlEmail', email.trim());
+      setMailing(false);
+      setNote('');
+      toast(`Reçu envoyé à ${r.to}`);
+    },
+    onError: (e) =>
+      toast(
+        e instanceof ApiError && e.body?.error === 'email_required'
+          ? 'Indiquez l’adresse de l’équipe de contrôle.'
+          : 'L’envoi du reçu a échoué.',
+        'err',
+      ),
+  });
   const t = q.data;
   return (
     <Modal
@@ -233,12 +263,27 @@ function TxModal({ id, onClose }: { id: string; onClose: () => void }) {
       footer={
         t && (
           <>
-            <Button
-              onClick={() => toast('Reçu disponible avec les encaissements Wave réels (TECH-003)')}
-            >
-              Télécharger le reçu
-            </Button>
-            {t.state === 'a_verifier' && !t.sentToControl ? (
+            {t.orderId && !mailing && (
+              <>
+                <Button disabled={receipt.isPending} onClick={() => receipt.mutate(t.orderId!)}>
+                  Télécharger le reçu
+                </Button>
+                <Button onClick={() => setMailing(true)}>Envoyer le reçu</Button>
+              </>
+            )}
+            {t.orderId && mailing && (
+              <>
+                <Button onClick={() => setMailing(false)}>Annuler</Button>
+                <Button
+                  variant="primary"
+                  disabled={mail.isPending}
+                  onClick={() => mail.mutate(t.orderId!)}
+                >
+                  Envoyer le PDF
+                </Button>
+              </>
+            )}
+            {mailing ? null : t.state === 'a_verifier' && !t.sentToControl ? (
               <Button
                 variant="primary"
                 className="min-w-56"
@@ -305,6 +350,61 @@ function TxModal({ id, onClose }: { id: string; onClose: () => void }) {
               </ul>
             </section>
           </div>
+          {mailing && (
+            <section className="rounded-card bg-page p-4">
+              <h3 className="text-h2">Envoyer le reçu PDF</h3>
+              <label className="mt-2 flex flex-col gap-2 text-table">
+                Adresse de l’équipe de contrôle
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Laisser vide pour l’adresse configurée"
+                  className="h-9 rounded-ctl border border-line bg-surface px-2 outline-none focus:border-action"
+                />
+              </label>
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={300}
+                placeholder="Note jointe (facultatif)"
+                className="mt-2 min-h-16 w-full rounded-ctl border border-line bg-surface p-2 text-table outline-none focus:border-action"
+              />
+              <p className="mt-1 text-[12px] text-ink-muted">
+                L’envoi est enregistré dans le journal d’audit.
+              </p>
+            </section>
+          )}
+          {t.cash && (
+            <section className="rounded-card border border-line p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-h2">Paiement en espèces</h3>
+                <Badge tone={t.cash.settled ? 'green' : 'amber'}>
+                  {t.cash.settled ? 'Confirmé des deux côtés' : 'Confirmation en attente'}
+                </Badge>
+              </div>
+              <ul className="mt-2 flex flex-col gap-1 text-table">
+                <li>
+                  Acheteur, marchandise reçue et payée :{' '}
+                  {t.cash.buyerConfirmedAt ? (
+                    time(t.cash.buyerConfirmedAt)
+                  ) : (
+                    <span className="text-ink-muted">pas encore confirmé</span>
+                  )}
+                </li>
+                {t.cash.producers.map((p) => (
+                  <li key={p.id}>
+                    {p.name}, espèces reçues :{' '}
+                    {p.confirmedAt ? (
+                      time(p.confirmedAt)
+                    ) : (
+                      <span className="text-ink-muted">pas encore confirmé</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="rounded-card border border-line p-4">
             <h3 className="text-h2">Événements enregistrés</h3>
             <ul className="mt-2 flex flex-col gap-1 text-table">

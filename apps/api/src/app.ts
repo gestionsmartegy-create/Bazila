@@ -513,6 +513,9 @@ export async function buildApp({
     payout,
     notify,
     sms: smsProvider,
+    email: emailProvider,
+    cart,
+    controlEmail: env.CONTROL_EMAIL ?? null,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminFinanceRoutes, {

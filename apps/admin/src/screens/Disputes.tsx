@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ApiError } from '../lib/api';
 import {
   assignDispute,
+  getDisputeAssignees,
   getDisputes,
   mediateDispute,
   requestDisputeInfo,
@@ -12,6 +13,7 @@ import {
   type DisputeDto,
   getSettings,
 } from '../lib/admin-api';
+import { STAFF_ROLE_LABEL } from '@bazila/shared';
 import { fcfa } from '../lib/format';
 import {
   Badge,
@@ -22,6 +24,7 @@ import {
   Loading,
   Modal,
   PageHeader,
+  Select,
   useToast,
 } from '../ui';
 
@@ -172,7 +175,7 @@ function Column({
   );
 }
 
-type Mode = 'view' | 'info' | 'resolve' | 'mediate';
+type Mode = 'view' | 'info' | 'resolve' | 'mediate' | 'assign';
 
 function Selected({ d }: { d: DisputeDto }) {
   const qc = useQueryClient();
@@ -184,6 +187,12 @@ function Selected({ d }: { d: DisputeDto }) {
     'refund_partial',
   );
   const [amount, setAmount] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const team = useQuery({
+    queryKey: ['dispute-assignees'],
+    queryFn: getDisputeAssignees,
+    enabled: mode === 'assign',
+  });
   const m = useMutation({
     mutationFn: async (fn: () => Promise<unknown>) => fn(),
     onSuccess: async () => {
@@ -232,6 +241,34 @@ function Selected({ d }: { d: DisputeDto }) {
         </p>
       )}
 
+      {mode === 'assign' && (
+        <div className="mt-4 rounded-card bg-page p-4">
+          <p className="text-body font-medium">Confier le dossier</p>
+          <p className="mt-1 text-table text-ink-muted">
+            Le membre choisi suit le litige jusqu’à sa résolution. L’assignation est journalisée.
+          </p>
+          <div className="mt-2 max-w-sm">
+            {team.error ? (
+              <ErrorNote error={team.error} />
+            ) : !team.data ? (
+              <Loading />
+            ) : (
+              <Select
+                label="Membre de l’équipe"
+                value={assignee || d.assignee?.id || ''}
+                onChange={setAssignee}
+                options={[
+                  { value: '', label: 'Choisir…' },
+                  ...team.data.items.map((u) => ({
+                    value: u.id,
+                    label: `${u.name} · ${STAFF_ROLE_LABEL[u.role]}`,
+                  })),
+                ]}
+              />
+            )}
+          </div>
+        </div>
+      )}
       {mode === 'info' && (
         <div className="mt-4 rounded-card bg-page p-4">
           <p className="text-body font-medium">Demander un complément</p>
@@ -330,6 +367,9 @@ function Selected({ d }: { d: DisputeDto }) {
                   M’assigner le dossier
                 </Button>
               )}
+              <Button onClick={() => setMode('assign')}>
+                {d.assignee ? 'Réassigner' : 'Assigner à…'}
+              </Button>
               <Button onClick={() => setMode('info')}>Demander un complément</Button>
               <Button onClick={() => setMode('mediate')}>Médiation</Button>
               <Button variant="primary" className="min-w-56" onClick={() => setMode('resolve')}>
@@ -339,6 +379,20 @@ function Selected({ d }: { d: DisputeDto }) {
           ) : (
             <>
               <Button onClick={() => setMode('view')}>Annuler</Button>
+              {mode === 'assign' && (
+                <Button
+                  variant="primary"
+                  disabled={
+                    !(assignee || d.assignee?.id) || (assignee || d.assignee?.id) === d.assignee?.id
+                  }
+                  onClick={() => {
+                    const name = team.data?.items.find((u) => u.id === assignee)?.name ?? '';
+                    run(() => assignDispute(d.id, assignee), `Dossier confié à ${name}`);
+                  }}
+                >
+                  Assigner
+                </Button>
+              )}
               {mode === 'info' && (
                 <Button
                   variant="primary"

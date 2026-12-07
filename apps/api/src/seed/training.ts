@@ -545,6 +545,15 @@ for (let day = 365; day >= 0; day--) {
         confirmedAt: confirmedAt ? new Date(confirmedAt) : null,
         deliveredAt: deliveredAt ? new Date(deliveredAt) : null,
         cancelledAt: status === 'cancelled' ? new Date(createdAt + 3 * HOUR) : null,
+        // Espèces livrées : acheteur et producteurs ont confirmé à la livraison
+        ...(channel === 'cash' && sold && deliveredAt
+          ? {
+              buyerConfirmedAt: new Date(deliveredAt),
+              cashConfirmations: Object.fromEntries(
+                items.map((i) => [i.s.producerId, new Date(deliveredAt).toISOString()]),
+              ),
+            }
+          : {}),
         createdAt: new Date(createdAt),
         updatedAt: new Date(deliveredAt ?? confirmedAt ?? createdAt),
       })

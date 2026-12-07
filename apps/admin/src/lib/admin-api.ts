@@ -1,5 +1,5 @@
 import type { Permission, PlatformSettings, StaffRole } from '@bazila/shared';
-import { api } from './api';
+import { api, downloadFile } from './api';
 
 const A = '/v1/admin';
 
@@ -340,8 +340,12 @@ export interface DisputeList {
 }
 export const getDisputes = (status: 'open' | 'in_progress' | 'resolved' | 'all') =>
   api<DisputeList>(`/v1/admin/disputes?status=${status}`);
-export const assignDispute = (id: string) =>
-  api<DisputeDto>(`/v1/admin/disputes/${id}/assign`, { json: {} });
+export const assignDispute = (id: string, userId?: string | null) =>
+  api<DisputeDto>(`/v1/admin/disputes/${id}/assign`, {
+    json: userId === undefined ? {} : { userId },
+  });
+export const getDisputeAssignees = () =>
+  api<{ items: { id: string; name: string; role: StaffRole }[] }>('/v1/admin/disputes/assignees');
 export const requestDisputeInfo = (
   id: string,
   to: 'buyer' | 'producer' | 'both',
@@ -434,6 +438,7 @@ export interface Tx {
   state: TxState;
   sentToControl: boolean;
   at: string;
+  orderId: string | null;
 }
 export interface TxList {
   items: Tx[];
@@ -455,6 +460,12 @@ export const getTransactions = (p: {
 export interface TxDetail extends Tx {
   proofs: { uniqueReference: boolean; amountMatches: boolean; providerRef: string | null };
   events: { at: string; label: string }[];
+  /** Espèces : confirmations de l'acheteur (marchandise reçue) et des producteurs (argent reçu). */
+  cash: {
+    buyerConfirmedAt: string | null;
+    producers: { id: string; name: string; confirmedAt: string | null }[];
+    settled: boolean;
+  } | null;
 }
 export const getTransaction = (id: string) =>
   api<TxDetail>(`${A}/transactions/${encodeURIComponent(id)}`);
@@ -462,6 +473,11 @@ export const sendTxToControl = (id: string) =>
   api<{ sentToControl: boolean }>(`${A}/transactions/${encodeURIComponent(id)}/review`, {
     json: {},
   });
+
+export const downloadReceipt = (orderId: string) =>
+  downloadFile(`${A}/orders/${orderId}/receipt.pdf`, 'recu.pdf');
+export const sendReceipt = (orderId: string, b: { email?: string; note?: string }) =>
+  api<{ sent: boolean; to: string }>(`${A}/orders/${orderId}/receipt/send`, { json: b });
 
 // ---------- Réseau de kiosques (A10 / A11)
 
