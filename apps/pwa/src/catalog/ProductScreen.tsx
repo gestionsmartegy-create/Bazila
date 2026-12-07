@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '../components/Toast.js';
 import { emojiFor, getProduct, REGION_LABEL } from '../lib/catalog-api.js';
+import { daysLeft, discountBadge, shortDate } from '../lib/promo.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getPublicSettings } from '../lib/session-api.js';
 import { avatarSrc } from '../lib/users-api.js';
@@ -42,6 +43,8 @@ export function ProductScreen() {
   const max = Math.max(1, p.quantityKg);
   const q = Math.min(qty, max);
   const canNegotiate = p.quantityKg >= (settings.data?.negotiationMinKg ?? 50);
+  const promo = p.promo ?? null;
+  const left = promo ? daysLeft(promo.until) : 0;
 
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-surface safe-bottom">
@@ -101,10 +104,38 @@ export function ProductScreen() {
             </p>
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-price leading-none">{formatFcfa(p.pricePerKg, false)}</p>
+            {promo ? (
+              <p className="text-body text-ink-secondary">
+                <s>{formatFcfa(promo.regularPricePerKg, false)}</s>{' '}
+                <span className="rounded-pill bg-destructive px-2 py-0.5 text-badge text-white">
+                  {discountBadge(promo.discountPct)}
+                </span>
+              </p>
+            ) : null}
+            <p className={`text-price leading-none ${promo ? 'text-destructive' : ''}`}>
+              {formatFcfa(p.pricePerKg, false)}
+            </p>
             <p className="text-caption text-ink-secondary">FCFA / kg</p>
           </div>
         </div>
+
+        {promo ? (
+          <section className="rounded-card bg-destructive-soft px-4 py-3" role="note">
+            <p className="text-body font-bold text-destructive">
+              {t('product.promo', { pct: discountBadge(promo.discountPct) })} ·{' '}
+              {left <= 1 ? t('catalog.lastDay') : t('catalog.endsIn', { count: left })}
+            </p>
+            <p className="text-caption text-ink-secondary">
+              {t('product.promoUntil', { date: shortDate(promo.until) })}
+            </p>
+            {promo.note ? <p className="mt-1 text-body">« {promo.note} »</p> : null}
+          </section>
+        ) : null}
+        {p.harvestedAt ? (
+          <p className="text-body text-ink-secondary">
+            {t('product.harvested', { date: shortDate(p.harvestedAt) })}
+          </p>
+        ) : null}
 
         <section className="flex items-center gap-3 rounded-card bg-bg px-4 py-3">
           <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-pill bg-primary text-title2 text-white">

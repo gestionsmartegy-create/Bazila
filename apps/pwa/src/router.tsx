@@ -67,6 +67,8 @@ import { AdminSettingsScreen } from './admin/AdminSettingsScreen.js';
 import { AdminReportsScreen } from './admin/AdminReportsScreen.js';
 import { AdminDisputesScreen } from './admin/AdminDisputesScreen.js';
 import { LabelScreen } from './producer/LabelScreen.js';
+import { ProducerPromotionsScreen } from './producer/ProducerPromotionsScreen.js';
+import { ProductPromotionScreen } from './producer/ProductPromotionScreen.js';
 import { ProducerOffersScreen } from './offers/ProducerOffersScreen.js';
 import { ProducerOfferDetailScreen } from './offers/ProducerOfferDetailScreen.js';
 import { getActiveRole } from './lib/active-role.js';
@@ -285,6 +287,17 @@ const producerConfirmRoute = createRoute({
   path: '/producer/products/$id/confirm',
   component: ProductConfirmStep,
 });
+/** Promotions : brader les invendus (rubrique du tableau de bord et fiche par produit). */
+const producerPromotionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/promotions',
+  component: ProducerPromotionsScreen,
+});
+const producerPromotionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/products/$id/promotion',
+  component: ProductPromotionScreen,
+});
 const producerOffersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/producer/offers',
@@ -464,6 +477,8 @@ const routeTree = rootRoute.addChildren([
   producerPhotoRoute,
   producerQuantityRoute,
   producerConfirmRoute,
+  producerPromotionsRoute,
+  producerPromotionRoute,
   producerOffersRoute,
   producerOfferDetailRoute,
   buyerOfferRoute,

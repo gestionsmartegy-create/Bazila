@@ -7,7 +7,14 @@ import { OfflineBanner } from '../components/OfflineBanner.js';
 import { BellButton } from '../components/BellButton.js';
 import { TabBar } from '../components/TabBar.js';
 import { toast } from '../components/Toast.js';
-import { CATEGORY_EMOJI, getCategories, searchProducts, REGION_LABEL } from '../lib/catalog-api.js';
+import {
+  CATEGORY_EMOJI,
+  getCategories,
+  getPromotions,
+  searchProducts,
+  REGION_LABEL,
+  type ProductCard as Card,
+} from '../lib/catalog-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getAccessToken } from '../lib/session.js';
 import { getMe } from '../lib/users-api.js';
@@ -27,6 +34,11 @@ export function CatalogScreen() {
     queryKey: ['catalog', 'categories'],
     queryFn: getCategories,
     staleTime: 300_000,
+  });
+  const promotions = useQuery({
+    queryKey: ['catalog', 'promotions'],
+    queryFn: getPromotions,
+    staleTime: 60_000,
   });
   const fav = useFavoriteToggle();
   const pages = useInfiniteQuery({
@@ -58,6 +70,16 @@ export function CatalogScreen() {
   const toggleCat = (c: ProductCategory) =>
     setFilters({ ...filters, categories: selectedCat === c ? [] : [c] });
   const region = me.data?.region ? REGION_LABEL[me.data.region] : 'Dakar';
+  const promoItems = promotions.data?.items ?? [];
+  const cardProps = (p: Card) => ({
+    p,
+    onOpen: () => void navigate({ to: '/products/$id', params: { id: p.id } }),
+    onToggleFavorite: () => fav.mutate(p),
+    onAdd: () => {
+      void addToCart(p, 1);
+      toast(t('catalog.addedToCart', { name: p.name }));
+    },
+  });
 
   return (
     <main className="flex h-full flex-col overflow-y-auto bg-bg px-page safe-top">
@@ -111,6 +133,20 @@ export function CatalogScreen() {
           ) : null}
         </button>
       </div>
+
+      {promoItems.length ? (
+        <section className="mt-5" aria-labelledby="promotions-title">
+          <h2 id="promotions-title" className="text-body font-bold">
+            {t('catalog.promotions')}
+          </h2>
+          <p className="text-caption text-ink-secondary">{t('catalog.promotionsHint')}</p>
+          <div className="-mx-page mt-2 flex gap-cardgap overflow-x-auto px-page pb-1">
+            {promoItems.map((p) => (
+              <ProductCard key={p.id} {...cardProps(p)} className="w-40 shrink-0" />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-5">
         <h2 className="text-body font-bold">{t('catalog.categories')}</h2>
@@ -168,16 +204,7 @@ export function CatalogScreen() {
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-cardgap">
             {items.map((p) => (
-              <ProductCard
-                key={p.id}
-                p={p}
-                onOpen={() => void navigate({ to: '/products/$id', params: { id: p.id } })}
-                onToggleFavorite={() => fav.mutate(p)}
-                onAdd={() => {
-                  void addToCart(p, 1);
-                  toast(t('catalog.addedToCart', { name: p.name }));
-                }}
-              />
+              <ProductCard key={p.id} {...cardProps(p)} />
             ))}
             {pages.isPending
               ? Array.from({ length: 4 }, (_, i) => (
