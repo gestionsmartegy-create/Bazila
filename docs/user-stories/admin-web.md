@@ -360,4 +360,10 @@ Décision du propriétaire (2026-12-06) : remplacer téléphone + OTP + PIN par 
 - Attribution des accès, en attendant l'invitation par email (pas encore de fournisseur d'email) : script `staff-access`, sur un compte existant qui a un rôle interne. Mot de passe de 12 caractères minimum, saisi masqué, jamais en argument. Réinitialise la 2FA (sauf `--keep-2fa`) : c'est aussi la procédure si un collaborateur perd son téléphone et ses codes de secours.
   - Dev (lit `apps/api/.env`) : `pnpm --filter @bazila/api staff:access --phone +221771234567 --email prenom@bazila.sn`
   - Staging : `cd /opt/bazila && docker compose --env-file .env.staging -f docker-compose.staging.yml exec -it api node dist/scripts/staff-access.js --phone … --email …`
+- Gestion depuis la console (Super Admin, `roles.manage`, 2026-12-06) :
+  - « Inviter un collaborateur » exige l'**email professionnel** ; `POST /v1/admin/team/invite` crée l'accès avec un mot de passe aléatoire jamais communiqué et envoie par SMS un **lien d'activation** (`ADMIN_PUBLIC_URL/?activation=…`, 72 h, usage unique), aussi affiché au Super Admin pour le transmettre autrement.
+  - `POST /v1/auth/staff/setup-password` `{token, password}` : le collaborateur choisit son mot de passe (12 caractères minimum) ; le lien porte la date du dernier changement de mot de passe et ne ressert donc jamais.
+  - `POST /v1/admin/team/:id/access` `{email?, reset2fa?}` : créer l'accès d'un membre existant ou « mot de passe oublié » (nouveau lien, 2FA conservée par défaut). `POST /v1/admin/team/:id/reset-2fa` : téléphone perdu (mot de passe conservé, appareils mémorisés révoqués, nouveau QR code à la connexion). Jamais sur son propre compte.
+  - La liste de l'équipe et la page Sécurité affichent l'état réel : « Aucun accès », « Activation en attente », « Mot de passe + 2FA », codes de secours restants ; l'utilisation d'un code de secours remonte en alerte.
+  - Le script `staff-access` reste la procédure de secours (premier Super Admin, ou Super Admin seul ayant perdu son accès).
 - `POST /v1/auth/staff/login` (téléphone + OTP + PIN) reste disponible côté API mais n'est plus utilisé par la console.

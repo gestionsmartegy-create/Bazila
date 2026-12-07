@@ -21,6 +21,14 @@ import type { WithdrawalsRepo } from '../revenue/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { SupportRepo, Ticket } from '../support/repo.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
+import { normalizeEmail, type StaffCredentialsRepo } from '../auth/staff-credentials.js';
+import {
+  SETUP_LINK_TTL_HOURS,
+  setupUrl,
+  signSetupToken,
+  unusablePassword,
+} from '../auth/staff-setup.js';
+import { hashPassword } from './staff-auth.js';
 
 export interface AdminOpsRoutesOptions {
   admin: AdminRepo;
@@ -35,6 +43,8 @@ export interface AdminOpsRoutesOptions {
   sms: SmsProvider;
   /** Adresse de l'administration web, citée dans le SMS d'invitation. */
   adminUrl: string | null;
+  /** Identifiants email + 2FA de l'équipe (API-WEB-017). */
+  credentials: StaffCredentialsRepo;
   jwtSecret: string;
 }
 
@@ -600,6 +610,42 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
   // ======================================================================
   // API-WEB-011 · Équipe interne (A13)
   // ======================================================================
+  /** Accès à la console : email, 2FA par application, codes de secours restants (API-WEB-017). */
+  const accessOf = async (userId: string) => {
+    const c = await opts.credentials.findByUserId(userId);
+    const access = {
+      email: c?.email ?? null,
+      totpEnabled: Boolean(c?.totpSecret),
+      recoveryCodesLeft: c?.totpSecret ? c.recoveryCodes.length : 0,
+    };
+    return {
+      access,
+      protection: !c
+        ? 'Aucun accès'
+        : access.totpEnabled
+          ? 'Mot de passe + 2FA'
+          : 'Activation en attente',
+    };
+  };
+  /**
+   * Prépare (ou renouvelle) l'accès email : mot de passe aléatoire jamais communiqué, lien
+   * d'activation de 72 h envoyé par SMS au collaborateur et affiché au Super Admin.
+   */
+  const issueAccess = async (u: UserRecord, email: string, reset2fa: boolean) => {
+    await opts.credentials.setPassword(
+      u.id,
+      email,
+      await hashPassword(unusablePassword()),
+      reset2fa,
+    );
+    const cred = (await opts.credentials.findByUserId(u.id))!;
+    const url = setupUrl(opts.adminUrl, await signSetupToken(cred, opts.jwtSecret));
+    await opts.sms.send(
+      u.phone,
+      `BAZILA : activez votre accès à la Control Room (${cred.email}) avec ce lien, valable ${SETUP_LINK_TTL_HOURS} h : ${url}`,
+    );
+    return { setupUrl: url, expiresInHours: SETUP_LINK_TTL_HOURS };
+  };
   const teamDto = async (u: UserRecord, audit: AuditEntry[]) => {
     const role = staffRoleOf(u.roles)!;
     const logins = audit.filter((a) => a.adminId === u.id && a.action === 'staff_login');
@@ -612,11 +658,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       role,
       roleLabel: STAFF_ROLE_LABEL[role],
       grants: await opts.users.listGrants(u.id),
-      protection: (await opts.sessions.listPasskeys(u.id)).length
-        ? 'PIN + passkey'
-        : u.pinHash
-          ? 'PIN'
-          : 'Aucune',
+      ...(await accessOf(u.id)),
       lastActivityAt: logins[0]?.createdAt.toISOString() ?? null,
       lastReviewAt: reviewAt?.toISOString() ?? null,
       reviewDue: !reviewAt || Date.now() - reviewAt.getTime() > 90 * DAY,
@@ -653,6 +695,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           role: StaffRole,
           firstName: z.string().trim().min(1).max(40).optional(),
           lastName: z.string().trim().min(1).max(40).optional(),
+          email: z.string().trim().toLowerCase().email().max(254),
         }),
       },
     },
@@ -660,6 +703,8 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       const b = req.body;
       let u = await opts.users.findByPhone(b.phone);
       if (u && staffRoleOf(u.roles)) return reply.code(409).send({ error: 'already_staff' });
+      const taken = await opts.credentials.findByEmail(b.email);
+      if (taken && taken.userId !== u?.id) return reply.code(409).send({ error: 'email_taken' });
       if (!u)
         u = await opts.users.create({
           phone: b.phone,
@@ -669,12 +714,11 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           roles: [b.role],
         });
       else await opts.users.addRole(u.id, b.role);
-      await log(getStaff(req).user.id, 'staff_invited', u.id, { role: b.role });
-      await opts.sms.send(
-        b.phone,
-        `BAZILA : vous rejoignez l'équipe (${STAFF_ROLE_LABEL[b.role]}). Connectez-vous${opts.adminUrl ? ` sur ${opts.adminUrl}` : ''} avec ce numéro, le code SMS puis votre PIN.`,
-      );
-      return reply.code(201).send(await teamDto((await opts.users.findById(u.id))!, []));
+      await log(getStaff(req).user.id, 'staff_invited', u.id, { role: b.role, email: b.email });
+      const link = await issueAccess(u, b.email, true);
+      return reply
+        .code(201)
+        .send({ ...(await teamDto((await opts.users.findById(u.id))!, [])), ...link });
     },
   );
 
@@ -729,6 +773,59 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     },
   );
 
+  // Lien d'activation : premier accès email, ou mot de passe oublié (la 2FA peut être conservée).
+  app.post(
+    '/team/:id/access',
+    {
+      preHandler: g('roles.manage'),
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          email: z.string().trim().toLowerCase().email().max(254).optional(),
+          reset2fa: z.boolean().default(false),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const me = getStaff(req).user.id;
+      if (req.params.id === me) return reply.code(409).send({ error: 'self' });
+      const u = await opts.users.findById(req.params.id);
+      if (!u || !staffRoleOf(u.roles)) return reply.code(404).send({ error: 'not_found' });
+      if (u.isSuspended) return reply.code(409).send({ error: 'suspended' });
+      const current = await opts.credentials.findByUserId(u.id);
+      const email = req.body.email ? normalizeEmail(req.body.email) : current?.email;
+      if (!email) return reply.code(400).send({ error: 'email_required' });
+      const taken = await opts.credentials.findByEmail(email);
+      if (taken && taken.userId !== u.id) return reply.code(409).send({ error: 'email_taken' });
+      const reset2fa = req.body.reset2fa || !current;
+      const link = await issueAccess(u, email, reset2fa);
+      await log(me, 'staff_access_link', u.id, { email, reset2fa });
+      return {
+        ...(await teamDto(u, await opts.admin.listRecentAudit(2000))),
+        ...link,
+      };
+    },
+  );
+
+  // Téléphone perdu : la 2FA est réinitialisée, le mot de passe est conservé ; nouveau QR code à la
+  // prochaine connexion.
+  app.post(
+    '/team/:id/reset-2fa',
+    { preHandler: g('roles.manage'), schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const me = getStaff(req).user.id;
+      if (req.params.id === me) return reply.code(409).send({ error: 'self' });
+      const u = await opts.users.findById(req.params.id);
+      if (!u || !staffRoleOf(u.roles)) return reply.code(404).send({ error: 'not_found' });
+      const c = await opts.credentials.findByUserId(u.id);
+      if (!c) return reply.code(409).send({ error: 'no_access' });
+      await opts.credentials.setPassword(u.id, c.email, c.passwordHash, true);
+      const devices = await revokeDevices(u.id);
+      await log(me, 'staff_2fa_reset', u.id, { devices });
+      return teamDto(u, await opts.admin.listRecentAudit(2000));
+    },
+  );
+
   app.delete(
     '/team/:id',
     { preHandler: g('roles.manage'), schema: { params: z.object({ id: z.string() }) } },
@@ -769,8 +866,13 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     const recoveries = (await opts.support.listRecoveries()).filter(
       (r) => r.status === 'en_attente',
     );
-    let passkeys = 0;
-    for (const u of staff) if ((await opts.sessions.listPasskeys(u.id)).length) passkeys++;
+    let twoFactor = 0;
+    for (const u of staff) if ((await accessOf(u.id)).access.totpEnabled) twoFactor++;
+    // Code de secours utilisé : le téléphone du collaborateur est peut-être perdu ou compromis.
+    const recoveryUsed = audit.filter(
+      (a) =>
+        a.action === 'staff_recovery_code_used' && a.createdAt.getTime() > Date.now() - 7 * DAY,
+    );
     const decisions = [
       ...(await Promise.all(
         recoveries.map(async (r) => ({
@@ -780,6 +882,16 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           detail: `${await userName(r.userId)} · ${r.reason}`,
           at: r.createdAt.toISOString(),
           id: r.id,
+        })),
+      )),
+      ...(await Promise.all(
+        recoveryUsed.slice(0, 10).map(async (a) => ({
+          kind: 'recovery_code',
+          level: 'eleve' as const,
+          title: 'Code de secours utilisé',
+          detail: `${await userName(a.adminId)} · ${String(parse(a)['remaining'] ?? '?')} code(s) restant(s)`,
+          at: a.createdAt.toISOString(),
+          id: a.id,
         })),
       )),
       ...(await Promise.all(
@@ -795,10 +907,8 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
     ];
     return {
       kpis: {
-        protectedPct: staff.length
-          ? Math.round((staff.filter((u) => u.pinHash).length / staff.length) * 1000) / 10
-          : null,
-        passkeys,
+        protectedPct: staff.length ? Math.round((twoFactor / staff.length) * 1000) / 10 : null,
+        twoFactor,
         staff: staff.length,
         recoveries: recoveries.length,
         loginAlerts: newDevice.length,
@@ -807,18 +917,18 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       policies: [
         {
           title: 'Authentification',
-          text: 'Code SMS puis PIN à chaque connexion à la console ; passkey à venir',
+          text: 'Email + mot de passe (12 caractères minimum) puis code de l’application d’authentification à chaque connexion',
           active: true,
         },
         {
-          title: 'Code PIN',
-          text: "Choisi uniquement par l'utilisateur ; l'équipe n'y accède jamais",
+          title: 'Codes de secours',
+          text: '10 codes à usage unique remis à l’activation ; chaque utilisation est signalée',
           active: true,
         },
         { title: 'Retraits', text: 'Deux approbateurs distincts au-delà du seuil', active: true },
         {
           title: 'Blocage défensif',
-          text: '5 essais de PIN, puis blocage de 15 minutes et vérification par SMS',
+          text: '5 essais de mot de passe ou de code, puis blocage de 15 minutes',
           active: true,
         },
       ],

@@ -9,6 +9,7 @@ import { clearFailures, lockState, recordFailure } from '../auth/pin.js';
 import { deviceNameFrom } from '../auth/remember.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { normalizeEmail, type StaffCredentialsRepo } from '../auth/staff-credentials.js';
+import { readSetupToken } from '../auth/staff-setup.js';
 import { signAccessToken } from '../auth/tokens.js';
 import {
   decryptSecret,
@@ -270,6 +271,52 @@ export const staffAuthRoutes: FastifyPluginAsyncZod<StaffAuthRoutesOptions> = as
         details: JSON.stringify({ remaining: remaining.length, device }),
       });
       return openSession('password+recovery_code');
+    },
+  );
+  // Lien d'activation (invitation ou mot de passe oublié) : le collaborateur choisit son mot de passe.
+  app.post(
+    '/staff/setup-password',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
+      schema: {
+        body: z.object({
+          token: z.string().min(1).max(2000),
+          password: z.string().min(PASSWORD_MIN_LENGTH).max(256),
+        }),
+        response: {
+          200: z.object({ email: z.string() }),
+          401: z.object({ error: z.enum(['link_expired', 'link_used']) }),
+          403: z.object({ error: z.enum(['staff_only', 'suspended']) }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const t = await readSetupToken(req.body.token, opts.jwtSecret);
+      if (!t) return reply.code(401).send({ error: 'link_expired' });
+      const cred = await opts.credentials.findByUserId(t.userId);
+      if (!cred || cred.passwordUpdatedAt.getTime() !== t.version)
+        return reply.code(401).send({ error: 'link_used' });
+      const who = await staffUser(t.userId);
+      if ('error' in who) {
+        if (who.error === 'invalid_credentials')
+          return reply.code(401).send({ error: 'link_used' });
+        return reply.code(403).send({ error: who.error });
+      }
+      // La 2FA reste dans l'état choisi par le Super Admin (réinitialisée ou conservée).
+      await opts.credentials.setPassword(
+        t.userId,
+        cred.email,
+        await hashPassword(req.body.password),
+        false,
+      );
+      await clearFailures(opts.sessions, `staff-email:${cred.email}`);
+      await opts.audit?.log({
+        adminId: t.userId,
+        action: 'staff_password_set',
+        targetUserId: t.userId,
+        details: JSON.stringify({ device: deviceNameFrom(req.headers['user-agent']) }),
+      });
+      return { email: cred.email };
     },
   );
 };

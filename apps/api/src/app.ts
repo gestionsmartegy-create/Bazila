@@ -466,6 +466,7 @@ export async function buildApp({
     withdrawals: withdrawalsStore,
     network: networkStore,
     support: supportStore,
+    sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminTreasuryRoutes, {
@@ -481,8 +482,12 @@ export async function buildApp({
     sms: smsProvider,
     jwtSecret: env.JWT_SECRET,
   });
+  const staffCredentials =
+    staffCredentialsRepo ??
+    (db ? new DrizzleStaffCredentialsRepo(db) : new MemoryStaffCredentialsRepo());
   await app.register(adminOpsRoutes, {
     prefix: '/v1/admin',
+    credentials: staffCredentials,
     admin: adminStore,
     users,
     sessions,
@@ -510,9 +515,7 @@ export async function buildApp({
     prefix: '/v1/auth',
     users,
     sessions,
-    credentials:
-      staffCredentialsRepo ??
-      (db ? new DrizzleStaffCredentialsRepo(db) : new MemoryStaffCredentialsRepo()),
+    credentials: staffCredentials,
     jwtSecret: env.JWT_SECRET,
     audit: adminStore,
   });

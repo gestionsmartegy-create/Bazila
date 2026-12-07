@@ -26,6 +26,13 @@ export const verifyStaffCode = (challengeToken: string, code: string) =>
     token: null,
   });
 
+/** Lien d'activation : le collaborateur choisit son mot de passe (invitation ou oubli). */
+export const setupStaffPassword = (token: string, password: string) =>
+  api<{ email: string }>('/v1/auth/staff/setup-password', {
+    json: { token, password },
+    token: null,
+  });
+
 // ---------- Équipe (API-WEB-002 / API-WEB-015)
 
 export interface Me {
@@ -504,6 +511,8 @@ export interface TeamMember {
   roleLabel: string;
   grants: string[];
   protection: string;
+  /** Accès à la console (API-WEB-017). */
+  access: { email: string | null; totpEnabled: boolean; recoveryCodesLeft: number };
   lastActivityAt: string | null;
   lastReviewAt: string | null;
   reviewDue: boolean;
@@ -514,12 +523,22 @@ export const getTeam = () =>
     members: TeamMember[];
     counts: Record<'super_admin' | 'admin' | 'support' | 'temporary', number>;
   }>(`${A}/team`);
+/** Lien d'activation à transmettre au collaborateur (aussi envoyé par SMS). */
+export interface SetupLink {
+  setupUrl: string;
+  expiresInHours: number;
+}
 export const inviteMember = (b: {
   phone: string;
+  email: string;
   role: StaffRole;
   firstName?: string;
   lastName?: string;
-}) => api<TeamMember>(`${A}/team/invite`, { json: b });
+}) => api<TeamMember & SetupLink>(`${A}/team/invite`, { json: b });
+export const sendAccessLink = (id: string, b: { email?: string; reset2fa?: boolean }) =>
+  api<TeamMember & SetupLink>(`${A}/team/${id}/access`, { json: b });
+export const resetMember2fa = (id: string) =>
+  api<TeamMember>(`${A}/team/${id}/reset-2fa`, { json: {} });
 export const setMemberRole = (id: string, role: StaffRole) =>
   api<TeamMember>(`${A}/team/${id}/role`, { json: { role } });
 export const setMemberGrant = (id: string, permission: string, on: boolean) =>
@@ -533,7 +552,7 @@ export const removeMember = (id: string) =>
 export interface SecurityOverview {
   kpis: {
     protectedPct: number | null;
-    passkeys: number;
+    twoFactor: number;
     staff: number;
     recoveries: number;
     loginAlerts: number;

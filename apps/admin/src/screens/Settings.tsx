@@ -30,6 +30,7 @@ const LABEL: Partial<Record<Key, string>> = Object.fromEntries([
   ['dailySummaryEnabled', 'Résumé opérationnel du matin'],
   ['kioskStockAlertEnabled', 'Alerte stock des kiosques'],
   ['supportPhone', 'Numéro du support'],
+  ['oversupplyThresholdKg', 'Seuil de suroffre (kg)'],
 ]);
 
 /** US-WEB-013 · Paramètres (A16). */

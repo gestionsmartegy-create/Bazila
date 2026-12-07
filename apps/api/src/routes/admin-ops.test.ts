@@ -158,11 +158,17 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
     expect((await call('Ousmane', 'GET', '/team')).statusCode).toBe(403);
     const inv = await call('Awa', 'POST', '/team/invite', {
       phone: '+221778000010',
+      email: 'rokhaya@bazila.sn',
       role: 'support',
       firstName: 'Rokhaya',
     });
-    expect(inv.json()).toMatchObject({ role: 'support', protection: 'Aucune', reviewDue: true });
-    expect(sms.at(-1)!.text).toMatch(/http:\/\/localhost:5174/);
+    expect(inv.json()).toMatchObject({
+      role: 'support',
+      protection: 'Activation en attente',
+      reviewDue: true,
+    });
+    // Le SMS porte le lien d'activation de l'administration web, jamais un mot de passe.
+    expect(sms.at(-1)!.text).toMatch(/http:\/\/localhost:5174\/\?activation=/);
     const g = await call('Awa', 'POST', `/team/${ids.Ousmane}/grants`, {
       permission: 'payouts.approve',
       on: true,

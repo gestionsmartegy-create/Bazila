@@ -103,6 +103,7 @@ describe('franchisé : kiosque, suroffre, label (US-FRA-001 socle, US-FRA-005, U
     franchiseId = f.id;
     const a = await reg('+221775000003', 'Admin', 'acheteur');
     await users.addRole(a.id, 'admin');
+    await users.addRole(a.id, 'super_admin'); // règles métier : Super Admin seulement
     admin = a.auth;
     const mk = (id: string, name: string, qty: number, commune: string): ProductRecord => ({
       id,

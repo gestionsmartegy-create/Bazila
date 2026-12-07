@@ -47,7 +47,7 @@ export function Security() {
               : `${d.kpis.protectedPct.toLocaleString('fr-FR')} %`
           }
           label="Comptes de l’équipe protégés"
-          hint={d ? `${d.kpis.staff} membres · ${d.kpis.passkeys} avec passkey` : ''}
+          hint={d ? `${d.kpis.staff} membres · ${d.kpis.twoFactor} avec 2FA` : ''}
         />
         <Kpi
           tone="coral"

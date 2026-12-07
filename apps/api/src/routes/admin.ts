@@ -1,8 +1,13 @@
-import { PlatformSettings, ProductCategory } from '@bazila/shared';
+import {
+  PlatformSettingsPatch,
+  ProductCategory,
+  staffRoleOf,
+  type PlatformSettings,
+} from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { adminGuard } from '../auth/admin-guard.js';
 import { getAuth } from '../auth/guards.js';
+import { getStaff, staffGuard } from '../auth/staff-guard.js';
 import type { SessionStore } from '../auth/session-store.js';
 import { normalize } from '../catalog/repo.js';
 import type { AdminRepo } from '../admin/repo.js';
@@ -68,7 +73,8 @@ const isPriority = (u: UserRecord) =>
   u.roles.includes('franchise') || u.roles.includes('producteur');
 
 export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app, opts) => {
-  const guard = adminGuard(opts.jwtSecret, opts.users);
+  // Chaque route exige la permission précise de la matrice (API-WEB-002), relue en base.
+  const g = (p: Parameters<typeof staffGuard>[2]) => staffGuard(opts.jwtSecret, opts.users, p);
   const log = (
     req: Parameters<typeof getAuth>[0],
     action: string,
@@ -94,7 +100,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   });
 
   // ---- US-ADM-001 · Tableau de bord (volumes financiers branchés avec les commandes)
-  app.get('/dashboard', { preHandler: guard }, async () => {
+  app.get('/dashboard', { preHandler: g('dashboard.view') }, async () => {
     const all = await opts.users.listAll();
     const pendingKyc = all.filter((u) => u.kycStatus === 'pending');
     const pendingFranchise = await opts.sessions.listFranchiseRequests('pending');
@@ -173,7 +179,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/analytics',
     {
-      preHandler: guard,
+      preHandler: g('dashboard.view'),
       schema: { querystring: z.object({ period: z.enum(['7d', '30d', '1y']).default('30d') }) },
     },
     async (req) => {
@@ -280,7 +286,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/kyc',
     {
-      preHandler: guard,
+      preHandler: g('kyc.view'),
       schema: {
         querystring: z.object({
           status: z.enum(['pending', 'approved', 'rejected']).default('pending'),
@@ -315,7 +321,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.get(
     '/kyc/:userId',
-    { preHandler: guard, schema: { params: z.object({ userId: z.string() }) } },
+    { preHandler: g('kyc.view'), schema: { params: z.object({ userId: z.string() }) } },
     async (req, reply) => {
       const u = await opts.users.findById(req.params.userId);
       if (!u) return reply.code(404).send({ error: 'not_found' });
@@ -333,7 +339,10 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.get(
     '/kyc/:userId/documents/:docId',
-    { preHandler: guard, schema: { params: z.object({ userId: z.string(), docId: z.string() }) } },
+    {
+      preHandler: g('kyc.view'),
+      schema: { params: z.object({ userId: z.string(), docId: z.string() }) },
+    },
     async (req, reply) => {
       if (!opts.storage) return reply.code(404).send();
       const doc = (await opts.users.listKycDocuments(req.params.userId)).find(
@@ -348,12 +357,13 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/kyc/:userId/approve',
-    { preHandler: guard, schema: { params: z.object({ userId: z.string() }) } },
+    { preHandler: g('kyc.decide'), schema: { params: z.object({ userId: z.string() }) } },
     async (req, reply) => {
       const u = await opts.users.findById(req.params.userId);
       if (!u) return reply.code(404).send({ error: 'not_found' });
-      if (u.kycStatus !== 'pending' && u.kycStatus !== 'rejected')
-        return reply.code(409).send({ error: 'not_pending' });
+      // Un dossier refusé ou « à compléter » repasse en attente seulement quand l'utilisateur renvoie
+      // ses pièces : on ne valide jamais un dossier sans nouvelle soumission.
+      if (u.kycStatus !== 'pending') return reply.code(409).send({ error: 'not_pending' });
       // API-WEB-005 · Second contrôle des dossiers à risque élevé, si activé (A16) : la première
       // validation est notée, un autre membre de l'équipe confirme. Appliqué ici pour que ni la
       // PWA ni l'administration web ne puissent le contourner.
@@ -386,7 +396,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.post(
     '/kyc/:userId/reject',
     {
-      preHandler: guard,
+      preHandler: g('kyc.decide'),
       schema: {
         params: z.object({ userId: z.string() }),
         body: z.object({
@@ -425,7 +435,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/users',
     {
-      preHandler: guard,
+      preHandler: g('users.view'),
       schema: {
         querystring: z.object({
           q: z.string().trim().max(60).default(''),
@@ -455,7 +465,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.get(
     '/users/:id',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.view'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => {
       const u = await opts.users.findById(req.params.id);
       if (!u) return reply.code(404).send({ error: 'not_found' });
@@ -508,13 +518,18 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
     const u = await opts.users.findById(id);
     if (!u) return reply.code(404).send({ error: 'not_found' });
     if (u.id === getAuth(req).userId) return reply.code(409).send({ error: 'self' });
+    // Un membre de l'équipe n'agit pas sur un compte plus élevé que le sien (ex. admin → Super Admin).
+    const rank = { support: 1, admin: 2, super_admin: 3 } as const;
+    const target = staffRoleOf(u.roles);
+    if (target && rank[target] > rank[getStaff(req).role])
+      return reply.code(403).send({ error: 'higher_role' });
     await fn(u);
     return userSummary((await opts.users.findById(id))!);
   };
   app.post(
     '/users/:id/suspend',
     {
-      preHandler: guard,
+      preHandler: g('users.manage'),
       schema: {
         params: z.object({ id: z.string() }),
         body: z.object({ reason: z.string().trim().max(300).optional() }).optional(),
@@ -530,7 +545,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/users/:id/reactivate',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) =>
       act(req, reply, req.params.id, async (u) => {
         await opts.users.setSuspended(u.id, false);
@@ -546,7 +561,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/users/:id/logout-all',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) =>
       act(req, reply, req.params.id, async (u) => {
         const devices = await opts.sessions.listRemembered(u.id);
@@ -557,7 +572,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.post(
     '/users/:id/roles',
     {
-      preHandler: guard,
+      preHandler: g('users.manage'),
       schema: {
         params: z.object({ id: z.string() }),
         body: z.object({
@@ -579,7 +594,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.post(
     '/users/:id/certify',
     {
-      preHandler: guard,
+      preHandler: g('users.manage'),
       schema: { params: z.object({ id: z.string() }), body: z.object({ certified: z.boolean() }) },
     },
     async (req, reply) =>
@@ -598,7 +613,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   );
   app.post(
     '/visit-requests/:id/done',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => {
       const v = await opts.franchise.setVisitStatus(req.params.id, 'done');
       if (!v) return reply.code(404).send({ error: 'not_found' });
@@ -618,7 +633,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.get(
     '/franchise-requests',
     {
-      preHandler: guard,
+      preHandler: g('users.view'),
       schema: {
         querystring: z.object({
           status: z.enum(['pending', 'approved', 'rejected']).default('pending'),
@@ -672,23 +687,23 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   };
   app.post(
     '/franchise-requests/:id/approve',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => decideFranchise(req, reply, req.params.id, 'approved'),
   );
   app.post(
     '/franchise-requests/:id/reject',
-    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => decideFranchise(req, reply, req.params.id, 'rejected'),
   );
 
   // ---- US-ADM-006 · Paramètres et prix du marché
-  app.get('/settings', { preHandler: guard }, async () => ({
+  app.get('/settings', { preHandler: g('settings.view') }, async () => ({
     current: await opts.settings.get(),
     overrides: await opts.admin.getSettings(),
   }));
   app.put(
     '/settings',
-    { preHandler: guard, schema: { body: PlatformSettings.partial() } },
+    { preHandler: g('settings.manage'), schema: { body: PlatformSettingsPatch } },
     async (req) => {
       const patch = Object.fromEntries(
         Object.entries(req.body).filter(([, v]) => v !== undefined),
@@ -698,7 +713,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
       return { current };
     },
   );
-  app.get('/market-prices', { preHandler: guard }, async () => ({
+  app.get('/market-prices', { preHandler: g('settings.view') }, async () => ({
     items: (await opts.producer.listMarketPrices()).map((m) => ({
       ...m,
       updatedAt: m.updatedAt.toISOString(),
@@ -707,7 +722,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
   app.put(
     '/market-prices',
     {
-      preHandler: guard,
+      preHandler: g('settings.manage'),
       schema: {
         body: z.object({
           productName: z.string().trim().min(2).max(60),
