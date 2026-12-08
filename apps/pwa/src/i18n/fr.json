@@ -55,7 +55,7 @@
     "resendIn": "Renvoyer ({{s}}s)",
     "resend": "Renvoyer",
     "cta": "Confirmer",
-    "devCode": "Code de test (staging) :",
+    "devCode": "Code :",
     "errors": {
       "invalid": "Code incorrect. Il vous reste {{n}} essai(s).",
       "expired": "Ce code a expiré. Demandez un nouveau code.",
