@@ -1,4 +1,9 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { Readable } from 'node:stream';
 import type { Env } from '../env.js';
 
@@ -11,6 +16,7 @@ export interface StoredObject {
 export interface ObjectStorage {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
+  delete(key: string): Promise<void>;
 }
 
 /** Garage via le SDK S3 : path-style obligatoire, région arbitraire. */
@@ -48,6 +54,9 @@ export class S3Storage implements ObjectStorage {
       throw err;
     }
   }
+  async delete(key: string) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
 }
 
 /** Mémoire : tests et dev sans Garage. */
@@ -59,6 +68,9 @@ export class MemoryStorage implements ObjectStorage {
   async get(key: string): Promise<StoredObject | null> {
     const v = this.m.get(key);
     return v ? { body: Readable.from(v.body), contentType: v.contentType } : null;
+  }
+  async delete(key: string) {
+    this.m.delete(key);
   }
 }
 

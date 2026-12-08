@@ -31,6 +31,11 @@ export interface OtpServiceOptions {
   /** Hôte de la PWA pour la ligne WebOTP du SMS. */
   webOtpDomain: string;
   exposeCode?: boolean;
+  /**
+   * Numéro de revue des stores (Apple, Google) : code fixe, aucun SMS envoyé, pas de limite de
+   * renvoi. Les réviseurs ne peuvent pas recevoir de SMS sénégalais.
+   */
+  review?: { phone: string; code: string } | null;
   now?: () => Date;
 }
 
@@ -46,10 +51,10 @@ export class OtpService {
 
   async request(phone: string, via?: { email: string }): Promise<RequestResult> {
     const now = this.now();
-    const issued = await this.o.store.countIssuedSince(
-      phone,
-      new Date(now.getTime() - OTP_RULES.windowMs),
-    );
+    const review = this.o.review?.phone === phone ? this.o.review : null;
+    const issued = review
+      ? 0
+      : await this.o.store.countIssuedSince(phone, new Date(now.getTime() - OTP_RULES.windowMs));
     if (issued >= OTP_RULES.maxIssuedPerWindow) {
       return {
         ok: false,
@@ -58,9 +63,11 @@ export class OtpService {
       };
     }
     await this.o.store.invalidateAll(phone, now);
-    const code = randomInt(0, 10 ** OTP_RULES.length)
-      .toString()
-      .padStart(OTP_RULES.length, '0');
+    const code =
+      review?.code ??
+      randomInt(0, 10 ** OTP_RULES.length)
+        .toString()
+        .padStart(OTP_RULES.length, '0');
     await this.o.store.create({
       phone,
       codeHash: this.hash(phone, code),
@@ -69,7 +76,9 @@ export class OtpService {
       consumedAt: null,
       createdAt: now,
     });
-    if (via?.email && this.o.email)
+    if (review) {
+      // Pas de SMS : le réviseur saisit le code fixe communiqué dans la fiche du store
+    } else if (via?.email && this.o.email)
       await this.o.email.send(
         via.email,
         'Votre code BAZILA',

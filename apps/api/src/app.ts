@@ -78,6 +78,7 @@ import { MemoryCartRepo, type CartRepo } from './cart/repo.js';
 import { DrizzleCatalogRepo } from './catalog/repo.drizzle.js';
 import { MemoryCatalogRepo, type CatalogRepo } from './catalog/repo.js';
 import { storageFromEnv, type ObjectStorage } from './storage/s3.js';
+import { purgeDeletedAccounts } from './users/deletion.js';
 import { DrizzleUsersRepo } from './users/repo.drizzle.js';
 import { MemoryUsersRepo, type UsersRepo } from './users/repo.js';
 import multipart from '@fastify/multipart';
@@ -292,6 +293,10 @@ export async function buildApp({
     pepper: env.OTP_PEPPER,
     webOtpDomain: new URL(env.PWA_PUBLIC_URL).host,
     exposeCode: env.OTP_EXPOSE_CODE,
+    review:
+      env.STORE_REVIEW_PHONE && env.STORE_REVIEW_OTP
+        ? { phone: env.STORE_REVIEW_PHONE, code: env.STORE_REVIEW_OTP }
+        : null,
   });
 
   const users: UsersRepo = usersRepo ?? (db ? new DrizzleUsersRepo(db) : new MemoryUsersRepo());
@@ -660,6 +665,20 @@ export async function buildApp({
     sessions,
     jwtSecret: env.JWT_SECRET,
   });
+
+  // Effacement des comptes 30 jours après la demande de suppression (Apple 5.1.1(v), Google Play)
+  if (db && !usersRepo) {
+    const purge = () =>
+      purgeDeletedAccounts({ users, storage: objectStorage, log: app.log }).catch((err) =>
+        app.log.error({ err }, 'effacement des comptes en échec'),
+      );
+    const timer = setInterval(purge, 3_600_000);
+    timer.unref();
+    app.addHook('onReady', async () => {
+      void purge();
+    });
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
 
   return app;
 }
