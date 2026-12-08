@@ -11,6 +11,7 @@
     "native:assets": "node scripts/native-assets.mjs",
     "android": "pnpm native:sync && cap open android",
     "ios": "pnpm native:sync && cap open ios",
+    "ios:release": "bash scripts/ios-release.sh",
     "preview": "vite preview --host",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
