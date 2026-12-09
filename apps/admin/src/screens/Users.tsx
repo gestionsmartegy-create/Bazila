@@ -7,6 +7,7 @@ import {
   getUsersPage,
   logoutAll,
   reactivateUser,
+  requestUserDeletion,
   setRole,
   suspendUser,
   type UserConfidential,
@@ -252,6 +253,24 @@ export function UserPanel({ id, onClose }: { id: string; onClose: () => void }) 
             >
               {u.roles.includes('agent') ? 'Retirer le rôle agent' : 'Attribuer le rôle agent'}
             </Button>
+            {!d?.confidential?.deletionRequestedAt && (
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const ticket = window.prompt(
+                    'Suppression du compte demandée hors de l’application.\n' +
+                      'Identité vérifiée par téléphone ? Indiquez le ticket (ex. SUP-9042) pour confirmer.',
+                  );
+                  if (ticket === null) return;
+                  run(
+                    () => requestUserDeletion(id, ticket.trim() || undefined),
+                    'Suppression programmée : effacement dans 30 jours',
+                  );
+                }}
+              >
+                Programmer la suppression
+              </Button>
+            )}
           </>
         ) : undefined
       }

@@ -13,6 +13,16 @@ const Env = z.object({
   PWA_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
   /** Origine de l'administration web (apps/admin, API-WEB-001). Absente : seule la PWA est autorisée. */
   ADMIN_PUBLIC_URL: z.string().url().optional(),
+  /** Origines du site vitrine (formulaires publics d'assistance et de suppression), séparées par des virgules. */
+  VITRINE_ORIGINS: z
+    .string()
+    .default('https://bazila.sn,https://www.bazila.sn,https://vitrine-bazila.2-24-110-184.sslip.io')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ),
   /** Origines des apps Android et iOS (Capacitor, API-MOB-002), séparées par des virgules. */
   NATIVE_APP_ORIGINS: z
     .string()

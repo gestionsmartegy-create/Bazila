@@ -160,3 +160,56 @@ menuToggle.addEventListener('click', () =>
 window.addEventListener('hashchange', () =>
   menuToggle.setAttribute('aria-label', 'Ouvrir la navigation'),
 );
+
+// Formulaires d'assistance et de suppression : chaque envoi crée un ticket traité depuis l'administration.
+const API_URL = document.querySelector('meta[name="bazila-api"]')?.content;
+const FORM_MESSAGES = {
+  support: (ref) => `Demande envoyée (référence ${ref}). Nous vous répondons par e-mail.`,
+  deletion: (ref) =>
+    `Demande envoyée (référence ${ref}). Nous vous appelons au numéro indiqué pour vérifier votre identité.`,
+};
+document.querySelectorAll('form[data-contact]').forEach((form) => {
+  const status = form.querySelector('.form-status');
+  const button = form.querySelector('button');
+  const say = (text, isError) => {
+    status.textContent = text;
+    status.classList.toggle('error', Boolean(isError));
+  };
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const kind = form.dataset.contact;
+    const data = Object.fromEntries(new FormData(form));
+    const body = { kind, email: data.email, website: data.website || undefined };
+    if (data.phone) body.phone = data.phone;
+    if (kind === 'support') body.message = data.message;
+    if (kind === 'deletion') body.confirm = data.confirm === 'on';
+    button.disabled = true;
+    say('Envoi en cours…');
+    try {
+      const res = await fetch(`${API_URL}/v1/public/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.status === 201) {
+        const { reference } = await res.json();
+        form.reset();
+        say(FORM_MESSAGES[kind](reference));
+      } else if (res.status === 429) {
+        say('Trop de demandes envoyées. Réessayez dans un quart d’heure.', true);
+      } else if (res.status === 400) {
+        say(
+          kind === 'deletion'
+            ? 'Vérifiez le numéro (mobile sénégalais) et l’adresse e-mail.'
+            : 'Vérifiez l’adresse e-mail et décrivez votre demande en 10 caractères au moins.',
+          true,
+        );
+      } else throw new Error(String(res.status));
+    } catch {
+      say('Envoi impossible pour le moment. Écrivez-nous à support@bazila.sn.', true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+});

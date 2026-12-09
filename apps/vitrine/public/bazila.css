@@ -5354,3 +5354,23 @@ h2 {
     line-height: 1.7;
   }
 }
+
+/* Formulaires publics : champ piège hors écran, état d’envoi sous le bouton. */
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.form-status {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.form-status:empty {
+  display: none;
+}
+.form-status.error {
+  color: #a3271c;
+}

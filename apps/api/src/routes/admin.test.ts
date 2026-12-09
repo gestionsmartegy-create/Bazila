@@ -311,6 +311,16 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
       'role_added',
       'franchise_approved',
     ]);
+    // demande de suppression reçue par le site : même délai de grâce que dans l'application
+    const del = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/users/${buyerId}/request-deletion`,
+      headers: admin,
+      payload: { ticket: 'SUP-9001' },
+    });
+    expect(del.statusCode).toBe(200);
+    expect((await users.findById(buyerId))!.deletionRequestedAt).toBeInstanceOf(Date);
+    await users.update(buyerId, { deletionRequestedAt: null });
   });
 
   it('paramètres : surcharge persistée et lue par /settings/public ; prix du marché avec tendance', async () => {

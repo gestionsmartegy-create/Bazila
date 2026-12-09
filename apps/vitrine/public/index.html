@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bazila — Votre place au marché</title>
-    <link rel="stylesheet" href="bazila.css?v=21" />
+    <link rel="stylesheet" href="bazila.css?v=22" />
+    <meta name="bazila-api" content="https://api-bazila.2-24-110-184.sslip.io" />
   </head>
   <body>
     <a class="skip-link" href="#headline">Aller au contenu</a>
@@ -622,149 +623,166 @@
           <div class="eyebrow">Nous contacter</div>
           <h1>Comment pouvons-nous vous aider ?</h1>
           <p>Inscription, accès au compte ou question sur Bazila : décrivez votre demande.</p>
-          <form
-            onsubmit="
-              event.preventDefault();
-              toast(
-                'Le service d’assistance est en cours de configuration. Aucune demande transmise.',
-              );
-            "
-          >
+          <form data-contact="support" novalidate>
             <label class="field"
               >Votre adresse e-mail<input
+                name="email"
                 required
                 type="email"
                 autocomplete="email"
+                maxlength="254"
                 placeholder="vous@exemple.com" /></label
             ><label class="field"
+              >Numéro Bazila (facultatif)<input
+                name="phone"
+                type="tel"
+                autocomplete="tel"
+                placeholder="77 123 45 67" /></label
+            ><label class="field"
               >Votre demande<textarea
+                name="message"
                 required
+                minlength="10"
+                maxlength="2000"
                 placeholder="Expliquez votre besoin, sans mot de passe ni code SMS."
               ></textarea></label
+            ><label class="trap" aria-hidden="true"
+              >Site web<input name="website" tabindex="-1" autocomplete="off" /></label
             ><button class="btn">Envoyer la demande</button>
+            <p class="form-status" role="status" aria-live="polite"></p>
           </form>
           <p class="fine">
-            Le formulaire est en cours de configuration. Vous pouvez contacter l’équipe à
-            <a href="mailto:support@bazila.sn">support@bazila.sn</a>.
+            Vous pouvez aussi écrire à <a href="mailto:support@bazila.sn">support@bazila.sn</a>.
           </p>
         </div>
       </main>
       <main id="privacy" class="page">
         <div class="paper">
           <h1>Politique de confidentialité</h1>
-          <p class="fine">Version du 14 octobre 2026</p>
-          <div class="draft">
-            Le siège social, les durées de conservation et la liste des prestataires de
-            l’application restent à compléter avant son ouverture au public.
-          </div>
+          <p class="fine">Version du 8 décembre 2026</p>
           <h2>1. Responsable et contact</h2>
           <p>
-            Le service Bazila est édité par BAZILA AGRO SARL. Pour toute question concernant vos
-            données ou pour exercer vos droits :
-            <a href="mailto:support@bazila.sn">support@bazila.sn</a>. L’adresse du siège et les
-            références d’immatriculation seront ajoutées aux informations légales.
+            Le site bazila.sn et l’application Bazila sont édités par BAZILA AGRO SARL, au Sénégal.
+            Pour toute question sur vos données ou pour exercer vos droits :
+            <a href="mailto:support@bazila.sn">support@bazila.sn</a> ou le
+            <a href="#support">formulaire de contact</a>. L’adresse du siège est communiquée sur
+            simple demande à cette même adresse.
           </p>
-          <h2>2. Le site et l’application</h2>
-          <p>
-            Cette politique distingue le site vitrine bazila.sn des fonctions de l’application
-            Bazila. Le site présente le service ; ses formulaires affichent actuellement une
-            confirmation locale et ne transmettent pas de demande. Pour contacter l’équipe, utilisez
-            l’adresse e-mail indiquée ci-dessus.
-          </p>
-          <p>
-            Les informations décrivant les comptes, produits, commandes et vérifications d’identité
-            concernent les fonctions de l’application lorsqu’elles sont disponibles. Une information
-            adaptée doit accompagner chaque collecte.
-          </p>
-          <h2>3. Données et finalités</h2>
+          <h2>2. Données collectées et usages</h2>
           <ul>
             <li>
-              <strong>Navigation sur le site :</strong> les connexions utilisent des informations
-              techniques, notamment l’adresse IP et les caractéristiques du navigateur. Ces
-              informations peuvent figurer dans les journaux techniques nécessaires au
-              fonctionnement et à la sécurité.
+              <strong>Compte :</strong> numéro de téléphone, prénom, nom, langue, rôle (acheteur,
+              producteur, kiosque), région et commune, PIN chiffré. Pour vous identifier, sécuriser
+              l’accès et adapter l’application.
             </li>
             <li>
-              <strong>Contact par e-mail :</strong> adresse de l’expéditeur, contenu et pièces
-              jointes que vous choisissez de communiquer, pour répondre à votre demande et suivre
-              son traitement.
+              <strong>Facultatif :</strong> e-mail, photo de profil, présentation, surface cultivée.
+              Pour compléter votre profil public de producteur ou recevoir des messages par e-mail.
             </li>
             <li>
-              <strong>Compte dans l’application :</strong> téléphone, identité de profil, rôle et
-              paramètres de sécurité, pour gérer l’accès et les préférences.
+              <strong>Annonces et commandes :</strong> produits, photos, prix, quantités, offres,
+              commandes, adresse et numéro de livraison, avis. Pour publier, vendre, acheter et
+              livrer.
             </li>
             <li>
-              <strong>Activité commerciale :</strong> annonces, photos, prix, quantités, commandes,
-              informations de retrait ou de livraison et références de paiement, pour les fonctions
-              utilisées.
+              <strong>Paiements :</strong> références de transaction et numéro Wave ou Orange Money
+              utilisé pour un paiement ou un versement. Bazila ne voit ni ne conserve votre code
+              secret de paiement.
             </li>
             <li>
-              <strong>Vérification d’identité :</strong> seules les pièces demandées dans le
-              parcours concerné doivent être fournies. Elles ne sont pas destinées à être affichées
-              publiquement.
+              <strong>Vérification d’identité :</strong> pièce d’identité et photo demandées aux
+              vendeurs et aux kiosques avant certains montants. Jamais affichées publiquement.
+            </li>
+            <li>
+              <strong>Position :</strong> uniquement si vous l’autorisez, pour préremplir une
+              adresse de livraison et montrer les kiosques proches. Elle n’est pas suivie en
+              continu.
+            </li>
+            <li>
+              <strong>Assistance :</strong> e-mail, numéro et contenu de votre demande, pour vous
+              répondre et suivre son traitement.
+            </li>
+            <li>
+              <strong>Données techniques :</strong> adresse IP, appareil et journaux de connexion,
+              pour la sécurité et la lutte contre la fraude.
             </li>
           </ul>
           <p>
-            Ne transmettez jamais votre mot de passe, PIN, code OTP ou identifiants de paiement à
-            l’assistance. Ne joignez pas de pièce d’identité à une simple demande d’information.
-          </p>
-          <h2>4. Cadre du traitement et choix</h2>
-          <p>
-            Les finalités et le caractère obligatoire ou facultatif des données doivent vous être
-            indiqués. Selon le traitement, le fondement peut être votre consentement, l’exécution
-            d’un contrat ou une autre justification prévue par la loi. La prospection nécessite un
-            consentement préalable ; son refus ne conditionne pas l’accès aux fonctions qui n’en
-            dépendent pas.
+            Ces traitements reposent sur l’exécution du service que vous demandez, sur nos
+            obligations légales (comptabilité, lutte contre la fraude) et, pour la position et les
+            notifications, sur votre consentement, que vous pouvez retirer à tout moment dans les
+            réglages de votre téléphone ou de l’application.
           </p>
           <p>
-            La version actuelle du site ne contient pas de module de publicité, de mesure d’audience
-            tierce ni de cookie publicitaire. L’ouverture d’un lien externe relève aussi de la
-            politique du site destinataire.
+            Bazila n’affiche pas de publicité, ne vend pas vos données et n’utilise ni mesure
+            d’audience tierce ni traceur publicitaire, dans l’application comme sur ce site. Ne
+            transmettez jamais votre PIN, un code SMS ou un code de paiement, y compris à
+            l’assistance.
           </p>
-          <h2>5. Accès, destinataires et transferts</h2>
+          <h2>3. Qui y a accès</h2>
+          <ul>
+            <li>
+              <strong>Les autres utilisateurs</strong>, seulement pour ce qui est utile à une
+              commande : le vendeur, l’acheteur, le kiosque ou le livreur concernés voient le nom,
+              le numéro et l’adresse nécessaires à la remise.
+            </li>
+            <li>
+              <strong>L’équipe Bazila</strong> habilitée (assistance, contrôle, finance), selon son
+              rôle. Les accès sont nominatifs et journalisés.
+            </li>
+            <li>
+              <strong>Nos prestataires</strong>, chacun pour sa seule mission : Hostinger
+              (hébergement des serveurs et du stockage des photos et documents), OVH (e-mails),
+              Africa’s Talking et Orange Sénégal (envoi des codes SMS), Wave et Orange Money
+              (paiements). Un lien d’itinéraire ouvre Google Maps seulement si vous le touchez.
+            </li>
+          </ul>
           <p>
-            L’hébergement de cette vitrine est assuré sur un VPS Hostinger. Les demandes envoyées à
-            support@bazila.sn sont traitées par l’équipe habilitée et le prestataire de messagerie.
-            La localisation exacte des serveurs et les durées des journaux restent à documenter.
+            Certains prestataires, dont l’hébergeur, peuvent traiter les données hors du Sénégal,
+            dans le cadre de la loi n° 2008-12 sur la protection des données à caractère personnel.
+          </p>
+          <h2>4. Durées de conservation</h2>
+          <ul>
+            <li>
+              <strong>Compte :</strong> tant qu’il est actif. Après une demande de suppression, 30
+              jours de délai, puis effacement (voir la section 6).
+            </li>
+            <li><strong>Codes SMS :</strong> 5 minutes au plus.</li>
+            <li><strong>Pièces d’identité :</strong> jusqu’à la suppression du compte.</li>
+            <li>
+              <strong>Commandes, paiements et pièces comptables :</strong> 10 ans, durée imposée par
+              l’Acte uniforme OHADA relatif au droit comptable.
+            </li>
+            <li>
+              <strong>Demandes d’assistance :</strong> le temps de leur traitement et du suivi d’un
+              éventuel litige.
+            </li>
+            <li>
+              <strong>Journaux techniques :</strong> effacés automatiquement par rotation, en
+              général en quelques semaines.
+            </li>
+          </ul>
+          <h2>5. Sécurité</h2>
+          <p>
+            Les échanges sont chiffrés (HTTPS). Les PIN sont stockés sous forme chiffrée et
+            irréversible. Les documents d’identité sont rangés dans un espace privé, consultable
+            seulement par l’équipe de contrôle connectée. Aucun service ne peut garantir une
+            sécurité absolue : signalez toute activité suspecte à support@bazila.sn.
+          </p>
+          <h2>6. Vos droits et la suppression du compte</h2>
+          <p>
+            Vous pouvez accéder à vos données, les rectifier, vous opposer à certains traitements et
+            demander leur suppression. Dans l’application, <strong>Profil</strong> ›
+            <strong>Confidentialité &amp; Sécurité</strong> permet de télécharger vos données et de
+            supprimer votre compte. Sans accès à l’application, utilisez la
+            <a href="#delete">demande de suppression en ligne</a>.
           </p>
           <p>
-            Dans l’application, les informations utiles à une commande peuvent être communiquées aux
-            parties qui la réalisent, au kiosque ou au prestataire concerné. Leurs catégories, leurs
-            finalités et les pays de traitement devront être précisés avant activation. Les
-            transferts hors Sénégal doivent respecter les conditions légales applicables et les
-            formalités auprès de la CDP.
-          </p>
-          <p>
-            Les données ne doivent pas être rendues accessibles à des personnes sans besoin
-            légitime. Toute utilisation pour une nouvelle finalité nécessite une information
-            appropriée et, lorsque requis, un consentement distinct.
-          </p>
-          <h2>6. Sécurité et conservation</h2>
-          <p>
-            La vitrine utilise HTTPS. L’accès aux données doit être limité aux personnes habilitées
-            et protégé par des mesures adaptées ; aucun service ne peut promettre une sécurité
-            absolue. Une suspicion de fraude ou d’accès non autorisé peut être signalée à
-            support@bazila.sn.
-          </p>
-          <p>
-            Les informations ne doivent pas être conservées au-delà de la durée nécessaire à leur
-            finalité ou d’une obligation applicable. Les durées par catégorie, les règles de
-            sauvegarde et les éventuelles exceptions doivent encore être arrêtées et publiées.
-            Aucune suppression immédiate ou automatique n’est garantie par le formulaire actuel.
-          </p>
-          <h2>7. Vos droits et la suppression</h2>
-          <p>
-            Vous pouvez demander l’accès à vos données, leur rectification et, selon les conditions
-            prévues par la loi, vous opposer à certains traitements ou demander leur suppression.
-            Adressez votre demande à support@bazila.sn. Une vérification d’identité proportionnée
-            peut être nécessaire ; elle ne doit pas exiger de données excessives.
-          </p>
-          <p>
-            Fermer un compte ne supprime pas automatiquement les informations qui doivent être
-            conservées pour une obligation ou un litige. Le périmètre, le motif et la durée de cette
-            conservation devront être précisés. Le parcours actuel de l’application enregistre une
-            demande de suppression ; l’effacement effectif doit encore être finalisé. Pour une
-            demande effective, contactez l’équipe par e-mail.
+            Après la demande, vos appareils sont déconnectés. Pendant 30 jours, vous pouvez annuler
+            en vous reconnectant. Ensuite, nom, numéro, e-mail, photo, adresses enregistrées, PIN,
+            pièces d’identité, annonces et offres sont effacés. Les commandes et paiements passés,
+            avec l’adresse et le numéro de livraison qu’ils contiennent, restent conservés pour la
+            durée comptable de 10 ans, sans lien avec un compte actif.
           </p>
           <p>
             Vous pouvez également saisir la
@@ -772,14 +790,13 @@
               >Commission des Données Personnelles du Sénégal (CDP)</a
             >.
           </p>
-          <h2>8. Évolution de la politique</h2>
+          <h2>7. Évolution de la politique</h2>
           <p>
-            La date de version sera mise à jour lors d’une modification. Un changement substantiel
-            de collecte, de finalité ou de destinataires doit être porté à votre connaissance avant
-            sa mise en œuvre. Cette politique ne remplace pas les informations spécifiques fournies
-            dans les parcours de l’application.
+            La date de version change à chaque modification. Un changement important de collecte,
+            d’usage ou de destinataires vous est signalé dans l’application avant d’entrer en
+            vigueur.
           </p>
-          <a class="btn" href="mailto:support@bazila.sn">Contacter l’équipe pour mes données</a>
+          <a class="btn" href="#support">Contacter l’équipe pour mes données</a>
         </div>
       </main>
       <main id="terms" class="page">
@@ -945,7 +962,8 @@
           </p>
           <h2>Hébergement</h2>
           <p>
-            Nom de l’hébergeur, adresse et coordonnées à compléter lors du choix de l’hébergement.
+            Hostinger International Ltd, 61 Lordou Vironos Street, 6023 Larnaca, Chypre ·
+            <a href="https://www.hostinger.com" target="_blank" rel="noopener">hostinger.com</a>
           </p>
         </div>
       </main>
@@ -954,42 +972,54 @@
           <div class="eyebrow">Compte Bazila</div>
           <h1>Demander la suppression de votre compte</h1>
           <p>
-            Utilisez ce parcours pour demander la suppression de votre compte et des données
-            associées. Une vérification de votre identité devra précéder le traitement.
+            Le plus rapide est de le faire dans l’application : <strong>Profil</strong> ›
+            <strong>Confidentialité &amp; Sécurité</strong> › <strong>Supprimer mon compte</strong>.
+            Si vous n’avez plus accès à l’application, envoyez la demande ci-dessous.
           </p>
-          <div class="draft">
-            Procédure, délais et éventuelles obligations de conservation à définir. Ce formulaire ne
-            transmet aucune demande.
-          </div>
-          <form
-            onsubmit="
-              event.preventDefault();
-              toast(
-                'Le service de suppression est en cours de configuration. Aucune demande transmise.',
-              );
-            "
-          >
+          <form data-contact="deletion" novalidate>
             <label class="field"
               >Numéro associé au compte<input
+                name="phone"
                 required
                 type="tel"
                 autocomplete="tel"
-                placeholder="+221 …" /></label
+                placeholder="77 123 45 67" /></label
             ><label class="field"
               >E-mail de contact<input
+                name="email"
                 required
                 type="email"
                 autocomplete="email"
+                maxlength="254"
                 placeholder="vous@exemple.com" /></label
             ><label style="font-size: 13px; display: flex; gap: 10px; line-height: 1.6"
-              ><input required type="checkbox" />Je souhaite demander la suppression de mon compte
-              Bazila et de ses données associées.</label
-            ><button class="btn" style="margin-top: 25px">Continuer vers la vérification</button>
+              ><input name="confirm" required type="checkbox" />Je demande la suppression de mon
+              compte Bazila et des données associées.</label
+            ><label class="trap" aria-hidden="true"
+              >Site web<input name="website" tabindex="-1" autocomplete="off" /></label
+            ><button class="btn" style="margin-top: 25px">Envoyer la demande</button>
+            <p class="form-status" role="status" aria-live="polite"></p>
           </form>
-          <p class="fine">
-            En production : détailler les données supprimées, celles conservées et leur durée ;
-            prévoir le même parcours dans l’application.
-          </p>
+          <h2>Ce qui se passe ensuite</h2>
+          <ul>
+            <li>
+              Nous vous appelons au numéro indiqué pour vérifier que la demande vient bien du
+              titulaire du compte. Nous ne demandons jamais votre PIN ni un code SMS.
+            </li>
+            <li>
+              Une fois l’identité vérifiée, vos appareils sont déconnectés et le compte est effacé
+              après 30 jours. Pendant ce délai, vous pouvez annuler en vous reconnectant.
+            </li>
+            <li>
+              Sont effacés : nom, numéro, e-mail, photo, adresses enregistrées, PIN, pièces
+              d’identité, annonces et offres.
+            </li>
+            <li>
+              Sont conservés 10 ans, durée comptable imposée par l’Acte uniforme OHADA : les
+              commandes et paiements passés, avec l’adresse et le numéro de livraison qu’ils
+              contiennent. Un litige en cours peut retarder l’effacement jusqu’à sa clôture.
+            </li>
+          </ul>
         </div>
       </main>
       <footer>
@@ -1025,6 +1055,6 @@
       <img id="screen-dialog-image" alt="" />
     </dialog>
     <div class="toast" role="status" id="toast"></div>
-    <script src="bazila.js?v=22" defer></script>
+    <script src="bazila.js?v=23" defer></script>
   </body>
 </html>
