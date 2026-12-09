@@ -9,6 +9,8 @@ export interface CatalogRoutesOptions {
   catalog: CatalogRepo;
   jwtSecret: string;
   storage?: import('../storage/s3.js').ObjectStorage | null;
+  /** Producteurs bloqués par l'utilisateur connecté : leurs annonces disparaissent de ses listes. */
+  blocks?: import('../moderation/repo.js').BlocksRepo;
 }
 
 const csv = <T extends z.ZodTypeAny>(item: T) =>
@@ -56,7 +58,7 @@ export const toCard = (p: ProductRecord, favs?: Set<string>) => ({
   isFavorite: favs ? favs.has(p.id) : undefined,
 });
 
-const toDetail = (p: ProductRecord, favs?: Set<string>) => ({
+const toDetail = (p: ProductRecord, favs?: Set<string>, blockedByMe = false) => ({
   ...toCard(p, favs),
   description: p.description,
   minOrderKg: p.minOrderKg,
@@ -76,6 +78,7 @@ const toDetail = (p: ProductRecord, favs?: Set<string>) => ({
     ),
     memberSince: p.producer.memberSince.toISOString(),
     avatarUrl: p.producer.avatarKey ? `/v1/avatars/${p.producer.id}` : null,
+    blockedByMe,
   },
 });
 
@@ -99,11 +102,17 @@ const toFilters = (q: z.infer<typeof Query>): CatalogFilters =>
   ) as unknown as CatalogFilters;
 
 export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async (app, opts) => {
+  const blockedOf = async (userId: string | null) =>
+    userId && opts.blocks ? await opts.blocks.blockedIds(userId) : [];
   // US-ACH-001 / US-ACH-002 · Liste et recherche (publiques, pagination par offset)
   app.get('/products', { schema: { querystring: Query } }, async (req) => {
     const userId = await optionalUser(req, opts.jwtSecret);
     const favs = userId ? await opts.catalog.favoriteIds(userId) : undefined;
-    const { items, total } = await opts.catalog.search(toFilters(req.query));
+    const excludeProducerIds = await blockedOf(userId);
+    const { items, total } = await opts.catalog.search({
+      ...toFilters(req.query),
+      ...(excludeProducerIds.length ? { excludeProducerIds } : {}),
+    });
     return {
       items: items.map((p) => toCard(p, favs)),
       total,
@@ -113,7 +122,13 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
 
   /** Nombre de résultats seulement, pour le CTA « Voir N résultats » (US-ACH-002). */
   app.get('/products/count', { schema: { querystring: Query } }, async (req) => {
-    const { total } = await opts.catalog.search({ ...toFilters(req.query), limit: 1, offset: 0 });
+    const excludeProducerIds = await blockedOf(await optionalUser(req, opts.jwtSecret));
+    const { total } = await opts.catalog.search({
+      ...toFilters(req.query),
+      ...(excludeProducerIds.length ? { excludeProducerIds } : {}),
+      limit: 1,
+      offset: 0,
+    });
     return { total };
   });
 
@@ -121,7 +136,10 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
   app.get('/promotions', async (req) => {
     const userId = await optionalUser(req, opts.jwtSecret);
     const favs = userId ? await opts.catalog.favoriteIds(userId) : undefined;
-    const items = (await opts.catalog.listPromotions()).filter((p) => p.quantityKg > 0);
+    const blocked = new Set(await blockedOf(userId));
+    const items = (await opts.catalog.listPromotions()).filter(
+      (p) => p.quantityKg > 0 && !blocked.has(p.producer.id),
+    );
     return { items: items.map((p) => toCard(p, favs)) };
   });
 
@@ -139,7 +157,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       if (!p || p.status !== 'active') return reply.code(404).send({ error: 'not_found' });
       const userId = await optionalUser(req, opts.jwtSecret);
       const favs = userId ? await opts.catalog.favoriteIds(userId) : undefined;
-      return toDetail(p, favs);
+      return toDetail(p, favs, (await blockedOf(userId)).includes(p.producer.id));
     },
   );
 
@@ -169,7 +187,10 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
 
   // US-ACH-004 · Favoris
   app.get('/favorites', { preHandler: accessGuard(opts.jwtSecret) }, async (req) => {
-    const list = await opts.catalog.listFavorites(getAuth(req).userId);
+    const blocked = new Set(await blockedOf(getAuth(req).userId));
+    const list = (await opts.catalog.listFavorites(getAuth(req).userId)).filter(
+      (p) => !blocked.has(p.producer.id),
+    );
     return { items: list.map((p) => ({ ...toCard(p), isFavorite: true })) };
   });
   app.put(

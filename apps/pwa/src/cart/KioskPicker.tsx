@@ -1,3 +1,4 @@
+import { Store } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,9 +58,12 @@ export function KioskPicker({ open, selectedId, onSelect, onClose }: Props) {
                 onClick={() => onSelect(k)}
                 className={`flex w-full items-start gap-3 rounded-card border-2 px-4 py-3 text-left ${selectedId === k.id ? 'border-primary bg-primary-soft' : 'border-transparent bg-bg'}`}
               >
-                <span className="text-2xl" aria-hidden>
-                  🏪
-                </span>
+                <Store
+                  size={24}
+                  strokeWidth={1.75}
+                  className="shrink-0 text-ink-secondary"
+                  aria-hidden
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-bold">{k.name}</span>
                   <span className="block truncate text-caption text-ink-secondary">

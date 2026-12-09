@@ -1,3 +1,17 @@
+import {
+  Ban,
+  Download,
+  Eye,
+  Fingerprint,
+  Grid3x3,
+  History,
+  KeyRound,
+  MapPin,
+  ScanFace,
+  Smartphone,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -137,7 +151,13 @@ export function PrivacyScreen() {
       <Section title={t('privacy.security')}>
         {isNative() ? (
           <ListRow
-            icon={native.data?.kind === 'face-id' ? '🙂' : '👆'}
+            icon={
+              native.data?.kind === 'face-id' ? (
+                <ScanFace size={20} strokeWidth={1.75} className="text-ink-secondary" />
+              ) : (
+                <Fingerprint size={20} strokeWidth={1.75} className="text-ink-secondary" />
+              )
+            }
             title={
               native.data?.kind ? t(`biometric.name.${native.data.kind}`) : t('privacy.biometric')
             }
@@ -161,7 +181,7 @@ export function PrivacyScreen() {
           />
         ) : (
           <ListRow
-            icon="🔐"
+            icon={<KeyRound size={20} strokeWidth={1.75} className="text-ink-secondary" />}
             title={t('privacy.biometric')}
             subtitle={
               bio.data === false
@@ -181,13 +201,13 @@ export function PrivacyScreen() {
           />
         )}
         <ListRow
-          icon="🔢"
+          icon={<Grid3x3 size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('privacy.pin')}
           subtitle={t('privacy.pinHint')}
           onClick={() => void navigate({ to: '/profile/pin' })}
         />
         <ListRow
-          icon="📱"
+          icon={<Smartphone size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('privacy.devices')}
           subtitle={t('privacy.devicesCount', { n: devices.data?.length ?? 0 })}
           onClick={() => setShowDevices((s) => !s)}
@@ -222,7 +242,7 @@ export function PrivacyScreen() {
 
       <Section title={t('privacy.privacy')}>
         <ListRow
-          icon="👁️"
+          icon={<Eye size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('privacy.visibility')}
           subtitle={
             u.profileVisibility === 'all'
@@ -238,7 +258,7 @@ export function PrivacyScreen() {
           }
         />
         <ListRow
-          icon="📍"
+          icon={<MapPin size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('privacy.location')}
           subtitle={
             u.locationSharing === 'region' ? t('privacy.locationRegion') : t('privacy.locationNone')
@@ -252,31 +272,37 @@ export function PrivacyScreen() {
           }
         />
         <ListRow
-          icon="🕘"
+          icon={<History size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('privacy.history')}
           subtitle={t('privacy.historyHint')}
           onClick={clearHistory}
           right={<span className="text-caption font-bold text-primary">{t('privacy.clear')}</span>}
         />
+        <ListRow
+          icon={<Ban size={20} strokeWidth={1.75} className="text-ink-secondary" />}
+          title={t('privacy.blocked')}
+          subtitle={t('privacy.blockedHint')}
+          onClick={() => void navigate({ to: '/profile/blocked' })}
+        />
       </Section>
 
       <Section title={t('privacy.data')}>
         <ListRow
-          icon="⬇️"
+          icon={<Download size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('privacy.export')}
           subtitle={t('privacy.exportHint')}
           onClick={() => exp.mutate()}
         />
         {u.deletionRequestedAt ? (
           <ListRow
-            icon="↩️"
+            icon={<Undo2 size={20} strokeWidth={1.75} className="text-ink-secondary" />}
             title={t('privacy.cancelDeletion')}
             subtitle={t('privacy.deletionPending')}
             onClick={() => undel.mutate()}
           />
         ) : (
           <ListRow
-            icon="🗑️"
+            icon={<Trash2 size={20} strokeWidth={1.75} className="text-destructive" />}
             title={t('privacy.delete')}
             subtitle={t('privacy.deleteHint')}
             tone="danger"

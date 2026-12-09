@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
@@ -86,9 +87,7 @@ export function PinSetupScreen() {
     <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
       <ScreenHeader title={t('pin.setupTitle')} />
       <section className="mt-8 text-center">
-        <div className="text-[56px] leading-none" aria-hidden>
-          🔒
-        </div>
+        <Lock size={40} strokeWidth={1.5} className="mx-auto text-primary" aria-hidden />
         <h2 className="mt-4 text-title2">{first === null ? t('pin.choose') : t('pin.confirm')}</h2>
         <p className="mt-1 text-body text-ink-secondary">{t('pin.hint')}</p>
       </section>

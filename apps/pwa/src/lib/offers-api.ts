@@ -76,8 +76,8 @@ export const producerRefuse = (id: string) =>
 export const STATUS_LABEL: Record<OfferStatus, string> = {
   open: 'En attente',
   countered: 'Contre-offre',
-  accepted: '✓ Acceptée',
-  refused: '✗ Refusée',
+  accepted: 'Acceptée',
+  refused: 'Refusée',
   expired: 'Expirée',
   cancelled: 'Annulée',
 };

@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface Props {
@@ -37,7 +38,7 @@ export function ListRow({ icon, title, subtitle, right, onClick, tone = 'default
       {right ??
         (onClick ? (
           <span className="text-ink-secondary" aria-hidden>
-            ›
+            <ChevronRight size={18} strokeWidth={1.75} />
           </span>
         ) : null)}
     </Tag>

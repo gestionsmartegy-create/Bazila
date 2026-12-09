@@ -1,3 +1,5 @@
+import { Camera, ShoppingCart, Sprout, Store } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { LANGUAGE_LABELS, Language, type OnboardingRole } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
@@ -13,10 +15,10 @@ import { register, uploadAvatar } from '../lib/users-api.js';
 import { useOnboarding } from './store.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
-const ROLE_EMOJI: Record<OnboardingRole, string> = {
-  producteur: '👨‍🌾',
-  acheteur: '🛒',
-  franchise: '🏪',
+const ROLE_ICON: Record<OnboardingRole, LucideIcon> = {
+  producteur: Sprout,
+  acheteur: ShoppingCart,
+  franchise: Store,
 };
 
 /** US-ONB-005 · Créer mon profil minimal : photo (optionnelle), prénom, nom, langue. */
@@ -25,6 +27,7 @@ export function ProfileScreen() {
   useScreenBackground(SCREEN_BG.surface);
   const navigate = useNavigate();
   const { onboardingToken, role } = useOnboarding();
+  const RoleIcon = ROLE_ICON[role ?? 'acheteur'];
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [language, setLanguage] = useState<Language>((i18n.language as Language) || 'fr');
@@ -91,18 +94,18 @@ export function ProfileScreen() {
           type="button"
           onClick={() => fileRef.current?.click()}
           aria-label={t('profile.photoCta')}
-          className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-pill bg-primary-soft text-[52px]"
+          className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-pill bg-primary-soft text-primary"
         >
           {photo ? (
             <img src={photo.url} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span aria-hidden>{ROLE_EMOJI[role ?? 'acheteur']}</span>
+            <RoleIcon size={40} strokeWidth={1.5} aria-hidden />
           )}
           <span
             className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-pill bg-primary text-white shadow-card"
             aria-hidden
           >
-            📷
+            <Camera size={18} strokeWidth={2} />
           </span>
         </button>
         <input

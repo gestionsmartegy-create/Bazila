@@ -1,6 +1,7 @@
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Award, Check, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
@@ -45,10 +46,10 @@ export function LabelScreen() {
         <ScreenHeader title={t('label.title')} onBack={() => void navigate({ to: '/home' })} />
         <section className="mt-4 flex items-center gap-4 rounded-card bg-gradient-to-br from-gold to-[#F28C00] px-4 py-4 text-white shadow-card">
           <span
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-button bg-white/25 text-3xl"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-button bg-white/25"
             aria-hidden
           >
-            🏅
+            <Award size={28} strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-title2">{t('label.hero')}</p>
@@ -85,7 +86,7 @@ export function LabelScreen() {
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-button text-body font-bold ${s.done ? 'bg-primary text-white' : s.current ? 'bg-gold text-white' : 'bg-bg text-ink-secondary'}`}
                 aria-hidden
               >
-                {s.done ? '✓' : i + 1}
+                {s.done ? <Check size={18} strokeWidth={2} /> : i + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <p
@@ -120,7 +121,7 @@ export function LabelScreen() {
                   className="flex h-7 w-7 items-center justify-center rounded-pill bg-primary-soft text-caption text-primary"
                   aria-hidden
                 >
-                  ✓
+                  <Check size={14} strokeWidth={2} />
                 </span>
               ) : null}
             </li>
@@ -129,13 +130,16 @@ export function LabelScreen() {
       </section>
 
       <section className="mx-page mt-5 mb-4 rounded-card bg-gold-soft px-4 py-4">
-        <h2 className="text-body font-bold">{t('label.advantages')} 🏅</h2>
+        <h2 className="text-body font-bold">{t('label.advantages')}</h2>
         <ul className="mt-2 flex flex-col gap-1.5">
           {ADVANTAGES.map((k) => (
             <li key={k} className="flex items-start gap-2 text-caption text-ink">
-              <span className="text-primary" aria-hidden>
-                ✓
-              </span>
+              <Check
+                size={14}
+                strokeWidth={2}
+                className="mt-0.5 shrink-0 text-primary"
+                aria-hidden
+              />
               {t(`label.adv.${k}`)}
             </li>
           ))}
@@ -143,7 +147,11 @@ export function LabelScreen() {
         <p className="mt-3 text-caption text-ink-secondary">{t('label.trainingNote')}</p>
       </section>
       <div className="px-page pb-4">
-        <Button variant="secondary" icon="📈" onClick={() => void navigate({ to: '/market' })}>
+        <Button
+          variant="secondary"
+          icon={<TrendingUp size={18} strokeWidth={2} />}
+          onClick={() => void navigate({ to: '/market' })}
+        >
           {t('market.title')}
         </Button>
       </div>

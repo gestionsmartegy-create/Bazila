@@ -1,3 +1,4 @@
+import { Award, Camera, Check, Clock, Lock } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -115,12 +116,18 @@ export function KycScreen() {
 
       {d.status === 'approved' ? (
         <section className="mt-4 rounded-card bg-primary-soft px-4 py-4">
-          <p className="text-title2 text-primary-dark">🏅 {t('kyc.approvedTitle')}</p>
+          <p className="flex items-center gap-2 text-title2 text-primary-dark">
+            <Award size={20} strokeWidth={1.75} className="shrink-0" aria-hidden />
+            {t('kyc.approvedTitle')}
+          </p>
           <p className="mt-1 text-body text-primary-dark">{intro}</p>
         </section>
       ) : d.status === 'pending' ? (
         <section className="mt-4 rounded-card bg-gold-soft px-4 py-4">
-          <p className="text-title2">🕒 {t('kyc.pendingTitle')}</p>
+          <p className="flex items-center gap-2 text-title2">
+            <Clock size={20} strokeWidth={1.75} className="shrink-0" aria-hidden />
+            {t('kyc.pendingTitle')}
+          </p>
           <p className="mt-1 text-body">{intro}</p>
         </section>
       ) : d.status === 'rejected' ? (
@@ -161,10 +168,10 @@ export function KycScreen() {
                 <Thumb url={doc.url} />
               ) : (
                 <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-surface text-xl"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-surface"
                   aria-hidden
                 >
-                  {s.icon}
+                  <s.icon size={20} strokeWidth={1.75} className="text-ink-secondary" />
                 </span>
               )}
               <span className="min-w-0 flex-1">
@@ -207,10 +214,14 @@ export function KycScreen() {
         })}
         <li className="flex items-center gap-3 rounded-card bg-bg px-3 py-3">
           <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-surface text-xl"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-surface text-ink-secondary"
             aria-hidden
           >
-            {d.status === 'approved' ? '🏅' : '🕒'}
+            {d.status === 'approved' ? (
+              <Award size={20} strokeWidth={1.75} />
+            ) : (
+              <Clock size={20} strokeWidth={1.75} />
+            )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-body font-semibold">
@@ -227,17 +238,27 @@ export function KycScreen() {
       </ol>
 
       {!locked ? (
-        <p className="mt-4 text-caption text-ink-secondary">🔒 {t('kyc.privacy')}</p>
+        <p className="mt-4 text-caption text-ink-secondary">
+          <Lock size={14} strokeWidth={1.75} className="mr-1 inline align-[-2px]" aria-hidden />
+          {t('kyc.privacy')}
+        </p>
       ) : null}
 
       <div className="mt-auto pt-5">
         {!locked ? (
           next ? (
-            <Button icon="📷" onClick={() => setActive(next.type)}>
+            <Button
+              icon={<Camera size={18} strokeWidth={2} />}
+              onClick={() => setActive(next.type)}
+            >
               {t(ctaKey(next.type, stateOf, doneCount))}
             </Button>
           ) : (
-            <Button icon="✓" loading={submit.isPending} onClick={() => submit.mutate()}>
+            <Button
+              icon={<Check size={18} strokeWidth={2} />}
+              loading={submit.isPending}
+              onClick={() => submit.mutate()}
+            >
               {t('kyc.submit')}
             </Button>
           )

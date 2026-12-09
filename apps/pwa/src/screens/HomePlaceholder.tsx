@@ -1,3 +1,4 @@
+import { ArrowLeftRight, UserRound, Users } from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -28,11 +29,11 @@ export function HomePlaceholder() {
     <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
       <ScreenHeader title={t('home.title')} />
       <section className="mt-8 flex flex-col items-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-pill bg-primary-soft text-[44px]">
+        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-pill bg-primary-soft">
           {src ? (
             <img src={src} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span aria-hidden>👋</span>
+            <UserRound size={40} strokeWidth={1.5} className="text-primary" aria-hidden />
           )}
         </div>
         <h2 className="mt-4 text-display">
@@ -50,13 +51,24 @@ export function HomePlaceholder() {
         </p>
       </section>
       <div className="mt-auto flex flex-col gap-2 pt-5">
-        <Button icon="👤" onClick={() => void navigate({ to: '/profile' })}>
+        <Button
+          icon={<UserRound size={18} strokeWidth={2} />}
+          onClick={() => void navigate({ to: '/profile' })}
+        >
           {t('home.profile')}
         </Button>
-        <Button variant="secondary" icon="⇄" onClick={() => void navigate({ to: '/role' })}>
+        <Button
+          variant="secondary"
+          icon={<ArrowLeftRight size={18} strokeWidth={2} />}
+          onClick={() => void navigate({ to: '/role' })}
+        >
           {t('home.switchRole')}
         </Button>
-        <Button variant="secondary" icon="👥" onClick={() => void navigate({ to: '/accounts' })}>
+        <Button
+          variant="secondary"
+          icon={<Users size={18} strokeWidth={2} />}
+          onClick={() => void navigate({ to: '/accounts' })}
+        >
           {t('home.accounts')}
         </Button>
         <Button

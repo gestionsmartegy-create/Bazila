@@ -1,3 +1,4 @@
+import { ChartColumn, House, Package, ShoppingBag, User } from 'lucide-react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -6,11 +7,11 @@ export function FranchiseTabBar() {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const tabs = [
-    { to: '/home', icon: '🏠', label: t('tabs.home') },
-    { to: '/franchise/orders', icon: '🛍️', label: t('ftabs.orders') },
-    { to: '/franchise/stock', icon: '📦', label: t('ftabs.stock') },
-    { to: '/franchise/reports', icon: '📊', label: t('ftabs.reports') },
-    { to: '/profile', icon: '👤', label: t('tabs.profile') },
+    { to: '/home', icon: House, label: t('tabs.home') },
+    { to: '/franchise/orders', icon: ShoppingBag, label: t('ftabs.orders') },
+    { to: '/franchise/stock', icon: Package, label: t('ftabs.stock') },
+    { to: '/franchise/reports', icon: ChartColumn, label: t('ftabs.reports') },
+    { to: '/profile', icon: User, label: t('tabs.profile') },
   ] as const;
   return (
     <nav
@@ -27,9 +28,7 @@ export function FranchiseTabBar() {
                 className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${active ? 'text-primary' : 'text-ink-secondary'}`}
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="text-xl leading-none" aria-hidden>
-                  {tab.icon}
-                </span>
+                <tab.icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
                 {tab.label}
               </Link>
             </li>

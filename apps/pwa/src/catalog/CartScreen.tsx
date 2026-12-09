@@ -1,3 +1,4 @@
+import { Check, Handshake, ShoppingCart, Store, Truck, X } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +9,8 @@ import { expiresIn } from '../lib/offers-api.js';
 import { KioskPicker } from '../cart/KioskPicker.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { TabBar } from '../components/TabBar.js';
-import { ADDRESS_TYPE_EMOJI, patchCart, type CartDto } from '../lib/cart-api.js';
+import { patchCart, type CartDto } from '../lib/cart-api.js';
+import { AddressTypeIcon } from '../components/AddressTypeIcon.js';
 import { emojiFor } from '../lib/catalog-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getAccessToken } from '../lib/session.js';
@@ -34,9 +36,7 @@ export function CartScreen() {
       <main className="flex h-full flex-col bg-bg px-page safe-top">
         <ScreenHeader title={t('cart.title')} />
         <div className="mt-16 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🛒
-          </p>
+          <ShoppingCart size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('cart.loginRequired')}</p>
           <Button className="mt-4" onClick={() => void navigate({ to: '/onboarding/role' })}>
             {t('common.continue')}
@@ -52,9 +52,7 @@ export function CartScreen() {
       <ScreenHeader title={t('cart.title')} />
       {!c ? null : c.lines.length === 0 ? (
         <div className="mt-16 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🛒
-          </p>
+          <ShoppingCart size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('cart.empty')}</p>
           <Button
             variant="secondary"
@@ -104,7 +102,13 @@ export function CartScreen() {
                   </p>
                   {l.negotiated && l.negotiatedUntil ? (
                     <p className="text-caption text-primary-dark">
-                      🤝 {t('cart.negotiated', { t: expiresIn(l.negotiatedUntil) ?? '0 min' })}
+                      <Handshake
+                        size={14}
+                        strokeWidth={1.75}
+                        className="mr-1 inline align-[-2px]"
+                        aria-hidden
+                      />
+                      {t('cart.negotiated', { t: expiresIn(l.negotiatedUntil) ?? '0 min' })}
                     </p>
                   ) : null}
                   {l.capped ? (
@@ -148,7 +152,7 @@ export function CartScreen() {
                     className="mt-1 text-destructive"
                     onClick={() => setItem.mutate({ productId: l.product.id, qtyKg: 0 })}
                   >
-                    ✕
+                    <X size={20} strokeWidth={1.75} aria-hidden />
                   </button>
                 </div>
               </li>
@@ -164,22 +168,22 @@ export function CartScreen() {
                 onClick={() => patch.mutate({ mode: 'delivery' })}
                 className={`flex items-center gap-3 rounded-card border-2 bg-surface px-4 py-3 text-left ${c.mode === 'delivery' ? 'border-primary' : 'border-transparent'}`}
               >
-                <span className="text-2xl" aria-hidden>
-                  🚚
-                </span>
+                <Truck size={24} strokeWidth={1.75} className="text-ink-secondary" aria-hidden />
                 <span className="flex-1">
                   <span className="block text-body font-bold">{t('cart.delivery')}</span>
                   <span className="block text-caption text-ink-secondary">
                     {c.deliveryDelay} · {formatFcfa(1500)}
                   </span>
                 </span>
-                {c.mode === 'delivery' ? <span className="text-primary">✓</span> : null}
+                {c.mode === 'delivery' ? (
+                  <Check size={20} strokeWidth={2.25} className="text-primary" aria-hidden />
+                ) : null}
               </button>
               {c.mode === 'delivery' ? (
                 <div className="ml-4 flex items-center gap-3 rounded-card bg-surface px-4 py-3">
                   {c.address ? (
                     <>
-                      <span aria-hidden>{ADDRESS_TYPE_EMOJI[c.address.type]}</span>
+                      <AddressTypeIcon type={c.address.type} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-body font-semibold">{c.address.label}</span>
                         <span className="block truncate text-caption text-ink-secondary">
@@ -209,20 +213,20 @@ export function CartScreen() {
                 onClick={() => patch.mutate({ mode: 'pickup' })}
                 className={`flex items-center gap-3 rounded-card border-2 bg-surface px-4 py-3 text-left ${c.mode === 'pickup' ? 'border-primary' : 'border-transparent'}`}
               >
-                <span className="text-2xl" aria-hidden>
-                  🏪
-                </span>
+                <Store size={24} strokeWidth={1.75} className="text-ink-secondary" aria-hidden />
                 <span className="flex-1">
                   <span className="block text-body font-bold">{t('cart.pickup')}</span>
                   <span className="block text-caption text-ink-secondary">
                     {t('cart.free')} · {c.pickupDelay}
                   </span>
                 </span>
-                {c.mode === 'pickup' ? <span className="text-primary">✓</span> : null}
+                {c.mode === 'pickup' ? (
+                  <Check size={20} strokeWidth={2.25} className="text-primary" aria-hidden />
+                ) : null}
               </button>
               {c.mode === 'pickup' ? (
                 <div className="ml-4 flex items-center gap-3 rounded-card bg-surface px-4 py-3">
-                  <span aria-hidden>🏪</span>
+                  <Store size={20} strokeWidth={1.75} className="text-ink-secondary" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold">
                       {c.kiosk?.name ?? t('cart.noKiosk')}

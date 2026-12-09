@@ -1,3 +1,4 @@
+import { Star } from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
@@ -12,12 +13,12 @@ import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 function Stars({
   value,
   onChange,
-  size = 'text-4xl',
+  size = 36,
   label,
 }: {
   value: number;
   onChange: (v: number) => void;
-  size?: string;
+  size?: number;
   label: string;
 }) {
   return (
@@ -30,9 +31,9 @@ function Stars({
           aria-checked={value === n}
           aria-label={`${n} étoile${n > 1 ? 's' : ''}`}
           onClick={() => onChange(n)}
-          className={`${size} leading-none ${n <= value ? 'opacity-100' : 'opacity-25'}`}
+          className={`leading-none text-gold ${n <= value ? 'opacity-100' : 'opacity-25'}`}
         >
-          ⭐
+          <Star size={size} strokeWidth={1.5} fill="currentColor" aria-hidden />
         </button>
       ))}
     </div>
@@ -128,7 +129,7 @@ export function RateOrderScreen() {
         ).map(([k, v, set]) => (
           <div key={k} className="flex items-center justify-between py-2">
             <span className="text-body">{t(`rate.sub.${k}`)}</span>
-            <Stars value={v} onChange={set} size="text-xl" label={t(`rate.sub.${k}`)} />
+            <Stars value={v} onChange={set} size={20} label={t(`rate.sub.${k}`)} />
           </div>
         ))}
       </section>
@@ -148,7 +149,7 @@ export function RateOrderScreen() {
       ) : null}
       <div className="mt-auto pt-5">
         <Button
-          icon="⭐"
+          icon={<Star size={18} strokeWidth={2} />}
           disabled={!rating || !editable}
           loading={send.isPending}
           onClick={() => send.mutate()}

@@ -1,3 +1,4 @@
+import { Check, CircleCheck, CircleX, Hourglass, Package, X } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,9 +54,11 @@ export function PaymentReturnScreen() {
   if (bridge)
     return (
       <main className="flex h-full flex-col items-center justify-center bg-surface px-page text-center safe-top safe-bottom">
-        <p className="text-5xl" aria-hidden>
-          {search.result === 'error' ? '✕' : '✓'}
-        </p>
+        {search.result === 'error' ? (
+          <CircleX size={40} strokeWidth={1.5} aria-hidden />
+        ) : (
+          <CircleCheck size={40} strokeWidth={1.5} aria-hidden />
+        )}
         <h1 className="mt-5 text-title1">
           {search.result === 'error' ? t('payreturn.failed') : t('payreturn.done')}
         </h1>
@@ -92,10 +95,10 @@ export function PaymentReturnScreen() {
       {paid ? (
         <>
           <span
-            className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-5xl text-primary"
+            className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-primary"
             aria-hidden
           >
-            ✓
+            <Check size={44} strokeWidth={2} />
           </span>
           <h1 className="mt-5 text-title1">{t('payreturn.paid')}</h1>
           <p className="mt-2 text-body text-ink-secondary">
@@ -103,7 +106,7 @@ export function PaymentReturnScreen() {
           </p>
           <div className="mt-8 w-full">
             <Button
-              icon="📦"
+              icon={<Package size={18} strokeWidth={2} />}
               onClick={() => void navigate({ to: '/orders/$id', params: { id }, replace: true })}
             >
               {t('payreturn.track')}
@@ -115,10 +118,10 @@ export function PaymentReturnScreen() {
         (o.payment?.status !== 'pending' || search.result === 'error') ? (
         <>
           <span
-            className="flex h-24 w-24 items-center justify-center rounded-pill bg-destructive-soft text-5xl text-destructive"
+            className="flex h-24 w-24 items-center justify-center rounded-pill bg-destructive-soft text-destructive"
             aria-hidden
           >
-            ✕
+            <X size={44} strokeWidth={2} />
           </span>
           <h1 className="mt-5 text-title1">{t('payreturn.failed')}</h1>
           <p className="mt-2 text-body text-ink-secondary">{t('payreturn.failedHint')}</p>
@@ -138,9 +141,7 @@ export function PaymentReturnScreen() {
         </>
       ) : timedOut ? (
         <>
-          <p className="text-5xl" aria-hidden>
-            ⏳
-          </p>
+          <Hourglass size={40} strokeWidth={1.5} aria-hidden />
           <h1 className="mt-5 text-title1">{t('payreturn.slow')}</h1>
           <p className="mt-2 text-body text-ink-secondary">
             {t('payreturn.slowHint', { ref: o.reference, name: brand.label })}

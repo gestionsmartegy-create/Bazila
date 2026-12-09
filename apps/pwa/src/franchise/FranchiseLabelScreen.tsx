@@ -1,3 +1,4 @@
+import { Award, CalendarDays, Camera, Check, Clock, Hourglass, UserRound, X } from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -53,20 +54,22 @@ export function FranchiseLabelScreen() {
       return (
         <button
           type="button"
-          className="rounded-pill bg-primary-soft px-3 py-1.5 text-caption font-bold text-primary-dark"
+          className="flex items-center gap-1 rounded-pill bg-primary-soft px-3 py-1.5 text-caption font-bold text-primary-dark"
           onClick={() => pick('kiosk')}
         >
-          📸 {t('flabel.addPhoto')}
+          <Camera size={14} strokeWidth={1.75} aria-hidden />
+          {t('flabel.addPhoto')}
         </button>
       );
     if (key === 'display_photo')
       return (
         <button
           type="button"
-          className="rounded-pill bg-primary-soft px-3 py-1.5 text-caption font-bold text-primary-dark"
+          className="flex items-center gap-1 rounded-pill bg-primary-soft px-3 py-1.5 text-caption font-bold text-primary-dark"
           onClick={() => pick('display')}
         >
-          📸 {t('flabel.addPhoto')}
+          <Camera size={14} strokeWidth={1.75} aria-hidden />
+          {t('flabel.addPhoto')}
         </button>
       );
     if (key === 'identity')
@@ -100,10 +103,10 @@ export function FranchiseLabelScreen() {
       />
       <section className="mt-6 flex flex-col items-center text-center">
         <span
-          className="flex h-24 w-24 items-center justify-center rounded-card bg-primary-soft text-5xl"
+          className="flex h-24 w-24 items-center justify-center rounded-card bg-primary-soft text-primary"
           aria-hidden
         >
-          🏅
+          <Award size={40} strokeWidth={1.5} />
         </span>
         <h2 className="mt-4 text-display">{t('flabel.hero')}</h2>
         <p className="mt-1 text-body text-ink-secondary">
@@ -120,7 +123,13 @@ export function FranchiseLabelScreen() {
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-caption ${s.done ? 'bg-primary-soft text-primary' : 'bg-surface text-ink-secondary'}`}
                 aria-hidden
               >
-                {s.done ? '✓' : s.pending ? '⏳' : '🕒'}
+                {s.done ? (
+                  <Check size={14} strokeWidth={2.5} />
+                ) : s.pending ? (
+                  <Hourglass size={14} strokeWidth={1.75} />
+                ) : (
+                  <Clock size={14} strokeWidth={1.75} />
+                )}
               </span>
               <span
                 className={`flex-1 text-body ${s.done ? 'font-semibold' : 'text-ink-secondary'}`}
@@ -161,14 +170,14 @@ export function FranchiseLabelScreen() {
         {d.certified ? null : d.visitRequest ? (
           <Button
             variant="secondary"
-            icon="✕"
+            icon={<X size={18} strokeWidth={2} />}
             loading={cancel.isPending}
             onClick={() => cancel.mutate()}
           >
             {t('flabel.cancelVisit')}
           </Button>
         ) : (
-          <Button icon="🧑🏾‍💼" onClick={() => setSheet(true)}>
+          <Button icon={<UserRound size={18} strokeWidth={2} />} onClick={() => setSheet(true)}>
             {t('flabel.requestVisit')}
           </Button>
         )}
@@ -211,7 +220,11 @@ export function FranchiseLabelScreen() {
               ))}
             </div>
             <div className="mt-4 flex flex-col gap-2 pb-4">
-              <Button icon="📅" loading={visit.isPending} onClick={() => visit.mutate()}>
+              <Button
+                icon={<CalendarDays size={18} strokeWidth={2} />}
+                loading={visit.isPending}
+                onClick={() => visit.mutate()}
+              >
                 {t('flabel.confirmVisit', { slot })}
               </Button>
               <Button variant="ghost" onClick={() => setSheet(false)}>

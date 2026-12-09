@@ -1,3 +1,5 @@
+import { Check, MapPin } from 'lucide-react';
+import { AddressTypeIcon } from '../components/AddressTypeIcon.js';
 import { toE164Senegal } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
 import {
-  ADDRESS_TYPE_EMOJI,
   createAddress,
   getAddresses,
   patchCart,
@@ -156,7 +157,7 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
                     })
                   }
                 />
-                {ADDRESS_TYPE_EMOJI[ty]} {t(`addresses.types.${ty}`)}
+                <AddressTypeIcon type={ty} size={18} /> {t(`addresses.types.${ty}`)}
               </label>
             ))}
           </div>
@@ -200,9 +201,12 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
           />
         </label>
         <div className="flex items-center gap-3 rounded-card bg-bg px-4 py-3">
-          <span className="text-2xl" aria-hidden>
-            📍
-          </span>
+          <MapPin
+            size={24}
+            strokeWidth={1.75}
+            className="shrink-0 text-ink-secondary"
+            aria-hidden
+          />
           <span className="min-w-0 flex-1">
             <span className="block text-body font-semibold">{t('addresses.gps')}</span>
             <span className="block text-caption text-ink-secondary">
@@ -254,7 +258,12 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
           </p>
         ) : null}
         <div className="mt-auto pt-3">
-          <Button type="submit" icon="✓" disabled={!valid} loading={save.isPending}>
+          <Button
+            type="submit"
+            icon={<Check size={18} strokeWidth={2} />}
+            disabled={!valid}
+            loading={save.isPending}
+          >
             {t('addresses.save')}
           </Button>
         </div>

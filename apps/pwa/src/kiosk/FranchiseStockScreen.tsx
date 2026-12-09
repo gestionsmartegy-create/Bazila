@@ -1,3 +1,4 @@
+import { Check, TriangleAlert } from 'lucide-react';
 import { CATEGORY_LABELS, type ProductCategory } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -140,9 +141,12 @@ export function FranchiseStockScreen() {
           className="mt-3 flex items-center gap-3 rounded-card bg-destructive-soft px-4 py-3"
           role="status"
         >
-          <span className="text-xl" aria-hidden>
-            ⚠️
-          </span>
+          <TriangleAlert
+            size={20}
+            strokeWidth={1.75}
+            className="shrink-0 text-destructive"
+            aria-hidden
+          />
           <p className="text-body font-bold text-destructive">
             {t('fstock.alertBanner', { n: alertCount })}
           </p>
@@ -315,7 +319,7 @@ export function FranchiseStockScreen() {
             ) : null}
             <div className="mt-4 flex flex-col gap-2 pb-4">
               <Button
-                icon="✓"
+                icon={<Check size={18} strokeWidth={2} />}
                 disabled={!Number(delta) || note.trim().length < 3 || harvest > today}
                 loading={adjust.isPending}
                 onClick={() => adjust.mutate()}
@@ -385,7 +389,7 @@ export function FranchiseStockScreen() {
             </label>
             <div className="mt-4 flex flex-col gap-2 pb-4">
               <Button
-                icon="✓"
+                icon={<Check size={18} strokeWidth={2} />}
                 disabled={
                   !(Number(cap) > 0) ||
                   !(Number(minKg) >= 0) ||
@@ -501,7 +505,7 @@ export function FranchiseStockScreen() {
             </label>
             <div className="mt-4 flex flex-col gap-2 pb-4">
               <Button
-                icon="✓"
+                icon={<Check size={18} strokeWidth={2} />}
                 disabled={
                   newName.trim().length < 2 ||
                   newHarvest > today ||

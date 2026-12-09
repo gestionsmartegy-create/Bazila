@@ -81,10 +81,3 @@ export const deleteAddress = (id: string) =>
   api<null>(`/v1/me/addresses/${id}`, { method: 'DELETE', headers: auth() });
 export const setDefaultAddress = (id: string) =>
   api<null>(`/v1/me/addresses/${id}/default`, { method: 'POST', headers: auth() });
-
-export const ADDRESS_TYPE_EMOJI: Record<AddressDto['type'], string> = {
-  home: '🏠',
-  office: '🏢',
-  warehouse: '🏭',
-  other: '📍',
-};

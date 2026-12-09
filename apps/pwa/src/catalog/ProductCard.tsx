@@ -1,3 +1,4 @@
+import { BadgeCheck, Heart } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { useTranslation } from 'react-i18next';
 import { emojiFor, REGION_LABEL, type ProductCard as Card } from '../lib/catalog-api.js';
@@ -54,8 +55,8 @@ export function ProductCard({ p, onOpen, onToggleFavorite, onAdd, className = ''
               </span>
             ) : null}
             {p.certified ? (
-              <span className="rounded-pill bg-primary px-2 py-0.5 text-badge text-white">
-                ✓ BAZILA
+              <span className="flex items-center gap-1 rounded-pill bg-primary px-2 py-0.5 text-badge text-white">
+                <BadgeCheck size={12} strokeWidth={2.25} aria-hidden /> BAZILA
               </span>
             ) : null}
           </span>
@@ -104,9 +105,14 @@ export function ProductCard({ p, onOpen, onToggleFavorite, onAdd, className = ''
         aria-pressed={p.isFavorite}
         aria-label={p.isFavorite ? t('catalog.removeFavorite') : t('catalog.addFavorite')}
         onClick={onToggleFavorite}
-        className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-pill bg-surface/90 text-lg shadow-card"
+        className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-pill bg-surface/90 shadow-card"
       >
-        {p.isFavorite ? '❤️' : '🤍'}
+        <Heart
+          size={18}
+          strokeWidth={1.75}
+          aria-hidden
+          className={p.isFavorite ? 'fill-destructive text-destructive' : 'text-ink-secondary'}
+        />
       </button>
     </article>
   );

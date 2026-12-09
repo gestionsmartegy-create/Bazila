@@ -1,3 +1,5 @@
+import { Award, Handshake, IdCard, Info, Package, Star, TrendingUp, Wallet } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { getAccessToken } from './session.js';
@@ -45,15 +47,15 @@ export const TYPE_ACCENT: Record<NotificationType, string> = {
   kyc: 'border-l-info',
   system: 'border-l-transparent',
 };
-export const TYPE_ICON: Record<NotificationType, string> = {
-  payment: '💰',
-  offer: '🤝',
-  order_ready: '📦',
-  review: '⭐',
-  price_alert: '📈',
-  label: '🏅',
-  kyc: '🪪',
-  system: 'ℹ️',
+export const TYPE_ICON: Record<NotificationType, LucideIcon> = {
+  payment: Wallet,
+  offer: Handshake,
+  order_ready: Package,
+  review: Star,
+  price_alert: TrendingUp,
+  label: Award,
+  kyc: IdCard,
+  system: Info,
 };
 
 /** Groupes « Aujourd'hui », « Hier », puis date longue. */

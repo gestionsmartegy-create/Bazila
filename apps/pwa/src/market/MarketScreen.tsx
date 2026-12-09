@@ -2,6 +2,7 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Bell, TrendingDown, TrendingUp, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -82,9 +83,21 @@ export function MarketScreen() {
 
       {h ? (
         <section className="mt-4 flex items-start gap-3 rounded-card bg-primary-soft px-4 py-3">
-          <span className="text-xl text-primary" aria-hidden>
-            {h.trendPct >= 0 ? '📈' : '📉'}
-          </span>
+          {h.trendPct >= 0 ? (
+            <TrendingUp
+              size={20}
+              strokeWidth={1.75}
+              className="mt-0.5 shrink-0 text-primary"
+              aria-hidden
+            />
+          ) : (
+            <TrendingDown
+              size={20}
+              strokeWidth={1.75}
+              className="mt-0.5 shrink-0 text-primary"
+              aria-hidden
+            />
+          )}
           <div>
             <p className="text-body font-bold">
               {t(h.trendPct >= 0 ? 'market.headlineUp' : 'market.headlineDown', {
@@ -106,9 +119,12 @@ export function MarketScreen() {
           className="mt-3 flex items-start gap-3 rounded-card border border-gold/40 bg-gold-soft px-4 py-3"
           role="status"
         >
-          <span className="text-xl" aria-hidden>
-            ⚠️
-          </span>
+          <TriangleAlert
+            size={20}
+            strokeWidth={1.75}
+            className="mt-0.5 shrink-0 text-gold"
+            aria-hidden
+          />
           <div>
             <p className="text-body font-bold">{t('market.oversupplyTitle')}</p>
             <p className="text-caption text-ink-secondary">
@@ -176,7 +192,9 @@ export function MarketScreen() {
       ) : null}
 
       <section className="mt-5 rounded-card border border-black/5 bg-surface p-4 shadow-card">
-        <h2 className="text-body font-bold">🔔 {t('market.createAlert')}</h2>
+        <h2 className="flex items-center gap-2 text-body font-bold">
+          <Bell size={16} strokeWidth={1.75} aria-hidden /> {t('market.createAlert')}
+        </h2>
         <div
           className="mt-3 flex flex-wrap gap-2"
           role="radiogroup"
@@ -223,7 +241,7 @@ export function MarketScreen() {
         </div>
         <Button
           className="mt-3"
-          icon="🔔"
+          icon={<Bell size={18} strokeWidth={2} />}
           loading={create.isPending}
           disabled={!current || !threshold}
           onClick={() => create.mutate()}
@@ -248,11 +266,16 @@ export function MarketScreen() {
                     {a.productName} · {t('market.above', { p: formatFcfa(a.thresholdPricePerKg) })}
                   </p>
                   <p className="text-caption text-ink-secondary">
-                    {a.triggered && a.active
-                      ? `🔔 ${t('market.triggered', { p: formatFcfa(a.currentPricePerKg ?? 0) })}`
-                      : a.active
-                        ? t('market.watching', { p: formatFcfa(a.currentPricePerKg ?? 0) })
-                        : t('market.paused')}
+                    {a.triggered && a.active ? (
+                      <span className="flex items-center gap-1">
+                        <Bell size={14} strokeWidth={1.75} aria-hidden />{' '}
+                        {t('market.triggered', { p: formatFcfa(a.currentPricePerKg ?? 0) })}
+                      </span>
+                    ) : a.active ? (
+                      t('market.watching', { p: formatFcfa(a.currentPricePerKg ?? 0) })
+                    ) : (
+                      t('market.paused')
+                    )}
                   </p>
                 </div>
                 <Toggle
@@ -266,7 +289,7 @@ export function MarketScreen() {
                   className="text-ink-secondary"
                   onClick={() => remove.mutate(a.id)}
                 >
-                  ✕
+                  <X size={18} strokeWidth={1.75} aria-hidden />
                 </button>
               </li>
             ))}

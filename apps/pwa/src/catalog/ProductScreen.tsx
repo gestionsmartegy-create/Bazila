@@ -2,6 +2,17 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Ban,
+  Ellipsis,
+  Heart,
+  MapPin,
+  Minus,
+  Plus,
+  ShoppingCart,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '../components/Toast.js';
@@ -12,6 +23,7 @@ import { getPublicSettings } from '../lib/session-api.js';
 import { avatarSrc } from '../lib/users-api.js';
 import { addToCart } from './cart-store.js';
 import { CreateOfferSheet } from '../offers/CreateOfferSheet.js';
+import { ReportSheet } from './ReportSheet.js';
 import { useFavoriteToggle } from './useFavoriteToggle.js';
 
 const base = () =>
@@ -32,6 +44,7 @@ export function ProductScreen() {
   const fav = useFavoriteToggle();
   const [qty, setQty] = useState(5);
   const [offerOpen, setOfferOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const p = product.data;
   if (product.isError)
     return (
@@ -61,33 +74,58 @@ export function ProductScreen() {
             type="button"
             aria-label={t('common.back')}
             onClick={() => (history.length > 1 ? history.back() : void navigate({ to: '/home' }))}
-            className="mt-2 flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 text-xl shadow-card"
+            className="mt-2 flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 shadow-card"
           >
-            ←
+            <ArrowLeft size={20} strokeWidth={1.75} />
           </button>
-          <button
-            type="button"
-            aria-pressed={p.isFavorite}
-            aria-label={p.isFavorite ? t('catalog.removeFavorite') : t('catalog.addFavorite')}
-            onClick={() => fav.mutate(p)}
-            className="mt-2 flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 text-xl shadow-card"
-          >
-            {p.isFavorite ? '❤️' : '🤍'}
-          </button>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              aria-pressed={p.isFavorite}
+              aria-label={p.isFavorite ? t('catalog.removeFavorite') : t('catalog.addFavorite')}
+              onClick={() => fav.mutate(p)}
+              className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 shadow-card"
+            >
+              <Heart
+                size={20}
+                strokeWidth={1.75}
+                className={p.isFavorite ? 'fill-destructive text-destructive' : ''}
+              />
+            </button>
+            <button
+              type="button"
+              aria-label={t('product.more')}
+              aria-haspopup="dialog"
+              onClick={() => setMoreOpen(true)}
+              className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface/90 shadow-card"
+            >
+              <Ellipsis size={20} strokeWidth={1.75} />
+            </button>
+          </div>
         </div>
         {p.certified ? (
-          <span className="absolute bottom-3 left-page rounded-pill bg-primary px-3 py-1 text-badge text-white">
-            ✓ {t('product.certified')}
+          <span className="absolute bottom-3 left-page flex items-center gap-1 rounded-pill bg-primary px-3 py-1 text-badge text-white">
+            <BadgeCheck size={14} strokeWidth={2} aria-hidden /> {t('product.certified')}
           </span>
         ) : null}
       </div>
 
       <div className="flex flex-col gap-4 px-page pt-4">
+        {p.producer.blockedByMe ? (
+          <p
+            role="note"
+            className="flex items-start gap-2 rounded-card bg-bg px-4 py-3 text-caption text-ink-secondary"
+          >
+            <Ban size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+            {t('product.blockedBanner')}
+          </p>
+        ) : null}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-title1">{p.name}</h1>
-            <p className="text-body text-ink-secondary">
-              📍 {[p.commune, p.region ? REGION_LABEL[p.region] : null].filter(Boolean).join(', ')}
+            <p className="flex items-center gap-1 text-body text-ink-secondary">
+              <MapPin size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />{' '}
+              {[p.commune, p.region ? REGION_LABEL[p.region] : null].filter(Boolean).join(', ')}
             </p>
             <p className="mt-1 text-body">
               {p.ratingAvg !== null ? (
@@ -156,8 +194,8 @@ export function ProductScreen() {
             </p>
           </div>
           {p.producer.verified ? (
-            <span className="rounded-pill bg-primary-soft px-2.5 py-1 text-badge text-primary-dark">
-              ✓ {t('product.verified')}
+            <span className="flex items-center gap-1 rounded-pill bg-primary-soft px-2.5 py-1 text-badge text-primary-dark">
+              <BadgeCheck size={14} strokeWidth={2} aria-hidden /> {t('product.verified')}
             </span>
           ) : null}
         </section>
@@ -209,25 +247,25 @@ export function ProductScreen() {
           <button
             type="button"
             aria-label="−"
-            className="h-10 w-10 rounded-pill bg-surface text-title2"
+            className="flex h-10 w-10 items-center justify-center rounded-pill bg-surface"
             onClick={() => setQty((v) => Math.max(1, Math.min(v, max) - 1))}
             disabled={!p.available}
           >
-            −
+            <Minus size={18} strokeWidth={2} />
           </button>
           <span className="min-w-[44px] text-center text-title2 tabular-nums">{q}</span>
           <button
             type="button"
             aria-label="+"
-            className="h-10 w-10 rounded-pill bg-surface text-title2"
+            className="flex h-10 w-10 items-center justify-center rounded-pill bg-surface"
             onClick={() => setQty((v) => Math.min(max, v + 1))}
             disabled={!p.available || q >= max}
           >
-            +
+            <Plus size={18} strokeWidth={2} />
           </button>
         </div>
         <Button
-          icon="🛒"
+          icon={<ShoppingCart size={18} strokeWidth={2} />}
           disabled={!p.available}
           onClick={() => {
             void addToCart(p, q);
@@ -246,6 +284,7 @@ export function ProductScreen() {
         open={offerOpen}
         onClose={() => setOfferOpen(false)}
       />
+      <ReportSheet product={p} open={moreOpen} onClose={() => setMoreOpen(false)} />
     </main>
   );
 }

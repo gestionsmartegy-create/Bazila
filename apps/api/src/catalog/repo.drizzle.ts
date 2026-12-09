@@ -1,5 +1,5 @@
 import type { ProductCategory, Region } from '@bazila/shared';
-import { and, desc, eq, gt, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { favorites, products, users } from '../db/schema.js';
 import {
@@ -69,6 +69,8 @@ export class DrizzleCatalogRepo implements CatalogRepo {
     if (f.delivery) conds.push(eq(products.deliveryAvailable, true));
     if (f.pickup) conds.push(eq(products.pickupAvailable, true));
     if (f.availableNow) conds.push(sql`${products.quantityKg} > 0`);
+    if (f.excludeProducerIds?.length)
+      conds.push(notInArray(products.producerId, f.excludeProducerIds));
     return and(...conds)!;
   }
 

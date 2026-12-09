@@ -2,6 +2,7 @@ import { CATEGORY_LABELS, formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Award, Camera, CircleCheck, Handshake, Package, TrendingUp, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BellButton } from '../components/BellButton.js';
 import { OfflineBanner } from '../components/OfflineBanner.js';
@@ -34,7 +35,7 @@ export function ProducerDashboard() {
       <OfflineBanner />
       <header className="mt-3 flex items-start justify-between">
         <div>
-          <p className="text-caption text-ink-secondary">{t('catalog.hello')} 👋</p>
+          <p className="text-caption text-ink-secondary">{t('catalog.hello')}</p>
           <h1 className="text-title1">
             {me.data ? `${me.data.firstName} ${me.data.lastName}` : ''}
           </h1>
@@ -43,9 +44,9 @@ export function ProducerDashboard() {
           <button
             type="button"
             aria-label={t('common.listen')}
-            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
           >
-            🔊
+            <Volume2 size={20} strokeWidth={1.75} aria-hidden />
           </button>
           <BellButton />
         </div>
@@ -72,7 +73,7 @@ export function ProducerDashboard() {
 
       <Button
         className="mt-4"
-        icon="📸"
+        icon={<Camera size={18} strokeWidth={2} />}
         onClick={() => void navigate({ to: '/producer/products/new' })}
       >
         {t('pdash.sell')}
@@ -82,20 +83,23 @@ export function ProducerDashboard() {
       <div className="mt-4 grid grid-cols-3 gap-cardgap">
         {(
           [
-            ['📦', d?.counts.active ?? 0, t('pdash.active'), '/producer/products'],
-            ['🤝', d?.counts.offers ?? 0, t('pdash.offers'), '/producer/offers'],
-            ['✅', d?.counts.sold ?? 0, t('pdash.sold'), '/producer/orders'],
+            [Package, d?.counts.active ?? 0, t('pdash.active'), '/producer/products'],
+            [Handshake, d?.counts.offers ?? 0, t('pdash.offers'), '/producer/offers'],
+            [CircleCheck, d?.counts.sold ?? 0, t('pdash.sold'), '/producer/orders'],
           ] as const
-        ).map(([icon, n, label, to]) => (
+        ).map(([Icon, n, label, to]) => (
           <button
             key={label}
             type="button"
             onClick={() => void navigate({ to })}
             className="rounded-card bg-surface px-3 py-3 text-center shadow-card"
           >
-            <span className="text-xl" aria-hidden>
-              {icon}
-            </span>
+            <Icon
+              size={20}
+              strokeWidth={1.75}
+              className="mx-auto block text-ink-secondary"
+              aria-hidden
+            />
             <p className="text-title1">{n}</p>
             <p className="text-caption text-ink-secondary">{label}</p>
           </button>
@@ -131,9 +135,12 @@ export function ProducerDashboard() {
           onClick={() => void navigate({ to: '/market' })}
           className="flex items-center gap-2 rounded-card bg-surface px-3 py-3 text-left shadow-card"
         >
-          <span className="text-xl" aria-hidden>
-            📈
-          </span>
+          <TrendingUp
+            size={20}
+            strokeWidth={1.75}
+            className="shrink-0 text-ink-secondary"
+            aria-hidden
+          />
           <span className="text-caption font-bold">{t('pdash.market')}</span>
         </button>
         <button
@@ -141,9 +148,7 @@ export function ProducerDashboard() {
           onClick={() => void navigate({ to: '/producer/label' })}
           className="flex items-center gap-2 rounded-card bg-gold-soft px-3 py-3 text-left shadow-card"
         >
-          <span className="text-xl" aria-hidden>
-            🏅
-          </span>
+          <Award size={20} strokeWidth={1.75} className="shrink-0 text-ink-secondary" aria-hidden />
           <span className="text-caption font-bold">{t('pdash.label')}</span>
         </button>
       </div>

@@ -2,6 +2,7 @@ import { CATEGORY_LABELS, formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
+import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -125,7 +126,7 @@ export function ProductQuantityStep() {
       </section>
 
       <section className="mt-5 rounded-card bg-gold-soft px-4 py-3">
-        <p className="text-body font-bold">💡 {t('pqty.marketToday')}</p>
+        <p className="text-body font-bold">{t('pqty.marketToday')}</p>
         {market.isPending ? (
           <p className="text-caption text-ink-secondary">…</p>
         ) : market.data ? (
@@ -141,7 +142,7 @@ export function ProductQuantityStep() {
             <div className="mt-3 flex gap-2">
               <Button
                 variant={priceMode === 'market' ? 'primary' : 'secondary'}
-                icon="✓"
+                icon={<Check size={18} strokeWidth={2} />}
                 className="!min-h-[44px] flex-1"
                 onClick={() => {
                   setPrice(market.data!.pricePerKg);

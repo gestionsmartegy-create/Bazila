@@ -2,6 +2,7 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { ArrowDownToLine } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
@@ -79,7 +80,7 @@ export function ProducerRevenueScreen() {
         ) : null}
         <Button
           className="mt-3 !bg-white !text-primary-dark"
-          icon="💸"
+          icon={<ArrowDownToLine size={18} strokeWidth={2} />}
           disabled={!d || d.balanceFcfa < 5000}
           onClick={() => void navigate({ to: '/producer/withdraw' })}
         >

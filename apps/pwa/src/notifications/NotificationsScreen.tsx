@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -56,9 +57,7 @@ export function NotificationsScreen() {
       />
       {q.data && items.length === 0 ? (
         <div className="mt-16 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🔔
-          </p>
+          <Bell size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('inbox.empty')}</p>
         </div>
       ) : null}
@@ -68,42 +67,48 @@ export function NotificationsScreen() {
             {g.label}
           </h2>
           <ul className="mt-2 flex flex-col gap-cardgap">
-            {g.items.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => open(n)}
-                  className={`flex w-full items-start gap-3 rounded-card border-l-4 bg-surface px-4 py-3 text-left shadow-card ${TYPE_ACCENT[n.type]} ${n.read ? 'opacity-70' : ''}`}
-                >
-                  <span className="mt-0.5 text-xl" aria-hidden>
-                    {TYPE_ICON[n.type]}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className={`text-body ${n.read ? 'font-semibold' : 'font-bold'}`}>
-                        {n.title}
-                      </span>
-                      <time
-                        className="shrink-0 text-caption text-ink-secondary"
-                        dateTime={n.createdAt}
-                      >
-                        {new Date(n.createdAt).toLocaleTimeString('fr-FR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </time>
-                    </span>
-                    <span className="mt-0.5 block text-caption text-ink-secondary">{n.body}</span>
-                  </span>
-                  {!n.read ? (
-                    <span
-                      className="mt-2 h-2 w-2 shrink-0 rounded-pill bg-primary"
-                      aria-label={t('inbox.unread')}
+            {g.items.map((n) => {
+              const Icon = TYPE_ICON[n.type];
+              return (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    onClick={() => open(n)}
+                    className={`flex w-full items-start gap-3 rounded-card border-l-4 bg-surface px-4 py-3 text-left shadow-card ${TYPE_ACCENT[n.type]} ${n.read ? 'opacity-70' : ''}`}
+                  >
+                    <Icon
+                      size={20}
+                      strokeWidth={1.75}
+                      className="mt-0.5 shrink-0 text-ink-secondary"
+                      aria-hidden
                     />
-                  ) : null}
-                </button>
-              </li>
-            ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className={`text-body ${n.read ? 'font-semibold' : 'font-bold'}`}>
+                          {n.title}
+                        </span>
+                        <time
+                          className="shrink-0 text-caption text-ink-secondary"
+                          dateTime={n.createdAt}
+                        >
+                          {new Date(n.createdAt).toLocaleTimeString('fr-FR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </time>
+                      </span>
+                      <span className="mt-0.5 block text-caption text-ink-secondary">{n.body}</span>
+                    </span>
+                    {!n.read ? (
+                      <span
+                        className="mt-2 h-2 w-2 shrink-0 rounded-pill bg-primary"
+                        aria-label={t('inbox.unread')}
+                      />
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}

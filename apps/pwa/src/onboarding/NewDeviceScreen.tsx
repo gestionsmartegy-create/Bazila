@@ -1,3 +1,4 @@
+import { Mail, MessageSquare, Smartphone } from 'lucide-react';
 import { maskPhone } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
@@ -47,9 +48,7 @@ export function NewDeviceScreen() {
         onBack={() => void navigate({ to: '/onboarding/phone' })}
       />
       <section className="mt-8 text-center">
-        <div className="text-[56px] leading-none" aria-hidden>
-          📱
-        </div>
+        <Smartphone size={40} strokeWidth={1.5} className="mx-auto text-primary" aria-hidden />
         <h2 className="mt-4 text-title2">{t('newDevice.heading')}</h2>
         <p className="mt-1 text-body text-ink-secondary">{t('newDevice.subtitle')}</p>
       </section>
@@ -80,9 +79,12 @@ export function NewDeviceScreen() {
             checked={channel === 'sms'}
             onChange={() => setChannel('sms')}
           />
-          <span className="text-2xl" aria-hidden>
-            💬
-          </span>
+          <MessageSquare
+            size={20}
+            strokeWidth={1.75}
+            className="shrink-0 text-ink-secondary"
+            aria-hidden
+          />
           <span className="text-body">
             {t('newDevice.viaSms')}{' '}
             <strong className="whitespace-nowrap">{maskPhone(phone)}</strong>
@@ -99,9 +101,12 @@ export function NewDeviceScreen() {
               checked={channel === 'email'}
               onChange={() => setChannel('email')}
             />
-            <span className="text-2xl" aria-hidden>
-              📧
-            </span>
+            <Mail
+              size={20}
+              strokeWidth={1.75}
+              className="shrink-0 text-ink-secondary"
+              aria-hidden
+            />
             <span className="text-body">
               {t('newDevice.viaEmail')} <strong>{lookup.maskedEmail}</strong>
             </span>

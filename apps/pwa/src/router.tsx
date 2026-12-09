@@ -1,3 +1,4 @@
+import { WifiOff } from 'lucide-react';
 import { OnboardingRole } from '@bazila/shared';
 import {
   createRootRoute,
@@ -27,6 +28,7 @@ import { KycScreen } from './profile/KycScreen.js';
 import { FarmScreen } from './profile/FarmScreen.js';
 import { NotificationSettingsScreen } from './profile/NotificationSettingsScreen.js';
 import { PrivacyScreen } from './profile/PrivacyScreen.js';
+import { BlockedUsersScreen } from './profile/BlockedUsersScreen.js';
 import { ChangePinScreen } from './profile/ChangePinScreen.js';
 import { BiometricEnableScreen } from './profile/BiometricEnableScreen.js';
 import { CatalogScreen } from './catalog/CatalogScreen.js';
@@ -197,6 +199,11 @@ const privacyRoute = createRoute({
   path: '/profile/privacy',
   component: PrivacyScreen,
 });
+const blockedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile/blocked',
+  component: BlockedUsersScreen,
+});
 const changePinRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile/pin',
@@ -220,9 +227,7 @@ function HomeLoadError({ error, onRetry }: { error: unknown; onRetry: () => void
         : '';
   return (
     <main className="flex h-full flex-col items-center justify-center gap-4 bg-surface px-page text-center safe-top safe-bottom">
-      <p className="text-[48px]" aria-hidden>
-        📡
-      </p>
+      <WifiOff size={40} strokeWidth={1.5} className="text-ink-secondary" aria-hidden />
       <h1 className="text-title1">Impossible de charger votre compte</h1>
       <p className="text-body text-ink-secondary">Vérifiez votre connexion puis réessayez.</p>
       <p className="text-caption text-ink-secondary">{detail}</p>
@@ -509,6 +514,7 @@ const routeTree = rootRoute.addChildren([
   farmRoute,
   notifRoute,
   privacyRoute,
+  blockedRoute,
   changePinRoute,
   biometricEnableRoute,
   homeRoute,

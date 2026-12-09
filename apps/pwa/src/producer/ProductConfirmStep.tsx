@@ -2,6 +2,7 @@ import { CATEGORY_LABELS, formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
+import { BadgeCheck, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
@@ -55,8 +56,8 @@ export function ProductConfirmStep() {
             <span className="text-6xl">{emojiFor(p)}</span>
           )}
           {me.data && me.data.kycStatus === 'approved' ? (
-            <span className="absolute left-3 top-3 rounded-pill bg-primary px-2 py-0.5 text-badge text-white">
-              ✓ BAZILA
+            <span className="absolute left-3 top-3 flex items-center gap-1 rounded-pill bg-primary px-2 py-0.5 text-badge text-white">
+              <BadgeCheck size={14} strokeWidth={2} aria-hidden /> BAZILA
             </span>
           ) : null}
         </div>
@@ -102,7 +103,7 @@ export function ProductConfirmStep() {
       ) : null}
       <div className="mt-auto flex flex-col gap-2 pt-5">
         <Button
-          icon="🚀"
+          icon={<Send size={18} strokeWidth={2} />}
           loading={publish.isPending}
           disabled={p.missing.length > 0}
           onClick={() => publish.mutate()}

@@ -1,3 +1,4 @@
+import { Fingerprint, Grid3x3, KeyRound, Plus, ScanFace, UserRound } from 'lucide-react';
 import { setActiveRole } from '../lib/active-role.js';
 import { setLockedUntil } from '../lib/lock.js';
 import type { Role } from '@bazila/shared';
@@ -29,11 +30,11 @@ import { avatarSrc } from '../lib/users-api.js';
 import { resetOnboarding, setOnboarding, useOnboarding } from '../onboarding/store.js';
 
 const ROLE_LABEL: Record<string, string> = {
-  producteur: '🌾 Producteur',
-  acheteur: '🛒 Acheteur',
-  franchise: '🏪 Franchisé',
-  admin: '⚙️ Admin',
-  agent: '🚚 Agent',
+  producteur: 'Producteur',
+  acheteur: 'Acheteur',
+  franchise: 'Franchisé',
+  admin: 'Admin',
+  agent: 'Agent',
 };
 
 /** US-AUTH-001 · Bon retour : compte mémorisé, empreinte ou PIN, « Ce n'est pas moi ». */
@@ -157,11 +158,11 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
   return (
     <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
       <section className="mt-12 flex flex-col items-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-pill bg-primary-soft text-[44px]">
+        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-pill bg-primary-soft">
           {src ? (
             <img src={src} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span aria-hidden>👋</span>
+            <UserRound size={40} strokeWidth={1.5} className="text-primary" aria-hidden />
           )}
         </div>
         <p className="mt-4 text-body text-ink-secondary">{t('welcome.back')}</p>
@@ -177,19 +178,33 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
         <div className="mt-10 flex flex-col gap-3">
           {bio.data ? (
             <Button
-              icon={bio.data === 'face-id' ? '🙂' : '👆'}
+              icon={
+                bio.data === 'face-id' ? (
+                  <ScanFace size={18} strokeWidth={2} />
+                ) : (
+                  <Fingerprint size={18} strokeWidth={2} />
+                )
+              }
               loading={unlock.isPending}
               onClick={() => unlock.mutate()}
             >
               {t(`biometric.use.${bio.data}`)}
             </Button>
           ) : (
-            <Button icon="🔐" loading={passkey.isPending} onClick={() => passkey.mutate()}>
+            <Button
+              icon={<KeyRound size={18} strokeWidth={2} />}
+              loading={passkey.isPending}
+              onClick={() => passkey.mutate()}
+            >
               {t('welcome.usePasskey')}
             </Button>
           )}
           <p className="text-center text-caption text-ink-secondary">{t('common.or')}</p>
-          <Button variant="secondary" icon="🔢" onClick={() => setMode('pin')}>
+          <Button
+            variant="secondary"
+            icon={<Grid3x3 size={18} strokeWidth={2} />}
+            onClick={() => setMode('pin')}
+          >
             {t('welcome.usePin')}
           </Button>
         </div>
@@ -252,9 +267,12 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
                         setShowOthers(false);
                       }}
                     >
-                      <span className="text-xl" aria-hidden>
-                        👤
-                      </span>
+                      <UserRound
+                        size={20}
+                        strokeWidth={1.75}
+                        className="shrink-0 text-ink-secondary"
+                        aria-hidden
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-body font-semibold">
                           {o.firstName} {o.lastName}
@@ -272,7 +290,13 @@ export function WelcomeBackScreen({ accounts }: { accounts: RememberedAccount[] 
                     className="w-full rounded-button px-3 py-2 text-body font-semibold text-primary"
                     onClick={addAccount}
                   >
-                    ＋ {t('accounts.add')}
+                    <Plus
+                      size={16}
+                      strokeWidth={2}
+                      className="mr-1 inline align-[-3px]"
+                      aria-hidden
+                    />
+                    {t('accounts.add')}
                   </button>
                 </li>
               </ul>

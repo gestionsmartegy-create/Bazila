@@ -272,6 +272,21 @@ export const products = pgTable(
 );
 
 /** Favoris acheteur (US-ACH-004), avec alerte de retour en stock. */
+/** Blocages entre utilisateurs (règle App Store 1.2) : le bloqueur ne voit plus les annonces ni les avis du bloqué. */
+export const userBlocks = pgTable(
+  'user_blocks',
+  {
+    blockerId: uuid('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: uuid('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
+);
+
 export const favorites = pgTable(
   'favorites',
   {

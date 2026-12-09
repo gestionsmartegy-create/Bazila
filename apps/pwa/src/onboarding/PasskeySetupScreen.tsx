@@ -1,3 +1,4 @@
+import { Fingerprint, KeyRound, ScanFace } from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -52,10 +53,14 @@ function NativeBiometricSetup() {
       <ScreenHeader title={t('biometric.title')} />
       <section className="mt-10 flex flex-col items-center text-center">
         <div
-          className="flex h-28 w-28 items-center justify-center rounded-pill bg-primary-soft text-[56px]"
+          className="flex h-28 w-28 items-center justify-center rounded-pill bg-primary-soft text-primary"
           aria-hidden
         >
-          {kind === 'face-id' ? '🙂' : '👆'}
+          {kind === 'face-id' ? (
+            <ScanFace size={40} strokeWidth={1.5} />
+          ) : (
+            <Fingerprint size={40} strokeWidth={1.5} />
+          )}
         </div>
         <h2 className="mt-6 text-title1">{t(`biometric.heading.${kind}`)}</h2>
         <p className="mt-2 text-body text-ink-secondary">{t('biometric.subtitle')}</p>
@@ -106,10 +111,10 @@ function WebPasskeySetup() {
       <ScreenHeader title={t('passkey.title')} />
       <section className="mt-10 flex flex-col items-center text-center">
         <div
-          className="flex h-28 w-28 items-center justify-center rounded-pill bg-primary-soft text-[56px]"
+          className="flex h-28 w-28 items-center justify-center rounded-pill bg-primary-soft text-primary"
           aria-hidden
         >
-          🔐
+          <KeyRound size={40} strokeWidth={1.5} />
         </div>
         <h2 className="mt-6 text-title1">{t('passkey.heading')}</h2>
         <p className="mt-2 text-body text-ink-secondary">{t('passkey.subtitle')}</p>
@@ -120,7 +125,11 @@ function WebPasskeySetup() {
         ) : null}
       </section>
       <div className="mt-auto flex flex-col gap-2 pt-5">
-        <Button icon="🔐" loading={enroll.isPending} onClick={() => enroll.mutate()}>
+        <Button
+          icon={<KeyRound size={18} strokeWidth={2} />}
+          loading={enroll.isPending}
+          onClick={() => enroll.mutate()}
+        >
           {t('passkey.cta')}
         </Button>
         <Button variant="ghost" onClick={done}>

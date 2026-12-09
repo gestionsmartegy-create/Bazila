@@ -1,4 +1,5 @@
-import { formatFcfa } from '@bazila/shared';
+import { Package, Star } from 'lucide-react';
+import { formatFcfa, type OrderStatus } from '@bazila/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -52,9 +53,7 @@ export function OrdersScreen() {
       </div>
       {q.data && items.length === 0 ? (
         <div className="mt-10 shrink-0 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            📦
-          </p>
+          <Package size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('orders.empty')}</p>
         </div>
       ) : (
@@ -72,7 +71,11 @@ export function OrdersScreen() {
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-primary-soft text-2xl"
                     aria-hidden
                   >
-                    {first ? emojiFor({ name: first.productName, category: first.category }) : '📦'}
+                    {first ? (
+                      emojiFor({ name: first.productName, category: first.category })
+                    ) : (
+                      <Package size={22} strokeWidth={1.75} className="text-primary" />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-bold">
@@ -90,11 +93,7 @@ export function OrdersScreen() {
                     <span className="block text-body font-bold tabular-nums">
                       {formatFcfa(o.totalFcfa, false)}
                     </span>
-                    <span
-                      className={`inline-block rounded-pill px-2 py-0.5 text-[11px] font-bold ${STATUS_BADGE[o.status]}`}
-                    >
-                      {STATUS_ICON[o.status] ?? ''} {STATUS_LABEL[o.status]}
-                    </span>
+                    <StatusBadge status={o.status} />
                   </span>
                 </button>
                 <div className="mt-2 flex items-center justify-between">
@@ -106,7 +105,13 @@ export function OrdersScreen() {
                         void navigate({ to: '/orders/$id/review', params: { id: o.id } })
                       }
                     >
-                      ⭐ {t('orders.rate')}
+                      <Star
+                        size={14}
+                        strokeWidth={2}
+                        className="mr-1 inline align-[-2px]"
+                        aria-hidden
+                      />
+                      {t('orders.rate')}
                     </button>
                   ) : (
                     <span />
@@ -129,5 +134,17 @@ export function OrdersScreen() {
       </div>
       <TabBar />
     </main>
+  );
+}
+
+function StatusBadge({ status }: { status: OrderStatus }) {
+  const Icon = STATUS_ICON[status];
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-bold ${STATUS_BADGE[status]}`}
+    >
+      {Icon ? <Icon size={12} strokeWidth={2} aria-hidden /> : null}
+      {STATUS_LABEL[status]}
+    </span>
   );
 }

@@ -1,3 +1,4 @@
+import { ChartColumn, LayoutDashboard, Settings, Users } from 'lucide-react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -6,10 +7,10 @@ export function AdminTabBar() {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const tabs = [
-    { to: '/home', icon: '🏠', label: t('atabs.dashboard') },
-    { to: '/admin/users', icon: '👥', label: t('atabs.users') },
-    { to: '/admin/reports', icon: '📊', label: t('atabs.reports') },
-    { to: '/admin/settings', icon: '⚙️', label: t('atabs.settings') },
+    { to: '/home', icon: LayoutDashboard, label: t('atabs.dashboard') },
+    { to: '/admin/users', icon: Users, label: t('atabs.users') },
+    { to: '/admin/reports', icon: ChartColumn, label: t('atabs.reports') },
+    { to: '/admin/settings', icon: Settings, label: t('atabs.settings') },
   ] as const;
   return (
     <nav
@@ -26,9 +27,7 @@ export function AdminTabBar() {
                 className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${active ? 'text-primary' : 'text-ink-secondary'}`}
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="text-xl leading-none" aria-hidden>
-                  {tab.icon}
-                </span>
+                <tab.icon size={22} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
                 {tab.label}
               </Link>
             </li>

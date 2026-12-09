@@ -1,3 +1,5 @@
+import { House, MapPin, Plus } from 'lucide-react';
+import { AddressTypeIcon } from '../components/AddressTypeIcon.js';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -5,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
 import {
-  ADDRESS_TYPE_EMOJI,
   deleteAddress,
   getAddresses,
   patchCart,
@@ -42,9 +43,7 @@ export function AddressesScreen() {
       ) : null}
       {list.data?.length === 0 ? (
         <div className="mt-12 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🏠
-          </p>
+          <House size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('addresses.empty')}</p>
         </div>
       ) : (
@@ -63,9 +62,7 @@ export function AddressesScreen() {
                     : void navigate({ to: '/addresses/$id', params: { id: a.id } })
                 }
               >
-                <span className="text-2xl" aria-hidden>
-                  {ADDRESS_TYPE_EMOJI[a.type]}
-                </span>
+                <AddressTypeIcon type={a.type} size={24} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-body font-bold">
                     {a.label}{' '}
@@ -77,7 +74,10 @@ export function AddressesScreen() {
                   </span>
                   <span className="block text-caption text-ink-secondary">{a.line}</span>
                   {a.landmark ? (
-                    <span className="block text-caption text-ink-secondary">📍 {a.landmark}</span>
+                    <span className="flex items-center gap-1 text-caption text-ink-secondary">
+                      <MapPin size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                      {a.landmark}
+                    </span>
                   ) : null}
                 </span>
                 <span className="text-ink-secondary" aria-hidden>
@@ -114,7 +114,7 @@ export function AddressesScreen() {
       <div className="mt-auto pt-5">
         <Button
           variant="secondary"
-          icon="＋"
+          icon={<Plus size={18} strokeWidth={2} />}
           onClick={() =>
             void navigate(
               pick

@@ -51,6 +51,8 @@ export interface CatalogFilters {
   delivery?: boolean;
   pickup?: boolean;
   availableNow?: boolean;
+  /** Producteurs bloqués par l'utilisateur connecté. */
+  excludeProducerIds?: string[];
   limit: number;
   offset: number;
 }
@@ -165,6 +167,7 @@ export function applyFilters(all: ProductRecord[], f: CatalogFilters): CatalogPa
     if (f.delivery && !p.deliveryAvailable) return false;
     if (f.pickup && !p.pickupAvailable) return false;
     if (f.availableNow && p.quantityKg <= 0) return false;
+    if (f.excludeProducerIds?.includes(p.producer.id)) return false;
     return true;
   });
   items.sort(

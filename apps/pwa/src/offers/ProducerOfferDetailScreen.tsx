@@ -2,6 +2,7 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
+import { BadgeCheck, Check, Reply, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -108,8 +109,8 @@ export function ProducerOfferDetailScreen() {
           </p>
         </div>
         {o.buyer.verified ? (
-          <span className="rounded-pill bg-primary-soft px-2.5 py-1 text-badge text-primary-dark">
-            ✓ {t('product.verified')}
+          <span className="flex items-center gap-1 rounded-pill bg-primary-soft px-2.5 py-1 text-badge text-primary-dark">
+            <BadgeCheck size={14} strokeWidth={2} aria-hidden /> {t('product.verified')}
           </span>
         ) : null}
       </section>
@@ -151,12 +152,16 @@ export function ProducerOfferDetailScreen() {
       <div className="mt-auto flex flex-col gap-2 pt-5">
         {active && myTurn ? (
           <>
-            <Button icon="✓" loading={accept.isPending} onClick={() => accept.mutate()}>
+            <Button
+              icon={<Check size={18} strokeWidth={2} />}
+              loading={accept.isPending}
+              onClick={() => accept.mutate()}
+            >
               {t('offer.acceptWith', { total: formatFcfa(o.currentPricePerKg * o.qtyKg) })}
             </Button>
             <Button
               variant="secondary"
-              icon="↩"
+              icon={<Reply size={18} strokeWidth={2} />}
               loading={counter.isPending}
               disabled={price === null || price === o.currentPricePerKg}
               onClick={() => price !== null && counter.mutate(price)}
@@ -165,7 +170,7 @@ export function ProducerOfferDetailScreen() {
             </Button>
             <Button
               variant="destructive"
-              icon="✕"
+              icon={<X size={18} strokeWidth={2} />}
               loading={refuse.isPending}
               onClick={() => refuse.mutate()}
             >

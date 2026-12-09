@@ -2,6 +2,19 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import {
+  Archive,
+  Bell,
+  Camera,
+  Coins,
+  MessageSquare,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Scale,
+  Sprout,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
@@ -67,10 +80,10 @@ export function MyProductsScreen() {
         <ScreenHeader title={t('pproducts.title')} />
         <section className="mt-8 flex flex-col items-center text-center">
           <div
-            className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-5xl"
+            className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-primary"
             aria-hidden
           >
-            🌱
+            <Sprout size={40} strokeWidth={1.5} />
           </div>
           <h2 className="mt-5 text-title1">{t('pempty.title')}</h2>
           <p className="mt-2 text-body text-ink-secondary">{t('pempty.subtitle')}</p>
@@ -78,13 +91,13 @@ export function MyProductsScreen() {
         <section className="mt-6 rounded-card bg-bg px-4 py-4">
           <h3 className="text-body font-bold">{t('pempty.how')}</h3>
           <ol className="mt-3 flex flex-col gap-3">
-            {(['📸', '⚖️', '💬', '💰'] as const).map((icon, i) => (
+            {[Camera, Scale, MessageSquare, Coins].map((Icon, i) => (
               <li key={i} className="flex items-center gap-3">
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-pill bg-surface text-xl"
+                  className="flex h-10 w-10 items-center justify-center rounded-pill bg-surface text-ink-secondary"
                   aria-hidden
                 >
-                  {icon}
+                  <Icon size={20} strokeWidth={1.75} />
                 </span>
                 <span className="text-body">{t(`pempty.step${i + 1}`)}</span>
               </li>
@@ -92,7 +105,10 @@ export function MyProductsScreen() {
           </ol>
         </section>
         <div className="mt-auto pb-4 pt-5">
-          <Button icon="＋" onClick={() => void navigate({ to: '/producer/products/new' })}>
+          <Button
+            icon={<Plus size={18} strokeWidth={2} />}
+            onClick={() => void navigate({ to: '/producer/products/new' })}
+          >
             {t('pempty.cta')}
           </Button>
         </div>
@@ -111,9 +127,9 @@ export function MyProductsScreen() {
             type="button"
             aria-label={t('pdash.sell')}
             onClick={() => void navigate({ to: '/producer/products/new' })}
-            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-primary text-xl text-white"
+            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-primary text-white"
           >
-            ＋
+            <Plus size={20} strokeWidth={2} aria-hidden />
           </button>
         }
       />
@@ -204,8 +220,9 @@ export function MyProductsScreen() {
                 </span>
                 {p.status === 'active' ? (
                   p.offersCount ? (
-                    <span className="rounded-pill bg-gold-soft px-2.5 py-1 text-badge text-ink">
-                      🔔 {t('pproducts.offers', { n: p.offersCount })}
+                    <span className="flex items-center gap-1 rounded-pill bg-gold-soft px-2.5 py-1 text-badge text-ink">
+                      <Bell size={14} strokeWidth={1.75} aria-hidden />{' '}
+                      {t('pproducts.offers', { n: p.offersCount })}
                     </span>
                   ) : (
                     <span className="text-caption text-ink-secondary">
@@ -251,7 +268,7 @@ export function MyProductsScreen() {
             <div className="mt-4 flex flex-col gap-2 pb-4">
               <Button
                 variant="secondary"
-                icon="✏️"
+                icon={<Pencil size={18} strokeWidth={2} />}
                 onClick={() =>
                   void navigate({ to: '/producer/products/$id/quantity', params: { id: menu.id } })
                 }
@@ -273,7 +290,7 @@ export function MyProductsScreen() {
               {menu.status === 'active' ? (
                 <Button
                   variant="secondary"
-                  icon="⏸"
+                  icon={<Pause size={18} strokeWidth={2} />}
                   onClick={() => act.mutate({ action: 'pause', id: menu.id })}
                 >
                   {t('pproducts.pause')}
@@ -281,7 +298,7 @@ export function MyProductsScreen() {
               ) : (
                 <Button
                   variant="secondary"
-                  icon="▶️"
+                  icon={<Play size={18} strokeWidth={2} />}
                   onClick={() => act.mutate({ action: 'publish', id: menu.id })}
                 >
                   {t('pproducts.resume')}
@@ -289,7 +306,7 @@ export function MyProductsScreen() {
               )}
               <Button
                 variant="destructive"
-                icon="🗄️"
+                icon={<Archive size={18} strokeWidth={2} />}
                 onClick={() => act.mutate({ action: 'archive', id: menu.id })}
               >
                 {t('pproducts.archive')}

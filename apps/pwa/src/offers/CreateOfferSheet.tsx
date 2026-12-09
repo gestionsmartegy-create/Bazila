@@ -2,6 +2,7 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Handshake } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../lib/api.js';
@@ -107,7 +108,11 @@ export function CreateOfferSheet({ product, minKg, open, onClose }: Props) {
           </p>
         ) : null}
         <div className="mt-4 flex flex-col gap-2 pb-4">
-          <Button icon="🤝" loading={create.isPending} onClick={() => create.mutate()}>
+          <Button
+            icon={<Handshake size={18} strokeWidth={2} />}
+            loading={create.isPending}
+            onClick={() => create.mutate()}
+          >
             {t('offer.create.send')}
           </Button>
           <Button variant="ghost" onClick={onClose}>

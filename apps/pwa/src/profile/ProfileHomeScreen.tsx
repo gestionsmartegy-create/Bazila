@@ -1,3 +1,17 @@
+import {
+  ArrowLeftRight,
+  Bell,
+  CircleHelp,
+  House,
+  IdCard,
+  Lock,
+  Map,
+  MapPin,
+  Pencil,
+  ShieldCheck,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -14,11 +28,11 @@ import { avatarSrc, getMe } from '../lib/users-api.js';
 import { resetOnboarding } from '../onboarding/store.js';
 
 const ROLE_CHIP: Record<string, string> = {
-  producteur: '🌾 Producteur',
-  acheteur: '🛒 Acheteur',
-  franchise: '🏪 Franchisé',
-  admin: '⚙️ Admin',
-  agent: '🚚 Agent',
+  producteur: 'Producteur',
+  acheteur: 'Acheteur',
+  franchise: 'Franchisé',
+  admin: 'Admin',
+  agent: 'Agent',
 };
 const REGION_LABEL: Record<string, string> = {
   dakar: 'Dakar',
@@ -74,7 +88,7 @@ export function ProfileHomeScreen() {
             {src ? (
               <img src={src} alt="" className="h-full w-full object-cover" />
             ) : (
-              <span aria-hidden>👤</span>
+              <UserRound size={36} strokeWidth={1.5} className="text-primary" aria-hidden />
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -92,7 +106,9 @@ export function ProfileHomeScreen() {
               ))}
             </div>
             {location ? (
-              <p className="mt-1 truncate text-caption text-ink-secondary">📍 {location}</p>
+              <p className="mt-1 flex items-center gap-1 truncate text-caption text-ink-secondary">
+                <MapPin size={14} strokeWidth={1.75} aria-hidden className="shrink-0" /> {location}
+              </p>
             ) : null}
           </div>
         </div>
@@ -126,20 +142,26 @@ export function ProfileHomeScreen() {
 
       <Section title={t('profileHome.account')}>
         <ListRow
-          icon="✏️"
+          icon={<Pencil size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('profileHome.edit')}
           subtitle={t('profileHome.editHint')}
           onClick={() => void navigate({ to: '/profile/edit' })}
         />
         <ListRow
-          icon={u.kycStatus === 'approved' ? '✅' : '🪪'}
+          icon={
+            u.kycStatus === 'approved' ? (
+              <ShieldCheck size={20} strokeWidth={1.75} className="text-primary" />
+            ) : (
+              <IdCard size={20} strokeWidth={1.75} className="text-ink-secondary" />
+            )
+          }
           title={t('profileHome.kyc')}
           subtitle={t(`kyc.status.${u.kycStatus}`)}
           onClick={() => void navigate({ to: '/profile/kyc' })}
         />
         {isProducer ? (
           <ListRow
-            icon="🗺️"
+            icon={<Map size={20} strokeWidth={1.75} className="text-ink-secondary" />}
             title={t('profileHome.farm')}
             subtitle={location || t('profileHome.farmHint')}
             onClick={() => void navigate({ to: '/profile/farm' })}
@@ -147,13 +169,13 @@ export function ProfileHomeScreen() {
         ) : null}
         {isBuyer ? (
           <ListRow
-            icon="🏠"
+            icon={<House size={20} strokeWidth={1.75} className="text-ink-secondary" />}
             title={t('profileHome.addresses')}
             onClick={() => void navigate({ to: '/addresses' })}
           />
         ) : null}
         <ListRow
-          icon="⇄"
+          icon={<ArrowLeftRight size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('profileHome.profiles')}
           subtitle={u.roles.map((r) => ROLE_CHIP[r] ?? r).join(' · ')}
           onClick={() => void navigate({ to: '/role' })}
@@ -162,26 +184,30 @@ export function ProfileHomeScreen() {
 
       <Section title={t('profileHome.preferences')}>
         <ListRow
-          icon="🔔"
+          icon={<Bell size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('profileHome.notifications')}
           subtitle={t('profileHome.notificationsHint')}
           onClick={() => void navigate({ to: '/profile/notifications' })}
         />
         <ListRow
-          icon="🔒"
+          icon={<Lock size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('profileHome.privacy')}
           subtitle={t('profileHome.privacyHint')}
           onClick={() => void navigate({ to: '/profile/privacy' })}
         />
         <ListRow
-          icon="👥"
+          icon={<Users size={20} strokeWidth={1.75} className="text-ink-secondary" />}
           title={t('accounts.title')}
           onClick={() => void navigate({ to: '/accounts' })}
         />
       </Section>
 
       <Section title={t('profileHome.help')}>
-        <ListRow icon="❓" title={t('profileHome.helpCenter')} subtitle={t('common.comingSoon')} />
+        <ListRow
+          icon={<CircleHelp size={20} strokeWidth={1.75} className="text-ink-secondary" />}
+          title={t('profileHome.helpCenter')}
+          subtitle={t('common.comingSoon')}
+        />
       </Section>
 
       <div className="mt-6 pb-4">
