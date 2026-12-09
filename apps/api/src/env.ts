@@ -54,6 +54,22 @@ const Env = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /**
+   * Compte de revue des stores : numéro E.164 dont le code SMS est fixe (STORE_REVIEW_OTP, 6 chiffres)
+   * et n'est jamais envoyé. Les deux ensemble ou aucun.
+   */
+  STORE_REVIEW_PHONE: blank(
+    z
+      .string()
+      .regex(/^\+221[0-9]{9}$/)
+      .optional(),
+  ),
+  STORE_REVIEW_OTP: blank(
+    z
+      .string()
+      .regex(/^[0-9]{6}$/)
+      .optional(),
+  ),
   /** Stockage S3-compatible (Garage). Optionnel en dev : sans lui, l'upload d'avatar renvoie 503. */
   S3_ENDPOINT: z.string().url().optional(),
   S3_REGION: z.string().default('garage'),
@@ -111,6 +127,9 @@ if (
   throw new Error(
     'ORANGE_MONEY_PROVIDER=sonatel exige ORANGE_MONEY_API_KEY, ORANGE_MONEY_API_SECRET et ORANGE_MONEY_MERCHANT_CODE',
   );
+
+if (!env.STORE_REVIEW_PHONE !== !env.STORE_REVIEW_OTP)
+  throw new Error('STORE_REVIEW_PHONE et STORE_REVIEW_OTP vont ensemble');
 
 if (
   env.SMS_PROVIDER === 'africastalking' &&

@@ -92,7 +92,19 @@ export interface UsersRepo {
   /** Récupération de compte confirmée (API-WEB-010) : nouveau numéro, jamais par le seul support. */
   setPhone(id: string, phone: string): Promise<void>;
   setGrant(id: string, permission: string, on: boolean, grantedBy: string | null): Promise<void>;
+  /** Comptes dont la suppression a été demandée avant `before` et pas encore effacés. */
+  listDeletionDue(before: Date): Promise<string[]>;
+  /**
+   * Efface le compte : données personnelles vidées, numéro libéré, rôles, appareils, adresses,
+   * pièces KYC, favoris, paniers, offres et notifications supprimés, annonces archivées.
+   * Les commandes et paiements restent (obligations comptables), rattachés au compte anonyme.
+   * Renvoie les clés des fichiers à supprimer du stockage.
+   */
+  anonymize(id: string, now: Date): Promise<string[]>;
 }
+
+/** Préfixe du numéro d'un compte effacé : libère le vrai numéro et empêche toute connexion. */
+export const DELETED_PHONE_PREFIX = 'deleted:';
 
 export class MemoryUsersRepo implements UsersRepo {
   private rows: UserRecord[] = [];
@@ -192,4 +204,48 @@ export class MemoryUsersRepo implements UsersRepo {
     const u = this.rows.find((x) => x.id === id);
     if (u) u.roles = u.roles.filter((r) => r !== role);
   }
+  async listDeletionDue(before: Date) {
+    return this.rows
+      .filter(
+        (u) =>
+          u.deletionRequestedAt &&
+          u.deletionRequestedAt < before &&
+          !u.phone.startsWith(DELETED_PHONE_PREFIX),
+      )
+      .map((u) => u.id);
+  }
+  async anonymize(id: string) {
+    const u = this.rows.find((x) => x.id === id);
+    if (!u) return [];
+    const keys = [
+      ...(u.avatarKey ? [u.avatarKey] : []),
+      ...this.docs.filter((d) => d.userId === id).map((d) => d.objectKey),
+    ];
+    this.docs = this.docs.filter((d) => d.userId !== id);
+    this.grants.delete(id);
+    Object.assign(u, anonymousFields(id));
+    u.roles = [];
+    return keys;
+  }
+}
+
+/** Valeurs d'un compte effacé (communes aux dépôts mémoire et Drizzle). */
+export function anonymousFields(id: string) {
+  return {
+    phone: `${DELETED_PHONE_PREFIX}${id}`,
+    firstName: 'Compte',
+    lastName: 'supprimé',
+    email: null,
+    avatarKey: null,
+    region: null,
+    department: null,
+    commune: null,
+    surfaceDha: null,
+    bio: null,
+    kycRejectionReason: null,
+    notificationPrefs: null,
+    pinHash: null,
+    isSuspended: true,
+    isCertified: false,
+  };
 }

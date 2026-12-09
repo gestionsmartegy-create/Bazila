@@ -350,7 +350,7 @@
     "deleteHint": "Délai de rétractation de 30 jours",
     "deleteConfirm1": "Supprimer votre compte BAZILA ?",
     "deleteConfirm2": "Dernière confirmation : votre compte sera supprimé dans 30 jours.",
-    "deleteGrace": "Vous pourrez annuler en vous reconnectant pendant 30 jours. Passé ce délai, vos données sont effacées.",
+    "deleteGrace": "Vous pourrez annuler en vous reconnectant pendant 30 jours. Passé ce délai, vos données personnelles sont effacées ; vos commandes et paiements sont conservés de façon anonyme pour les obligations comptables.",
     "deleteNow": "Supprimer mon compte",
     "cancelDeletion": "Annuler la suppression",
     "deletionPending": "Suppression programmée. Vous pouvez l'annuler depuis Confidentialité & Sécurité."

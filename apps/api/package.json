@@ -16,6 +16,7 @@
     "seed:demo": "tsx --env-file-if-exists=.env src/seed/demo.ts",
     "seed:training": "tsx --env-file-if-exists=.env src/seed/demo.ts && tsx --env-file-if-exists=.env src/seed/training.ts",
     "staff:access": "tsx --env-file-if-exists=.env src/scripts/staff-access.ts",
+    "store:review": "tsx --env-file-if-exists=.env src/scripts/store-review.ts",
     "email:test": "tsx --env-file-if-exists=.env src/scripts/email-test.ts"
   },
   "dependencies": {

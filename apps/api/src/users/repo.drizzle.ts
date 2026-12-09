@@ -1,7 +1,26 @@
 import type { Role } from '@bazila/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, not, like, or } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { kycDocuments, staffPermissions, userRoles, users } from '../db/schema.js';
+import {
+  addresses,
+  agentVisitRequests,
+  cartItems,
+  carts,
+  favorites,
+  kycDocuments,
+  labelProgress,
+  notifications,
+  offers,
+  passkeys,
+  priceAlerts,
+  products,
+  rememberedDevices,
+  staffCredentials,
+  staffPermissions,
+  userRoles,
+  users,
+} from '../db/schema.js';
+import { anonymousFields, DELETED_PHONE_PREFIX } from './repo.js';
 import type { CreateUserInput, KycDocument, ProfilePatch, UserRecord, UsersRepo } from './repo.js';
 
 export class DrizzleUsersRepo implements UsersRepo {
@@ -145,5 +164,58 @@ export class DrizzleUsersRepo implements UsersRepo {
       await this.db
         .delete(staffPermissions)
         .where(and(eq(staffPermissions.userId, id), eq(staffPermissions.permission, permission)));
+  }
+  async listDeletionDue(before: Date) {
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          isNotNull(users.deletionRequestedAt),
+          lt(users.deletionRequestedAt, before),
+          not(like(users.phone, `${DELETED_PHONE_PREFIX}%`)),
+        ),
+      );
+    return rows.map((r) => r.id);
+  }
+  async anonymize(id: string, now: Date) {
+    return this.db.transaction(async (tx) => {
+      const [u] = await tx
+        .select({ avatarKey: users.avatarKey })
+        .from(users)
+        .where(eq(users.id, id));
+      if (!u) return [];
+      const docs = await tx
+        .delete(kycDocuments)
+        .where(eq(kycDocuments.userId, id))
+        .returning({ key: kycDocuments.objectKey });
+      for (const t of [
+        userRoles,
+        staffPermissions,
+        rememberedDevices,
+        passkeys,
+        staffCredentials,
+        addresses,
+        cartItems,
+        carts,
+        favorites,
+        priceAlerts,
+        labelProgress,
+        notifications,
+        agentVisitRequests,
+      ])
+        await tx.delete(t).where(eq(t.userId, id));
+      await tx.delete(offers).where(or(eq(offers.buyerId, id), eq(offers.producerId, id)));
+      await tx
+        .update(products)
+        .set({ status: 'archived', updatedAt: now })
+        .where(eq(products.producerId, id));
+      const { surfaceDha, ...fields } = anonymousFields(id);
+      await tx
+        .update(users)
+        .set({ ...fields, surfaceHa: surfaceDha, updatedAt: now })
+        .where(eq(users.id, id));
+      return [...(u.avatarKey ? [u.avatarKey] : []), ...docs.map((d) => d.key)];
+    });
   }
 }

@@ -15,6 +15,7 @@ import { accessGuard, getAuth, getOnboarding, onboardingGuard } from '../auth/gu
 import type { SessionStore } from '../auth/session-store.js';
 import { signAccessToken } from '../auth/tokens.js';
 import type { ObjectStorage } from '../storage/s3.js';
+import { DELETION_GRACE_MS } from '../users/deletion.js';
 import type { KycDocument, ProfilePatch, UserRecord, UsersRepo } from '../users/repo.js';
 
 export interface UsersRoutesOptions {
@@ -394,12 +395,12 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
   app.post('/me/delete', { preHandler: accessGuard(opts.jwtSecret) }, async (req, reply) => {
     const u = await opts.users.update(getAuth(req).userId, { deletionRequestedAt: new Date() });
     if (!u) return reply.code(404).send({ error: 'not_found' });
-    // Toutes les sessions mémorisées sont révoquées ; la suppression effective intervient après 30 jours (job à venir)
+    // Toutes les sessions mémorisées sont révoquées ; le compte est effacé après DELETION_GRACE_MS (users/deletion.ts)
     for (const d of await opts.sessions.listRemembered(u.id))
       await opts.sessions.revokeRemembered(d.id, new Date());
     return {
       deletionRequestedAt: u.deletionRequestedAt!.toISOString(),
-      effectiveAt: new Date(u.deletionRequestedAt!.getTime() + 30 * 86_400_000).toISOString(),
+      effectiveAt: new Date(u.deletionRequestedAt!.getTime() + DELETION_GRACE_MS).toISOString(),
     };
   });
   app.post('/me/delete/cancel', { preHandler: accessGuard(opts.jwtSecret) }, async (req, reply) => {
