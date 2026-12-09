@@ -707,6 +707,25 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRoutesOptions> = async (app
         });
       }),
   );
+  // Demande de suppression reçue hors de l'application (site bazila.sn, téléphone) : après vérification
+  // d'identité, l'équipe ouvre le même délai de grâce que le parcours « Supprimer mon compte ».
+  app.post(
+    '/users/:id/request-deletion',
+    {
+      preHandler: g('users.manage'),
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ ticket: z.string().trim().max(20).optional() }).optional(),
+      },
+    },
+    async (req, reply) =>
+      act(req, reply, req.params.id, async (u) => {
+        await opts.users.update(u.id, { deletionRequestedAt: new Date() });
+        for (const d of await opts.sessions.listRemembered(u.id))
+          await opts.sessions.revokeRemembered(d.id, new Date());
+        await log(req, 'user_deletion_requested', u.id, { ticket: req.body?.ticket ?? null });
+      }),
+  );
   app.post(
     '/users/:id/logout-all',
     { preHandler: g('users.manage'), schema: { params: z.object({ id: z.string() }) } },

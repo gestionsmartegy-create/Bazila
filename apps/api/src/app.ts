@@ -32,6 +32,7 @@ import { adminOrdersRoutes } from './routes/admin-orders.js';
 import { MemoryKioskNetworkRepo, type KioskNetworkRepo } from './network/repo.js';
 import { DrizzleKioskNetworkRepo } from './network/repo.drizzle.js';
 import { MemorySupportRepo, type SupportRepo } from './support/repo.js';
+import { publicContactRoutes } from './routes/public-contact.js';
 import { DrizzleSupportRepo } from './support/repo.drizzle.js';
 import { franchiseRoutes } from './routes/franchise.js';
 import { ordersRoutes } from './routes/orders.js';
@@ -224,6 +225,7 @@ export async function buildApp({
       env.PWA_PUBLIC_URL,
       ...(env.ADMIN_PUBLIC_URL ? [env.ADMIN_PUBLIC_URL] : []),
       ...(env.NATIVE_APP_ORIGINS ?? []),
+      ...(env.VITRINE_ORIGINS ?? []),
     ],
     credentials: true,
   });
@@ -626,6 +628,7 @@ export async function buildApp({
     adminUrl: env.ADMIN_PUBLIC_URL ?? null,
     jwtSecret: env.JWT_SECRET,
   });
+  await app.register(publicContactRoutes, { prefix: '/v1/public', support: supportStore, users });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',
     users,

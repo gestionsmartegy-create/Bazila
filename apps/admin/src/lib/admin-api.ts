@@ -247,6 +247,9 @@ export const reactivateUser = (id: string) =>
   api<UserSummary>(`${A}/users/${id}/reactivate`, { json: {} });
 export const logoutAll = (id: string) =>
   api<UserSummary>(`${A}/users/${id}/logout-all`, { json: {} });
+/** Demande reçue hors de l'application (site, téléphone), après vérification d'identité. */
+export const requestUserDeletion = (id: string, ticket?: string) =>
+  api<UserSummary>(`${A}/users/${id}/request-deletion`, { json: ticket ? { ticket } : {} });
 export const setRole = (id: string, role: 'agent' | 'franchise', action: 'add' | 'remove') =>
   api<UserSummary>(`${A}/users/${id}/roles`, { json: { role, action } });
 export const decideFranchise = (id: string, decision: 'approve' | 'reject') =>

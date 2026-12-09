@@ -28,6 +28,7 @@ const env = {
 const PUBLIC_ROUTES: Record<string, string> = {
   'GET /v1/health': 'supervision',
   'GET /v1/settings/public': 'paramètres non sensibles',
+  'POST /v1/public/contact': 'formulaires du site vitrine (limite de débit, champ piège)',
   'POST /v1/auth/otp/request': 'début du parcours (rate-limité)',
   'POST /v1/auth/otp/verify': 'début du parcours (rate-limité)',
   'POST /v1/auth/account-lookup': 'nouvel appareil (rate-limité, données masquées)',
