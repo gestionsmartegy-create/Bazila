@@ -1,3 +1,19 @@
+import {
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  Handshake,
+  Hourglass,
+  MapPin,
+  Package,
+  Phone,
+  Sprout,
+  Star,
+  Store,
+  Truck,
+  X,
+} from 'lucide-react';
 import { formatFcfa, type OrderStatus } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -165,7 +181,7 @@ export function OrderTrackingScreen() {
               className="flex h-14 w-14 shrink-0 items-center justify-center rounded-button bg-white/15 text-3xl"
               aria-hidden
             >
-              {hero.icon}
+              <hero.icon size={28} strokeWidth={1.75} />
             </span>
             <div className="min-w-0">
               <p className="text-caption text-white/80">{hero.kicker}</p>
@@ -175,9 +191,7 @@ export function OrderTrackingScreen() {
           </div>
         ) : (
           <div className="text-center">
-            <p className="text-4xl" aria-hidden>
-              {hero.icon}
-            </p>
+            <hero.icon size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
             <p className="mt-2 text-title1">{hero.title}</p>
             <p className="text-caption text-white/80">{hero.sub}</p>
           </div>
@@ -213,7 +227,15 @@ export function OrderTrackingScreen() {
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-caption ${done ? (current && s === 'ready_for_pickup' ? 'bg-gold text-white' : 'bg-primary-soft text-primary') : 'bg-bg text-ink-secondary'}`}
                     aria-hidden
                   >
-                    {done ? (current && !last ? '●' : '✓') : '🕒'}
+                    {done ? (
+                      current && !last ? (
+                        '●'
+                      ) : (
+                        <Check size={16} strokeWidth={2.5} />
+                      )
+                    ) : (
+                      <Clock size={16} strokeWidth={1.75} />
+                    )}
                   </span>
                   {!last ? (
                     <span
@@ -259,7 +281,11 @@ export function OrderTrackingScreen() {
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-caption ${finished ? 'bg-primary-soft text-primary' : 'bg-bg text-ink-secondary'}`}
                     aria-hidden
                   >
-                    {finished ? '✓' : '🌾'}
+                    {finished ? (
+                      <Check size={16} strokeWidth={2.5} />
+                    ) : (
+                      <Sprout size={16} strokeWidth={1.75} />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-semibold">{p.name}</span>
@@ -290,9 +316,9 @@ export function OrderTrackingScreen() {
             <a
               href={`tel:${o.agent.phone}`}
               aria-label={t('track.call')}
-              className="flex h-11 w-11 items-center justify-center rounded-pill bg-primary-soft text-xl"
+              className="flex h-11 w-11 items-center justify-center rounded-pill bg-primary-soft text-primary-dark"
             >
-              📞
+              <Phone size={20} strokeWidth={1.75} aria-hidden />
             </a>
           ) : null}
         </section>
@@ -301,7 +327,9 @@ export function OrderTrackingScreen() {
       {o.mode === 'pickup' && o.kiosk ? (
         <>
           <section className="mx-page mt-3 rounded-card bg-surface p-4 shadow-card">
-            <h2 className="text-caption font-bold text-ink-secondary">🏪 {t('track.kiosk')}</h2>
+            <h2 className="flex items-center gap-1.5 text-caption font-bold text-ink-secondary">
+              <Store size={16} strokeWidth={1.75} aria-hidden /> {t('track.kiosk')}
+            </h2>
             <p className="mt-1 text-body font-bold">{o.kiosk.name}</p>
             <p className="text-caption text-ink-secondary">
               {o.kiosk.address} · {t('track.open', { h: o.kiosk.openingHours })}
@@ -314,7 +342,13 @@ export function OrderTrackingScreen() {
                   rel="noreferrer"
                   className="flex-1 rounded-button bg-primary-soft py-2.5 text-center text-caption font-bold text-primary-dark"
                 >
-                  📍 {t('track.directions')}
+                  <MapPin
+                    size={16}
+                    strokeWidth={1.75}
+                    className="mr-1 inline align-[-3px]"
+                    aria-hidden
+                  />
+                  {t('track.directions')}
                 </a>
               ) : null}
               {o.kiosk.phone ? (
@@ -322,7 +356,13 @@ export function OrderTrackingScreen() {
                   href={`tel:${o.kiosk.phone}`}
                   className="flex-1 rounded-button bg-bg py-2.5 text-center text-caption font-bold text-ink"
                 >
-                  📞 {t('track.call')}
+                  <Phone
+                    size={16}
+                    strokeWidth={1.75}
+                    className="mr-1 inline align-[-3px]"
+                    aria-hidden
+                  />
+                  {t('track.call')}
                 </a>
               ) : null}
             </div>
@@ -360,7 +400,12 @@ export function OrderTrackingScreen() {
                   · {it.qtyKg} kg × {formatFcfa(it.unitPricePerKg)}
                 </span>
                 {it.negotiated ? (
-                  <span className="ml-1 text-caption text-primary-dark">🤝</span>
+                  <Handshake
+                    size={14}
+                    strokeWidth={1.75}
+                    className="ml-1 inline text-primary-dark"
+                    aria-label={t('cart.negotiatedShort', { defaultValue: 'Négocié' })}
+                  />
                 ) : null}
               </span>
               <span className="text-body font-bold tabular-nums">
@@ -410,7 +455,7 @@ export function OrderTrackingScreen() {
       {o.status === 'delivered' || o.status === 'picked_up' ? (
         <div className="mx-page mt-4">
           <Button
-            icon="⭐"
+            icon={<Star size={18} strokeWidth={2} />}
             className="!bg-gold"
             onClick={() => void navigate({ to: '/orders/$id/review', params: { id } })}
           >
@@ -420,15 +465,15 @@ export function OrderTrackingScreen() {
       ) : null}
       {dispute.data?.dispute && dispute.data.dispute.status !== 'resolved' ? (
         <section className="mx-page mt-3 rounded-card bg-destructive-soft px-4 py-3 text-caption text-destructive">
-          ⚖️ <strong>{t('track.disputeBanner', { ref: dispute.data.dispute.reference })}</strong> ·{' '}
+          <strong>{t('track.disputeBanner', { ref: dispute.data.dispute.reference })}</strong> ·{' '}
           {dispute.data.dispute.typeLabel}
           {dispute.data.dispute.adminNote ? (
-            <span className="block text-ink">🛡️ {dispute.data.dispute.adminNote}</span>
+            <span className="block text-ink">{dispute.data.dispute.adminNote}</span>
           ) : null}
         </section>
       ) : dispute.data?.dispute?.status === 'resolved' ? (
         <section className="mx-page mt-3 rounded-card bg-primary-soft px-4 py-3 text-caption text-primary-dark">
-          ✓ {t('track.disputeResolved', { ref: dispute.data.dispute.reference })}{' '}
+          {t('track.disputeResolved', { ref: dispute.data.dispute.reference })}{' '}
           {dispute.data.dispute.resolution === 'rejected'
             ? t('track.disputeNoRefund')
             : t('track.disputeRefund', { amount: formatFcfa(dispute.data.dispute.refundFcfa) })}
@@ -436,7 +481,11 @@ export function OrderTrackingScreen() {
       ) : null}
       {dispute.data?.canOpen ? (
         <div className="mx-page mt-3">
-          <Button variant="secondary" icon="⚖️" onClick={() => setDisputing(true)}>
+          <Button
+            variant="secondary"
+            icon={<CircleAlert size={18} strokeWidth={1.75} />}
+            onClick={() => setDisputing(true)}
+          >
             {t('track.report')}
           </Button>
         </div>
@@ -484,7 +533,6 @@ export function OrderTrackingScreen() {
             <div className="mt-4 flex flex-col gap-2 pb-4">
               <Button
                 variant="destructive"
-                icon="⚖️"
                 disabled={dText.trim().length < 10}
                 loading={open.isPending}
                 onClick={() => open.mutate()}
@@ -510,17 +558,12 @@ export function OrderTrackingScreen() {
       ) : null}
       {o.cancelRequest ? (
         <section className="mx-page mt-3 rounded-card bg-bg px-4 py-3 text-caption text-ink-secondary">
-          ⏳ {t('track.cancelRequestPending')}
+          {t('track.cancelRequestPending')}
         </section>
       ) : null}
       {o.status === 'pending_payment' || (o.status === 'confirmed' && !o.paidOnline) ? (
         <div className="mx-page mt-4 pb-4">
-          <Button
-            variant="destructive"
-            icon="✕"
-            loading={cancel.isPending}
-            onClick={() => cancel.mutate()}
-          >
+          <Button variant="destructive" loading={cancel.isPending} onClick={() => cancel.mutate()}>
             {t('track.cancel')}
           </Button>
         </div>
@@ -528,7 +571,7 @@ export function OrderTrackingScreen() {
         !o.cancelRequest &&
         (o.status === 'confirmed' || o.status === 'preparing') ? (
         <div className="mx-page mt-4 pb-4">
-          <Button variant="secondary" icon="✕" onClick={() => setAsking(true)}>
+          <Button variant="secondary" onClick={() => setAsking(true)}>
             {t('track.askCancel')}
           </Button>
         </div>
@@ -581,10 +624,10 @@ export function OrderTrackingScreen() {
 
 function heroFor(o: OrderDetail, t: TFunction) {
   if (o.status === 'cancelled')
-    return { icon: '✕', kicker: '', title: t('track.hero.cancelled'), sub: '' };
+    return { icon: X, kicker: '', title: t('track.hero.cancelled'), sub: '' };
   if (o.status === 'pending_payment')
     return {
-      icon: '⏳',
+      icon: Hourglass,
       kicker: '',
       title: t('track.hero.pending'),
       sub: t('track.hero.pendingSub'),
@@ -592,20 +635,20 @@ function heroFor(o: OrderDetail, t: TFunction) {
   if (o.mode === 'pickup') {
     if (o.status === 'ready_for_pickup')
       return {
-        icon: '🏪',
+        icon: Store,
         kicker: t('track.hero.readyKicker'),
         title: t('track.hero.ready'),
         sub: `${o.kiosk?.name ?? ''}${o.kiosk?.distanceKm ? ` · ${o.kiosk.distanceKm} km` : ''}`,
       };
     if (o.status === 'picked_up')
       return {
-        icon: '✓',
+        icon: CircleCheck,
         kicker: '',
         title: t('track.hero.pickedUp'),
         sub: o.deliveredAt ? timeOf(o.deliveredAt) : '',
       };
     return {
-      icon: '🚚',
+      icon: Truck,
       kicker: t('track.hero.etaKiosk'),
       title: o.etaLabel ?? t('track.hero.tomorrow'),
       sub: `${o.kiosk?.name ?? ''}${o.kiosk?.distanceKm ? ` · ${o.kiosk.distanceKm} km` : ''}`,
@@ -613,27 +656,27 @@ function heroFor(o: OrderDetail, t: TFunction) {
   }
   if (o.status === 'delivered')
     return {
-      icon: '✓',
+      icon: CircleCheck,
       kicker: '',
       title: t('track.hero.delivered'),
       sub: o.deliveredAt ? timeOf(o.deliveredAt) : '',
     };
   if (o.status === 'in_transit')
     return {
-      icon: '🚚',
+      icon: Truck,
       kicker: '',
       title: t('track.hero.inTransit'),
       sub: t('track.hero.eta', { eta: o.etaLabel ?? '24–48h' }),
     };
   if (o.status === 'preparing')
     return {
-      icon: '📦',
+      icon: Package,
       kicker: '',
       title: t('track.hero.preparing'),
       sub: t('track.hero.eta', { eta: o.etaLabel ?? '24–48h' }),
     };
   return {
-    icon: '✓',
+    icon: CircleCheck,
     kicker: '',
     title: t('track.hero.confirmed'),
     sub: t('track.hero.eta', { eta: o.etaLabel ?? '24–48h' }),

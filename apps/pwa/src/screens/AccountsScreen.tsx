@@ -1,3 +1,4 @@
+import { Plus, UserRound } from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -54,11 +55,16 @@ export function AccountsScreen() {
               key={a.userId}
               className={`flex items-center gap-3 rounded-card px-4 py-3 ${isActive ? 'bg-primary-soft' : 'bg-bg'}`}
             >
-              <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-pill bg-surface text-2xl">
+              <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-pill bg-surface">
                 {src ? (
                   <img src={src} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <span aria-hidden>👤</span>
+                  <UserRound
+                    size={24}
+                    strokeWidth={1.5}
+                    className="text-ink-secondary"
+                    aria-hidden
+                  />
                 )}
               </div>
               <div className="min-w-0 flex-1">
@@ -94,7 +100,7 @@ export function AccountsScreen() {
       <div className="mt-auto flex flex-col gap-2 pt-5">
         <Button
           variant="secondary"
-          icon="＋"
+          icon={<Plus size={18} strokeWidth={2} />}
           onClick={() => {
             setAccessToken(null);
             setOnboarding({

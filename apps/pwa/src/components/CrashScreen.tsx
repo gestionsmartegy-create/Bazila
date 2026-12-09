@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 /**
@@ -26,9 +27,7 @@ export class CrashBoundary extends Component<{ children: ReactNode }, { error: E
 export function CrashScreen({ error }: { error: Error }) {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-4 bg-surface px-page text-center safe-top safe-bottom">
-      <p className="text-[48px]" aria-hidden>
-        😕
-      </p>
+      <CircleAlert size={40} strokeWidth={1.5} className="text-ink-secondary" aria-hidden />
       <h1 className="text-title1">Oups, un problème est survenu</h1>
       <p className="text-body text-ink-secondary">
         Rechargez l’application. Si cela se reproduit, faites une capture de cet écran.

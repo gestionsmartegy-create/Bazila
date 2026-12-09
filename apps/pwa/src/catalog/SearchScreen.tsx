@@ -2,6 +2,7 @@ import { CATEGORY_LABELS, ProductCategory, Region, SENEGAL_REGIONS } from '@bazi
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { ArrowLeft, Award, MapPin, Search, Store, Truck, Volume2, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Toggle } from '../components/Toggle.js';
@@ -66,12 +67,17 @@ export function SearchScreen() {
           type="button"
           aria-label={t('common.back')}
           onClick={() => void navigate({ to: '/home' })}
-          className="flex h-iconbtn w-iconbtn shrink-0 items-center justify-center rounded-pill bg-bg text-xl"
+          className="flex h-iconbtn w-iconbtn shrink-0 items-center justify-center rounded-pill bg-bg"
         >
-          ←
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden />
         </button>
         <div className="flex h-12 flex-1 items-center gap-2 rounded-card bg-bg px-4">
-          <span aria-hidden>🔍</span>
+          <Search
+            size={18}
+            strokeWidth={1.75}
+            aria-hidden
+            className="shrink-0 text-ink-secondary"
+          />
           <input
             autoFocus
             value={f.q ?? ''}
@@ -89,16 +95,16 @@ export function SearchScreen() {
               onClick={() => setF({ ...f, q: '' })}
               className="text-ink-secondary"
             >
-              ✕
+              <X size={18} strokeWidth={1.75} aria-hidden />
             </button>
           ) : null}
         </div>
         <button
           type="button"
           aria-label={t('common.listen')}
-          className="flex h-iconbtn w-iconbtn shrink-0 items-center justify-center rounded-pill bg-gold-soft text-gold"
+          className="flex h-iconbtn w-iconbtn shrink-0 items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
         >
-          🔊
+          <Volume2 size={20} strokeWidth={1.75} aria-hidden />
         </button>
       </header>
 
@@ -247,9 +253,9 @@ export function SearchScreen() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setF({ ...f, regions: toggleIn(f.regions, r.code as Region) })}
-                className={`rounded-pill px-3.5 py-2 text-body font-semibold ${on ? 'bg-ink text-white' : 'bg-bg'}`}
+                className={`inline-flex items-center gap-1 rounded-pill px-3.5 py-2 text-body font-semibold ${on ? 'bg-ink text-white' : 'bg-bg'}`}
               >
-                📍 {r.name}
+                <MapPin size={14} strokeWidth={1.75} aria-hidden /> {r.name}
               </button>
             );
           })}
@@ -261,14 +267,19 @@ export function SearchScreen() {
         <div className="mt-2 divide-y divide-black/5 rounded-card bg-bg">
           {(
             [
-              ['certifiedOnly', '🏅', t('search.certifiedOnly')],
-              ['delivery', '🚚', t('search.delivery')],
-              ['pickup', '🏪', t('search.pickup')],
-              ['availableNow', '⚡', t('search.availableNow')],
+              ['certifiedOnly', Award, t('search.certifiedOnly')],
+              ['delivery', Truck, t('search.delivery')],
+              ['pickup', Store, t('search.pickup')],
+              ['availableNow', Zap, t('search.availableNow')],
             ] as const
-          ).map(([k, icon, label]) => (
+          ).map(([k, Icon, label]) => (
             <div key={k} className="flex items-center gap-3 px-4 py-3">
-              <span aria-hidden>{icon}</span>
+              <Icon
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-ink-secondary"
+                aria-hidden
+              />
               <span className="flex-1 text-body">{label}</span>
               <Toggle
                 label={label}

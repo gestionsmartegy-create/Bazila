@@ -2,6 +2,7 @@ import { CATEGORY_LABELS, ProductCategory } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
+import { Camera, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -130,9 +131,7 @@ export function ProductPhotoStep() {
           />
         ) : (
           <>
-            <span className="text-5xl" aria-hidden>
-              📸
-            </span>
+            <Camera size={40} strokeWidth={1.5} className="text-ink-secondary" aria-hidden />
             <span className="mt-2 text-title2">{t('pcreate.takePhoto')}</span>
             <span className="text-caption text-ink-secondary">{t('pcreate.photoHint')}</span>
           </>
@@ -155,9 +154,9 @@ export function ProductPhotoStep() {
                 type="button"
                 aria-label={t('common.delete')}
                 onClick={() => draft && removePhoto.mutate({ id: draft.id, index: i })}
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-pill bg-destructive text-[10px] text-white"
+                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-pill bg-destructive text-white"
               >
-                ✕
+                <X size={12} strokeWidth={2.5} aria-hidden />
               </button>
             </div>
           ))}
@@ -165,10 +164,10 @@ export function ProductPhotoStep() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex h-14 w-14 items-center justify-center rounded-button bg-bg text-xl"
+              className="flex h-14 w-14 items-center justify-center rounded-button bg-bg"
               aria-label={t('pcreate.addPhoto')}
             >
-              ＋
+              <Plus size={20} strokeWidth={1.75} aria-hidden />
             </button>
           ) : null}
           <span className="ml-auto text-caption text-ink-secondary">

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { maskPhone } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useNavigate } from '@tanstack/react-router';
@@ -28,10 +29,10 @@ export function VerifiedScreen() {
     <main className="flex h-full flex-col bg-surface px-page safe-top safe-bottom">
       <section className="mt-16 flex flex-col items-center text-center">
         <div
-          className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-[48px]"
+          className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-primary"
           aria-hidden
         >
-          ✅
+          <Check size={40} strokeWidth={2} />
         </div>
         <h1 className="mt-6 text-display">{t('verified.title')}</h1>
         <p className="mt-2 text-body text-ink-secondary">

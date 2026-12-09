@@ -1,3 +1,4 @@
+import { Heart, MapPin, Search, SearchX, SlidersHorizontal, Volume2 } from 'lucide-react';
 import { CATEGORY_LABELS, ProductCategory } from '@bazila/shared';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -86,18 +87,20 @@ export function CatalogScreen() {
       <OfflineBanner />
       <header className="mt-3 flex items-start justify-between">
         <div>
-          <p className="text-caption text-ink-secondary">📍 {region}, Sénégal</p>
+          <p className="flex items-center gap-1 text-caption text-ink-secondary">
+            <MapPin size={14} strokeWidth={1.75} aria-hidden /> {region}, Sénégal
+          </p>
           <h1 className="text-title1">
-            {t('catalog.hello')} {me.data?.firstName ?? ''} 👋
+            {t('catalog.hello')} {me.data?.firstName ?? ''}
           </h1>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             aria-label={t('common.listen')}
-            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
           >
-            🔊
+            <Volume2 size={20} strokeWidth={1.75} aria-hidden />
           </button>
           <button
             type="button"
@@ -105,7 +108,7 @@ export function CatalogScreen() {
             onClick={() => void navigate({ to: '/favorites' })}
             className="relative flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface shadow-card"
           >
-            ❤️
+            <Heart size={20} strokeWidth={1.75} aria-hidden />
           </button>
           <BellButton />
         </div>
@@ -117,7 +120,8 @@ export function CatalogScreen() {
           onClick={() => void navigate({ to: '/search' })}
           className="flex h-12 flex-1 items-center gap-2 rounded-card bg-surface px-4 text-body text-ink-secondary shadow-card"
         >
-          🔍 <span className="truncate">{filters.q || t('catalog.searchPlaceholder')}</span>
+          <Search size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />{' '}
+          <span className="truncate">{filters.q || t('catalog.searchPlaceholder')}</span>
         </button>
         <button
           type="button"
@@ -125,7 +129,7 @@ export function CatalogScreen() {
           onClick={() => void navigate({ to: '/search' })}
           className="relative flex h-12 w-12 items-center justify-center rounded-card bg-primary text-white"
         >
-          ☰
+          <SlidersHorizontal size={20} strokeWidth={1.75} aria-hidden />
           {nFilters ? (
             <span className="absolute -right-1 -top-1 min-w-[18px] rounded-pill bg-gold px-1 text-center text-[10px] font-bold leading-[18px] text-ink">
               {nFilters}
@@ -187,9 +191,12 @@ export function CatalogScreen() {
           </p>
         ) : items.length === 0 && !pages.isPending ? (
           <div className="mt-8 text-center text-ink-secondary">
-            <p className="text-4xl" aria-hidden>
-              🧺
-            </p>
+            <SearchX
+              size={40}
+              strokeWidth={1.5}
+              className="mx-auto text-ink-secondary"
+              aria-hidden
+            />
             <p className="mt-2 text-body">{t('catalog.empty')}</p>
             {nFilters || filters.q ? (
               <button

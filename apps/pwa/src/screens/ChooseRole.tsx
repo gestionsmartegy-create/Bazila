@@ -1,10 +1,16 @@
+import { ShoppingCart, Sprout, Store, Volume2 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { OnboardingRole } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
-const ICONS: Record<OnboardingRole, string> = { producteur: '🌾', acheteur: '🛒', franchise: '🏪' };
+const ICONS: Record<OnboardingRole, LucideIcon> = {
+  producteur: Sprout,
+  acheteur: ShoppingCart,
+  franchise: Store,
+};
 
 /** US-ONB-002 · Choix du profil : trois cartes radio, CTA désactivé tant que rien n'est choisi. */
 export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) => void }) {
@@ -22,9 +28,9 @@ export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) 
         <button
           type="button"
           aria-label={t('common.listen')}
-          className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+          className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
         >
-          🔊
+          <Volume2 size={20} strokeWidth={1.75} aria-hidden />
         </button>
       </header>
 
@@ -32,6 +38,7 @@ export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) 
         <legend className="sr-only">{t('onboarding.whoAreYou')}</legend>
         {OnboardingRole.options.map((r) => {
           const selected = role === r;
+          const Icon = ICONS[r];
           return (
             <label
               key={r}
@@ -47,9 +54,7 @@ export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) 
                 checked={selected}
                 onChange={() => setRole(r)}
               />
-              <span className="text-[32px]" aria-hidden>
-                {ICONS[r]}
-              </span>
+              <Icon size={32} strokeWidth={1.5} className="shrink-0 text-primary" aria-hidden />
               <span className="flex-1">
                 <span className="block text-title2">{t(`onboarding.roles.${r}.title`)}</span>
                 <span className="block text-body text-ink-secondary">

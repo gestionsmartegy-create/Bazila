@@ -1,3 +1,4 @@
+import { Check, Map, MapPin } from 'lucide-react';
 import { nearestRegion, Region, SENEGAL_REGIONS } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -71,16 +72,14 @@ export function FarmScreen() {
     <main className="flex h-full flex-col overflow-y-auto bg-surface px-page safe-top safe-bottom">
       <ScreenHeader title={t('farm.title')} onBack={() => void navigate({ to: '/profile' })} />
       <div className="mt-4 flex h-36 flex-col items-center justify-center rounded-card bg-primary-soft text-center">
-        <span className="text-4xl" aria-hidden>
-          🗺️
-        </span>
+        <Map size={40} strokeWidth={1.5} className="text-primary-dark" aria-hidden />
         <p className="mt-1 text-body font-semibold text-primary-dark">
           {regionInfo ? `${commune ? commune + ', ' : ''}${regionInfo.name}` : t('farm.noLocation')}
         </p>
       </div>
       <Button
         variant="secondary"
-        icon="📍"
+        icon={<MapPin size={18} strokeWidth={2} />}
         className="mt-3"
         loading={gps === 'loading'}
         onClick={locate}
@@ -171,7 +170,12 @@ export function FarmScreen() {
         </div>
       </div>
       <div className="mt-auto pt-5">
-        <Button icon="✓" loading={save.isPending} disabled={!region} onClick={() => save.mutate()}>
+        <Button
+          icon={<Check size={18} strokeWidth={2} />}
+          loading={save.isPending}
+          disabled={!region}
+          onClick={() => save.mutate()}
+        >
           {t('farm.save')}
         </Button>
       </div>

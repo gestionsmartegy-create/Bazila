@@ -1,3 +1,12 @@
+import {
+  Camera,
+  Check,
+  Package,
+  PackageCheck,
+  ShoppingBag,
+  TriangleAlert,
+  Truck,
+} from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -80,7 +89,7 @@ export function FranchiseOrdersScreen() {
           />
           <Button
             className="!w-auto"
-            icon="✓"
+            icon={<Check size={18} strokeWidth={2} />}
             disabled={code.trim().length < 4}
             loading={pickup.isPending}
             onClick={() => pickup.mutate()}
@@ -91,10 +100,10 @@ export function FranchiseOrdersScreen() {
             <button
               type="button"
               aria-label={t('scan.title')}
-              className="h-12 w-12 shrink-0 rounded-button bg-ink text-xl text-white"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-ink text-white"
               onClick={() => setScanning(true)}
             >
-              📷
+              <Camera size={20} strokeWidth={1.75} aria-hidden />
             </button>
           ) : null}
         </div>
@@ -119,9 +128,11 @@ export function FranchiseOrdersScreen() {
                 className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-primary-soft text-2xl"
                 aria-hidden
               >
-                {o.items[0]
-                  ? emojiFor({ name: o.items[0].productName, category: o.items[0].category })
-                  : '🛍️'}
+                {o.items[0] ? (
+                  emojiFor({ name: o.items[0].productName, category: o.items[0].category })
+                ) : (
+                  <ShoppingBag size={22} strokeWidth={1.75} className="text-primary" />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-body font-bold">{o.buyer.name}</p>
@@ -131,20 +142,38 @@ export function FranchiseOrdersScreen() {
                   {formatFcfa(o.totalFcfa)}
                 </p>
                 <p
-                  className={`mt-1 text-caption font-semibold ${o.status === 'ready_for_pickup' ? 'text-primary' : o.status === 'in_transit' ? 'text-gold' : 'text-ink-secondary'}`}
+                  className={`mt-1 flex flex-wrap items-center gap-1 text-caption font-semibold ${o.status === 'ready_for_pickup' ? 'text-primary' : o.status === 'in_transit' ? 'text-gold' : 'text-ink-secondary'}`}
                 >
-                  {o.status === 'in_transit'
-                    ? `🚚 ${t('forders.enRoute')}`
-                    : o.status === 'ready_for_pickup'
-                      ? `✓ ${t('forders.ready')}${o.readyAt ? ` · ${t('forders.waitingSince', { t: timeOf(o.readyAt) })}` : ''}${o.overdue ? ` · ⚠️ ${t('forders.overdue')}` : ''}`
-                      : `📦 ${t('forders.producerSide')}`}
+                  {o.status === 'in_transit' ? (
+                    <>
+                      <Truck size={14} strokeWidth={1.75} aria-hidden />
+                      {t('forders.enRoute')}
+                    </>
+                  ) : o.status === 'ready_for_pickup' ? (
+                    <>
+                      <Check size={14} strokeWidth={1.75} aria-hidden />
+                      {`${t('forders.ready')}${o.readyAt ? ` · ${t('forders.waitingSince', { t: timeOf(o.readyAt) })}` : ''}`}
+                      {o.overdue ? (
+                        <>
+                          {' · '}
+                          <TriangleAlert size={14} strokeWidth={1.75} aria-hidden />
+                          {t('forders.overdue')}
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <Package size={14} strokeWidth={1.75} aria-hidden />
+                      {t('forders.producerSide')}
+                    </>
+                  )}
                 </p>
               </div>
             </div>
             {o.status === 'in_transit' ? (
               <Button
                 className="mt-3"
-                icon="📥"
+                icon={<PackageCheck size={18} strokeWidth={2} />}
                 loading={ready.isPending}
                 onClick={() => ready.mutate(o.id)}
               >
@@ -175,8 +204,9 @@ export function FranchiseOrdersScreen() {
                 <span>
                   {o.buyer.name} · {o.reference}
                 </span>
-                <span>
-                  ✓ {o.deliveredAt ? `${relativeDate(o.deliveredAt)} ${timeOf(o.deliveredAt)}` : ''}
+                <span className="flex items-center gap-1">
+                  <Check size={14} strokeWidth={1.75} aria-hidden />
+                  {o.deliveredAt ? `${relativeDate(o.deliveredAt)} ${timeOf(o.deliveredAt)}` : ''}
                 </span>
               </li>
             ))}

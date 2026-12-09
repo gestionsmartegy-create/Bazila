@@ -1,3 +1,4 @@
+import { Camera, Check, RotateCw, Sprout, TriangleAlert } from 'lucide-react';
 import { Button } from '@bazila/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -131,15 +132,18 @@ export function KycStep({
           <ul className="mt-4 flex flex-col gap-3">
             {tips.map((tip) => (
               <li key={tip} className="flex gap-3 text-body">
-                <span className="text-primary" aria-hidden>
-                  ✓
-                </span>
+                <Check
+                  size={16}
+                  strokeWidth={2.5}
+                  className="mt-1 shrink-0 text-primary"
+                  aria-hidden
+                />
                 <span>{tip}</span>
               </li>
             ))}
           </ul>
           <div className="mt-auto flex flex-col gap-2 pt-6">
-            <Button icon="📷" onClick={() => setPhase('camera')}>
+            <Button icon={<Camera size={18} strokeWidth={2} />} onClick={() => setPhase('camera')}>
               {t('kyc.openCamera')}
             </Button>
             <Button variant="ghost" onClick={() => galleryInput.current?.click()}>
@@ -163,7 +167,15 @@ export function KycStep({
           {warnings.length ? (
             <div className="mt-4 rounded-card bg-gold-soft px-4 py-3 text-body" role="status">
               {warnings.map((w) => (
-                <p key={w}>⚠️ {t(`kyc.review.${w}`)}</p>
+                <p key={w} className="flex items-start gap-2">
+                  <TriangleAlert
+                    size={16}
+                    strokeWidth={1.75}
+                    className="mt-1 shrink-0"
+                    aria-hidden
+                  />
+                  {t(`kyc.review.${w}`)}
+                </p>
               ))}
             </div>
           ) : null}
@@ -176,7 +188,17 @@ export function KycStep({
             </p>
           ) : null}
           <div className="mt-auto flex flex-col gap-2 pt-6">
-            <Button icon={failed ? '↻' : '✓'} loading={sending} onClick={() => void send()}>
+            <Button
+              icon={
+                failed ? (
+                  <RotateCw size={18} strokeWidth={2} />
+                ) : (
+                  <Check size={18} strokeWidth={2} />
+                )
+              }
+              loading={sending}
+              onClick={() => void send()}
+            >
               {failed ? t('kyc.review.retry') : t('kyc.review.use')}
             </Button>
             <Button variant="secondary" disabled={sending} onClick={() => setPhase('camera')}>
@@ -208,7 +230,8 @@ export function KycStep({
 /** Pictogramme de l'étape : carte recto, carte verso, visage + carte, champ. */
 function StepIllustration({ step }: { step: KycStepDef }) {
   const stroke = '#0B6B3A';
-  if (step.type === 'farm') return <span className="text-6xl">🌾</span>;
+  if (step.type === 'farm')
+    return <Sprout size={64} strokeWidth={1.5} color={stroke} aria-hidden />;
   if (step.type === 'selfie')
     return (
       <svg viewBox="0 0 120 90" className="h-32" aria-hidden>

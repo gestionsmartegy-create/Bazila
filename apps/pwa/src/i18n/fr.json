@@ -353,7 +353,9 @@
     "deleteGrace": "Vous pourrez annuler en vous reconnectant pendant 30 jours. Passé ce délai, vos données personnelles sont effacées ; vos commandes et paiements sont conservés de façon anonyme pour les obligations comptables.",
     "deleteNow": "Supprimer mon compte",
     "cancelDeletion": "Annuler la suppression",
-    "deletionPending": "Suppression programmée. Vous pouvez l'annuler depuis Confidentialité & Sécurité."
+    "deletionPending": "Suppression programmée. Vous pouvez l'annuler depuis Confidentialité & Sécurité.",
+    "blocked": "Utilisateurs bloqués",
+    "blockedHint": "Annonces masquées pour vous"
   },
   "tabs": {
     "home": "Accueil",
@@ -419,7 +421,9 @@
     "added": "{{q}} kg de {{name}} ajoutés au panier",
     "promo": "Promotion {{pct}}",
     "promoUntil": "Prix bradé jusqu'au {{date}}",
-    "harvested": "Récolté le {{date}}"
+    "harvested": "Récolté le {{date}}",
+    "more": "Plus d’options",
+    "blockedBanner": "Vous avez bloqué ce producteur. Ses annonces n’apparaissent plus pour vous."
   },
   "favorites": {
     "title": "Mes favoris",
@@ -1454,5 +1458,31 @@
     "confirmError": "Confirmation impossible pour le moment.",
     "downloadReceipt": "Télécharger le reçu (PDF)",
     "receiptError": "Impossible de télécharger le reçu."
+  },
+  "moderation": {
+    "report": "Signaler l’annonce",
+    "reportHint": "L’équipe Bazila examine chaque signalement sous 24 h.",
+    "block": "Bloquer {{name}}",
+    "blockHint": "Vous ne verrez plus ses annonces.",
+    "unblock": "Débloquer",
+    "reportTitle": "Pourquoi signalez-vous cette annonce ?",
+    "reasons": {
+      "scam": "Arnaque ou fraude",
+      "misleading": "Annonce trompeuse (produit, prix, photo)",
+      "prohibited": "Produit interdit ou dangereux",
+      "inappropriate": "Contenu choquant ou inapproprié",
+      "harassment": "Harcèlement ou comportement abusif",
+      "other": "Autre"
+    },
+    "details": "Précisions (facultatif)",
+    "send": "Envoyer le signalement",
+    "sent": "Signalement envoyé (référence {{ref}}). Merci.",
+    "blocked": "{{name}} est bloqué.",
+    "unblocked": "{{name}} est débloqué.",
+    "error": "Action impossible pour le moment. Réessayez.",
+    "blockedTitle": "Utilisateurs bloqués",
+    "blockedHint": "{{n}} utilisateur(s)",
+    "blockedEmpty": "Vous n’avez bloqué personne. Pour bloquer un producteur, ouvrez une de ses annonces puis le menu en haut à droite.",
+    "blockedSince": "Bloqué le {{date}}"
   }
 }

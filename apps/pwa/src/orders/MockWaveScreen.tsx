@@ -33,7 +33,7 @@ export function MockWaveScreen() {
         {t('mockwave.badge')}
       </p>
       <p className="mx-auto mt-8 flex h-16 w-16 items-center justify-center text-6xl" aria-hidden>
-        <BrandMark method={p?.method} />
+        <BrandMark method={p?.method} plain iconSize={40} />
       </p>
       <h1 className="mt-3 text-title1">{t('mockwave.title', { name: brand.label })}</h1>
       {p ? (

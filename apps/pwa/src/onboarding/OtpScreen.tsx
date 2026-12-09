@@ -1,3 +1,4 @@
+import { ArrowLeft, Check, MessageSquare, Volume2 } from 'lucide-react';
 import { maskPhone } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
@@ -122,24 +123,22 @@ export function OtpScreen() {
           type="button"
           aria-label={t('common.back')}
           onClick={() => void navigate({ to: '/onboarding/phone' })}
-          className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-bg text-xl"
+          className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-bg"
         >
-          ←
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden />
         </button>
         <h1 className="text-title1">{t('otp.title')}</h1>
         <button
           type="button"
           aria-label={t('common.listen')}
-          className="ml-auto flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+          className="ml-auto flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
         >
-          🔊
+          <Volume2 size={20} strokeWidth={1.75} aria-hidden />
         </button>
       </header>
 
       <section className="mt-8 text-center">
-        <div className="text-[56px] leading-none" aria-hidden>
-          💬
-        </div>
+        <MessageSquare size={40} strokeWidth={1.5} className="mx-auto text-primary" aria-hidden />
         <h2 className="mt-4 text-title2">{t('otp.heading')}</h2>
         <p className="mt-1 text-body text-ink-secondary">
           {t('otp.subtitle')}{' '}
@@ -211,7 +210,7 @@ export function OtpScreen() {
 
       <div className="mt-auto pt-5">
         <Button
-          icon="✓"
+          icon={<Check size={18} strokeWidth={2} />}
           disabled={code.length !== LENGTH || locked}
           loading={verify.isPending}
           onClick={() => submit(code)}

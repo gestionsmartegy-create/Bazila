@@ -2,6 +2,7 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
+import { Check, Package, SendHorizontal, ShoppingCart, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -72,7 +73,11 @@ export function BuyerOfferScreen() {
             className="flex h-12 w-12 items-center justify-center rounded-button bg-primary-soft text-2xl"
             aria-hidden
           >
-            {o.product ? emojiFor(o.product) : '📦'}
+            {o.product ? (
+              emojiFor(o.product)
+            ) : (
+              <Package size={22} strokeWidth={1.75} className="text-primary" />
+            )}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-body font-bold">{o.product?.name}</p>
@@ -107,7 +112,7 @@ export function BuyerOfferScreen() {
               <div className="flex gap-2">
                 <Button
                   variant="secondary"
-                  icon="✓"
+                  icon={<Check size={18} strokeWidth={2} />}
                   className="flex-1 !bg-primary-soft !text-primary-dark"
                   loading={accept.isPending}
                   onClick={() => accept.mutate()}
@@ -116,7 +121,7 @@ export function BuyerOfferScreen() {
                 </Button>
                 <Button
                   variant="destructive"
-                  icon="✕"
+                  icon={<X size={18} strokeWidth={2} />}
                   className="flex-1"
                   loading={cancel.isPending}
                   onClick={() => cancel.mutate()}
@@ -135,9 +140,9 @@ export function BuyerOfferScreen() {
                   aria-label={t('offer.send')}
                   disabled={counter.isPending || price === null || price === o.currentPricePerKg}
                   onClick={() => price !== null && counter.mutate(price)}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill bg-primary text-xl text-white disabled:bg-primary-muted"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill bg-primary text-white disabled:bg-primary-muted"
                 >
-                  ➤
+                  <SendHorizontal size={20} strokeWidth={1.75} aria-hidden />
                 </button>
               </div>
             </>
@@ -157,7 +162,10 @@ export function BuyerOfferScreen() {
         </div>
       ) : o.status === 'accepted' ? (
         <div className="border-t border-black/5 bg-surface px-page pt-3 safe-bottom">
-          <Button icon="🛒" onClick={() => void navigate({ to: '/cart' })}>
+          <Button
+            icon={<ShoppingCart size={18} strokeWidth={2} />}
+            onClick={() => void navigate({ to: '/cart' })}
+          >
             {t('offer.goToCart')}
           </Button>
         </div>

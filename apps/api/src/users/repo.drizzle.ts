@@ -19,6 +19,7 @@ import {
   staffPermissions,
   userRoles,
   users,
+  userBlocks,
 } from '../db/schema.js';
 import { anonymousFields, DELETED_PHONE_PREFIX } from './repo.js';
 import type { CreateUserInput, KycDocument, ProfilePatch, UserRecord, UsersRepo } from './repo.js';
@@ -206,6 +207,9 @@ export class DrizzleUsersRepo implements UsersRepo {
       ])
         await tx.delete(t).where(eq(t.userId, id));
       await tx.delete(offers).where(or(eq(offers.buyerId, id), eq(offers.producerId, id)));
+      await tx
+        .delete(userBlocks)
+        .where(or(eq(userBlocks.blockerId, id), eq(userBlocks.blockedId, id)));
       await tx
         .update(products)
         .set({ status: 'archived', updatedAt: now })

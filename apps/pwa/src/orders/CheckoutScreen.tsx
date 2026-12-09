@@ -11,6 +11,7 @@ import { getCart } from '../lib/cart-api.js';
 import { checkout } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { getPublicSettings } from '../lib/session-api.js';
+import { Check } from 'lucide-react';
 import { BrandMark } from './BrandMark.js';
 import { brandOf } from './payment-brand.js';
 
@@ -116,7 +117,7 @@ export function CheckoutScreen() {
                   className={`flex h-6 w-6 items-center justify-center rounded-pill border-2 ${selected ? 'border-info bg-info text-white' : 'border-black/15'}`}
                   aria-hidden
                 >
-                  {selected ? '✓' : ''}
+                  {selected ? <Check size={14} strokeWidth={2.5} /> : null}
                 </span>
               </button>
             </li>

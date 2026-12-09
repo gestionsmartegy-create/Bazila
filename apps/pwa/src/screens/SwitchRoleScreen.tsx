@@ -1,3 +1,12 @@
+import {
+  ArrowLeftRight,
+  BriefcaseBusiness,
+  Shield,
+  ShoppingCart,
+  Sprout,
+  Store,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { Role } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,33 +18,33 @@ import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { addRole, getFranchiseRequest, requestFranchise } from '../lib/session-api.js';
 import { getMe } from '../lib/users-api.js';
 
-const META: Record<string, { emoji: string; label: string; verb: string; desc: string }> = {
+const META: Record<string, { icon: LucideIcon; label: string; verb: string; desc: string }> = {
   producteur: {
-    emoji: '🌾',
+    icon: Sprout,
     label: 'Producteur',
     verb: 'Je vends',
     desc: 'Publiez vos produits, recevez des offres et gérez vos ventes.',
   },
   acheteur: {
-    emoji: '🛒',
+    icon: ShoppingCart,
     label: 'Acheteur',
     verb: "J'achète",
     desc: 'Parcourez le catalogue, commandez et négociez en gros.',
   },
   franchise: {
-    emoji: '🏪',
+    icon: Store,
     label: 'Franchisé',
     verb: 'Je gère un kiosque',
     desc: 'Click & Collect, stock et rapports de votre kiosque.',
   },
   admin: {
-    emoji: '🛡️',
+    icon: Shield,
     label: 'Admin',
     verb: "J'administre",
     desc: 'Validation KYC, utilisateurs, paramètres de la plateforme.',
   },
   agent: {
-    emoji: '🧑🏾‍💼',
+    icon: BriefcaseBusiness,
     label: 'Agent',
     verb: 'Je suis agent terrain',
     desc: 'Accompagnement des producteurs et des kiosques.',
@@ -86,6 +95,7 @@ export function SwitchRoleScreen() {
       <div className="mt-4 grid grid-cols-2 gap-cardgap">
         {(['producteur', 'acheteur'] as const).map((r) => {
           const on = active === r;
+          const Icon = META[r]!.icon;
           return (
             <button
               key={r}
@@ -94,9 +104,7 @@ export function SwitchRoleScreen() {
               className={`flex flex-col items-start gap-1 rounded-card border-2 px-4 py-4 text-left ${on ? 'border-primary bg-primary-soft' : 'border-transparent bg-bg'}`}
               aria-pressed={on}
             >
-              <span className="text-3xl" aria-hidden>
-                {META[r]!.emoji}
-              </span>
+              <Icon size={28} strokeWidth={1.5} className="text-primary" aria-hidden />
               <span className="text-title2">{META[r]!.label}</span>
               <span className="text-caption text-ink-secondary">{META[r]!.verb}</span>
             </button>
@@ -115,9 +123,7 @@ export function SwitchRoleScreen() {
 
       {!roles.includes('franchise') ? (
         <section className="mt-5 flex items-center gap-3 rounded-card bg-bg px-4 py-4">
-          <span className="text-3xl" aria-hidden>
-            🏪
-          </span>
+          <Store size={28} strokeWidth={1.5} className="shrink-0 text-ink-secondary" aria-hidden />
           <div className="flex-1">
             <p className="text-body font-bold">{t('role.becomeFranchise')}</p>
             <p className="text-caption text-ink-secondary">
@@ -143,7 +149,11 @@ export function SwitchRoleScreen() {
 
       <div className="mt-auto pt-5">
         {other ? (
-          <Button icon="⇄" loading={switchTo.isPending} onClick={() => switchTo.mutate(other)}>
+          <Button
+            icon={<ArrowLeftRight size={18} strokeWidth={2} />}
+            loading={switchTo.isPending}
+            onClick={() => switchTo.mutate(other)}
+          >
             {t('role.switchTo', { role: META[other]!.label })}
           </Button>
         ) : null}

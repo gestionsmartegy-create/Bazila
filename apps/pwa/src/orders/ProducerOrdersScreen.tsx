@@ -1,3 +1,4 @@
+import { Check, Coins, Package, Pause, ShoppingBasket, Store, Truck } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -100,9 +101,11 @@ export function ProducerOrdersScreen() {
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-primary-soft text-2xl"
             aria-hidden
           >
-            {o.items[0]
-              ? emojiFor({ name: o.items[0].productName, category: o.items[0].category })
-              : '📦'}
+            {o.items[0] ? (
+              emojiFor({ name: o.items[0].productName, category: o.items[0].category })
+            ) : (
+              <Package size={22} strokeWidth={1.75} className="text-primary" />
+            )}
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex items-center justify-between gap-2 text-body font-bold">
@@ -114,10 +117,18 @@ export function ProducerOrdersScreen() {
             <p className="text-caption text-ink-secondary">
               {o.buyer.name} · #{o.reference} · {relativeDate(o.createdAt)} {timeOf(o.createdAt)}
             </p>
-            <p className="text-caption text-ink-secondary">
-              {o.mode === 'delivery'
-                ? `🚚 ${t('porders.delivery')} · ${o.address?.line ?? ''}`
-                : `🏪 ${t('porders.pickup')} · ${o.kiosk?.name ?? ''}`}
+            <p className="flex items-center gap-1 text-caption text-ink-secondary">
+              {o.mode === 'delivery' ? (
+                <>
+                  <Truck size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  {`${t('porders.delivery')} · ${o.address?.line ?? ''}`}
+                </>
+              ) : (
+                <>
+                  <Store size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  {`${t('porders.pickup')} · ${o.kiosk?.name ?? ''}`}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -132,7 +143,7 @@ export function ProducerOrdersScreen() {
           ) : o.status === 'confirmed' ? (
             <Button
               className="!w-auto !min-h-0 !px-4 !py-2 !text-caption"
-              icon="📦"
+              icon={<Package size={18} strokeWidth={2} />}
               loading={act.isPending}
               onClick={() => act.mutate({ id: o.id, status: 'preparing' })}
             >
@@ -141,7 +152,7 @@ export function ProducerOrdersScreen() {
           ) : o.status === 'preparing' ? (
             <Button
               className="!w-auto !min-h-0 !px-4 !py-2 !text-caption"
-              icon="🚚"
+              icon={<Truck size={18} strokeWidth={2} />}
               onClick={() => setShipping(shipping === o.id ? null : o.id)}
             >
               {o.mode === 'delivery' ? t('porders.ship') : t('porders.sendToKiosk')}
@@ -149,7 +160,7 @@ export function ProducerOrdersScreen() {
           ) : o.status === 'in_transit' && o.mode === 'delivery' ? (
             <Button
               className="!w-auto !min-h-0 !px-4 !py-2 !text-caption"
-              icon="✓"
+              icon={<Check size={18} strokeWidth={2} />}
               loading={act.isPending}
               onClick={() => act.mutate({ id: o.id, status: 'delivered' })}
             >
@@ -160,8 +171,9 @@ export function ProducerOrdersScreen() {
           ) : null}
         </div>
         {o.cancelRequest ? (
-          <p className="mt-3 rounded-card bg-destructive-soft px-3 py-2 text-caption text-destructive">
-            ⏸️ {t('porders.cancelPendingHint')}
+          <p className="mt-3 flex items-start gap-1.5 rounded-card bg-destructive-soft px-3 py-2 text-caption text-destructive">
+            <Pause size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+            {t('porders.cancelPendingHint')}
           </p>
         ) : null}
         {shipping === o.id && !o.cancelRequest ? (
@@ -193,7 +205,7 @@ export function ProducerOrdersScreen() {
             )}
             <Button
               className="mt-3"
-              icon="🚚"
+              icon={<Truck size={18} strokeWidth={2} />}
               loading={act.isPending}
               onClick={() =>
                 act.mutate({
@@ -245,18 +257,17 @@ export function ProducerOrdersScreen() {
         right={
           <button
             type="button"
-            className="text-caption font-bold text-primary"
+            className="flex items-center gap-1 text-caption font-bold text-primary"
             onClick={() => void navigate({ to: '/producer/revenue' })}
           >
-            💰 {t('revenue.title')}
+            <Coins size={16} strokeWidth={1.75} aria-hidden />
+            {t('revenue.title')}
           </button>
         }
       />
       {q.data && items.length === 0 ? (
         <div className="mt-16 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🧺
-          </p>
+          <ShoppingBasket size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('porders.empty')}</p>
         </div>
       ) : (

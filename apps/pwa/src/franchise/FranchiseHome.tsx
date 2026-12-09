@@ -1,3 +1,4 @@
+import { Award, Receipt, TrendingUp, Volume2 } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -52,9 +53,9 @@ export function FranchiseHome() {
           <button
             type="button"
             aria-label={t('common.listen')}
-            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+            className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
           >
-            🔊
+            <Volume2 size={20} strokeWidth={1.75} aria-hidden />
           </button>
           <BellButton />
         </div>
@@ -124,32 +125,34 @@ export function FranchiseHome() {
         {alerts.length ? (
           <ul className="mt-2 flex flex-col gap-2">
             {alerts.map((s) => (
-              <li key={s.key} className="flex items-center gap-3 rounded-card bg-bg px-3 py-2">
-                <span className="text-xl" aria-hidden>
-                  {emojiFor({ name: s.productName, category: s.category })}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 text-body font-semibold">
+              <li key={s.key} className="rounded-card bg-bg px-3 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-xl" aria-hidden>
+                    {emojiFor({ name: s.productName, category: s.category })}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-body font-semibold">
                     {s.productName}
-                    <span
-                      className={`rounded-pill px-2 py-0.5 text-[10px] font-bold ${LEVEL_BADGE[s.level]}`}
-                    >
-                      {LEVEL_LABEL[s.level]}
-                    </span>
                   </span>
-                  <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-pill bg-black/10">
-                    <span
-                      className={`block h-full rounded-pill ${LEVEL_CLASS[s.level]}`}
-                      style={{
-                        width: `${Math.min(100, Math.round((s.stockKg / Math.max(1, s.capacityKg)) * 100))}%`,
-                      }}
-                    />
+                  <span
+                    className={`shrink-0 rounded-pill px-2 py-0.5 text-[10px] font-bold ${LEVEL_BADGE[s.level]}`}
+                  >
+                    {LEVEL_LABEL[s.level]}
                   </span>
+                  <span className="shrink-0 text-caption font-bold tabular-nums">
+                    {s.stockKg} kg
+                  </span>
+                </div>
+                <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-pill bg-black/10">
+                  <span
+                    className={`block h-full rounded-pill ${LEVEL_CLASS[s.level]}`}
+                    style={{
+                      width: `${Math.min(100, Math.round((s.stockKg / Math.max(1, s.capacityKg)) * 100))}%`,
+                    }}
+                  />
                 </span>
-                <span className="text-caption font-bold tabular-nums">{s.stockKg} kg</span>
                 <button
                   type="button"
-                  className="rounded-pill bg-destructive-soft px-3 py-1.5 text-caption font-bold text-destructive"
+                  className="mt-2 text-caption font-bold text-destructive"
                   onClick={() => void navigate({ to: '/franchise/stock' })}
                 >
                   {t('fstock.order')}
@@ -166,7 +169,8 @@ export function FranchiseHome() {
         onClick={() => void navigate({ to: '/franchise/sale' })}
         className="mt-3 flex min-h-cta w-full items-center justify-center gap-2 rounded-button bg-primary text-body font-bold text-white"
       >
-        🧾 {t('fhome.newSale')}
+        <Receipt size={20} strokeWidth={2} aria-hidden />
+        {t('fhome.newSale')}
       </button>
 
       <div className="mt-4 grid grid-cols-2 gap-cardgap pb-4">
@@ -175,9 +179,7 @@ export function FranchiseHome() {
           onClick={() => void navigate({ to: '/market' })}
           className="flex items-center gap-2 rounded-card bg-surface px-3 py-3 text-left shadow-card"
         >
-          <span className="text-xl" aria-hidden>
-            📈
-          </span>
+          <TrendingUp size={20} strokeWidth={1.75} className="text-ink-secondary" aria-hidden />
           <span className="text-caption font-bold">{t('market.title')}</span>
         </button>
         <button
@@ -185,9 +187,7 @@ export function FranchiseHome() {
           onClick={() => void navigate({ to: '/franchise/label' })}
           className="flex items-center gap-2 rounded-card bg-gold-soft px-3 py-3 text-left shadow-card"
         >
-          <span className="text-xl" aria-hidden>
-            🏅
-          </span>
+          <Award size={20} strokeWidth={1.75} className="text-gold" aria-hidden />
           <span className="text-caption font-bold">
             {t('flabel.title')}
             {label.data ? (

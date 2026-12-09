@@ -1,4 +1,5 @@
 import type { FulfilmentMode, OrderStatus, PaymentMethod, ProductCategory } from '@bazila/shared';
+import { Check, Hourglass, Package, Store, Truck, X, type LucideIcon } from 'lucide-react';
 import { api, ApiError, base } from './api.js';
 import type { KioskDto } from './cart-api.js';
 import { nativeDeviceToken } from './platform.js';
@@ -211,15 +212,15 @@ export const STATUS_BADGE: Record<OrderStatus, string> = {
   cancelled: 'bg-destructive-soft text-destructive',
   disputed: 'bg-destructive-soft text-destructive',
 };
-export const STATUS_ICON: Partial<Record<OrderStatus, string>> = {
-  in_transit: '🚚',
-  delivered: '✓',
-  picked_up: '✓',
-  cancelled: '✗',
-  ready_for_pickup: '🏪',
-  preparing: '📦',
-  confirmed: '✓',
-  pending_payment: '⏳',
+export const STATUS_ICON: Partial<Record<OrderStatus, LucideIcon>> = {
+  in_transit: Truck,
+  delivered: Check,
+  picked_up: Check,
+  cancelled: X,
+  ready_for_pickup: Store,
+  preparing: Package,
+  confirmed: Check,
+  pending_payment: Hourglass,
 };
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
   wave: 'Wave',

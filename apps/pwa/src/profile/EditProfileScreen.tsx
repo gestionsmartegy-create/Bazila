@@ -1,3 +1,4 @@
+import { Camera, UserRound } from 'lucide-react';
 import { LANGUAGE_LABELS, Language } from '@bazila/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -100,18 +101,18 @@ export function EditProfileScreen() {
           type="button"
           onClick={() => fileRef.current?.click()}
           aria-label={t('profile.photoCta')}
-          className="relative h-24 w-24 overflow-hidden rounded-pill bg-primary-soft text-4xl"
+          className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-pill bg-primary-soft"
         >
           {src ? (
             <img src={src} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span aria-hidden>👤</span>
+            <UserRound size={40} strokeWidth={1.5} className="text-primary" aria-hidden />
           )}
           <span
             className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-pill bg-primary text-white"
             aria-hidden
           >
-            📷
+            <Camera size={16} strokeWidth={2} />
           </span>
         </button>
         <input

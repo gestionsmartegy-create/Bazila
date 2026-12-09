@@ -1,6 +1,7 @@
 import { formatFcfa } from '@bazila/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { emojiFor } from '../lib/catalog-api.js';
 import { getMyOffers, STATUS_LABEL } from '../lib/offers-api.js';
@@ -31,7 +32,11 @@ export function BuyerOffersList() {
                 className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-primary-soft text-2xl"
                 aria-hidden
               >
-                {o.product ? emojiFor(o.product) : '📦'}
+                {o.product ? (
+                  emojiFor(o.product)
+                ) : (
+                  <Package size={22} strokeWidth={1.75} className="text-primary" />
+                )}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-bold">{o.product?.name}</span>

@@ -1,3 +1,4 @@
+import { Coins, Package, Share2, Star, Users, type LucideIcon } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -45,10 +46,11 @@ export function FranchiseReportScreen() {
         right={
           <button
             type="button"
-            className="rounded-pill bg-surface px-3 py-1.5 text-caption font-bold text-primary shadow-card"
+            className="flex items-center gap-1 rounded-pill bg-surface px-3 py-1.5 text-caption font-bold text-primary shadow-card"
             onClick={() => void share()}
           >
-            📤 {t('freport.share')}
+            <Share2 size={14} strokeWidth={1.75} aria-hidden />
+            {t('freport.share')}
           </button>
         }
       />
@@ -76,16 +78,16 @@ export function FranchiseReportScreen() {
         </button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-cardgap">
-        {[
-          ['📦', r?.ordersHandled ?? 0, t('freport.orders'), 'bg-primary-soft'],
-          ['💰', formatFcfa(r?.revenueFcfa ?? 0, false), t('freport.revenue'), 'bg-gold-soft'],
-          ['👥', r?.clientsServed ?? 0, t('freport.clients'), 'bg-info-soft'],
-          ['⭐', r?.ratingOfDay ?? '—', t('freport.rating'), 'bg-surface'],
-        ].map(([icon, v, label, cls]) => (
-          <div key={String(label)} className={`rounded-card px-4 py-3 ${cls} shadow-card`}>
-            <span className="text-xl" aria-hidden>
-              {icon}
-            </span>
+        {(
+          [
+            [Package, r?.ordersHandled ?? 0, t('freport.orders'), 'bg-primary-soft'],
+            [Coins, formatFcfa(r?.revenueFcfa ?? 0, false), t('freport.revenue'), 'bg-gold-soft'],
+            [Users, r?.clientsServed ?? 0, t('freport.clients'), 'bg-info-soft'],
+            [Star, r?.ratingOfDay ?? '—', t('freport.rating'), 'bg-surface'],
+          ] as [LucideIcon, string | number, string, string][]
+        ).map(([Icon, v, label, cls]) => (
+          <div key={label} className={`rounded-card px-4 py-3 ${cls} shadow-card`}>
+            <Icon size={20} strokeWidth={1.75} className="text-ink-secondary" aria-hidden />
             <p className="mt-1 text-title1 leading-none tabular-nums">{String(v)}</p>
             <p className="mt-1 text-caption text-ink-secondary">{label}</p>
           </div>
@@ -172,7 +174,11 @@ export function FranchiseReportScreen() {
         </section>
       ) : null}
       <div className="mt-3 pb-4">
-        <Button variant="secondary" icon="📤" onClick={() => void share()}>
+        <Button
+          variant="secondary"
+          icon={<Share2 size={18} strokeWidth={2} />}
+          onClick={() => void share()}
+        >
           {t('freport.shareLong')}
         </Button>
         <p className="mt-1 text-center text-caption text-ink-secondary">{t('freport.pdfSoon')}</p>

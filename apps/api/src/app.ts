@@ -33,6 +33,9 @@ import { MemoryKioskNetworkRepo, type KioskNetworkRepo } from './network/repo.js
 import { DrizzleKioskNetworkRepo } from './network/repo.drizzle.js';
 import { MemorySupportRepo, type SupportRepo } from './support/repo.js';
 import { publicContactRoutes } from './routes/public-contact.js';
+import { moderationRoutes } from './routes/moderation.js';
+import { MemoryBlocksRepo, type BlocksRepo } from './moderation/repo.js';
+import { DrizzleBlocksRepo } from './moderation/repo.drizzle.js';
 import { DrizzleSupportRepo } from './support/repo.drizzle.js';
 import { franchiseRoutes } from './routes/franchise.js';
 import { ordersRoutes } from './routes/orders.js';
@@ -131,6 +134,7 @@ export interface AppOptions {
   disputesRepo?: DisputesRepo;
   networkRepo?: KioskNetworkRepo;
   supportRepo?: SupportRepo;
+  blocksRepo?: BlocksRepo;
 }
 
 declare module 'fastify' {
@@ -171,6 +175,7 @@ export async function buildApp({
   disputesRepo,
   networkRepo,
   supportRepo,
+  blocksRepo,
 }: AppOptions) {
   const app = Fastify({
     logger:
@@ -311,9 +316,12 @@ export async function buildApp({
   await app.register(healthRoutes, { prefix: '/v1' });
   const catalog: CatalogRepo =
     catalogRepo ?? (db ? new DrizzleCatalogRepo(db) : new MemoryCatalogRepo());
+  const blocks: BlocksRepo =
+    blocksRepo ?? (db ? new DrizzleBlocksRepo(db) : new MemoryBlocksRepo());
   await app.register(catalogRoutes, {
     prefix: '/v1/catalog',
     catalog,
+    blocks,
     jwtSecret: env.JWT_SECRET,
     storage: objectStorage,
   });
@@ -629,6 +637,14 @@ export async function buildApp({
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(publicContactRoutes, { prefix: '/v1/public', support: supportStore, users });
+  await app.register(moderationRoutes, {
+    prefix: '/v1',
+    support: supportStore,
+    users,
+    catalog,
+    blocks,
+    jwtSecret: env.JWT_SECRET,
+  });
   await app.register(sessionRoutes, {
     prefix: '/v1/auth',
     users,

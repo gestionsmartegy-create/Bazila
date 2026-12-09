@@ -41,6 +41,8 @@ export interface ProductDetail extends ProductCard {
     yearsOnBazila: number;
     memberSince: string;
     avatarUrl: string | null;
+    /** L'utilisateur connecté a bloqué ce producteur. */
+    blockedByMe?: boolean;
   };
 }
 

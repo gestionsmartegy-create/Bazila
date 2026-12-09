@@ -1,3 +1,4 @@
+import { Banknote, Check, Receipt, Smartphone } from 'lucide-react';
 import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,7 @@ import { toast } from '../components/Toast.js';
 import { ApiError } from '../lib/api.js';
 import { emojiFor } from '../lib/catalog-api.js';
 import { createSale, getStock, type SaleResult } from '../lib/kiosk-api.js';
+import { brandOf } from '../orders/payment-brand.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 
 type Method = 'cash' | 'wave' | 'orange_money';
@@ -67,10 +69,10 @@ export function CounterSaleScreen() {
     return (
       <main className="flex h-full flex-col items-center justify-center bg-surface px-page text-center safe-top safe-bottom">
         <span
-          className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-5xl text-primary"
+          className="flex h-24 w-24 items-center justify-center rounded-pill bg-primary-soft text-primary"
           aria-hidden
         >
-          ✓
+          <Check size={44} strokeWidth={2} />
         </span>
         <h1 className="mt-5 text-title1">{t('fsale.done')}</h1>
         <p className="mt-1 text-display tabular-nums">{formatFcfa(done.totalFcfa)}</p>
@@ -86,7 +88,7 @@ export function CounterSaleScreen() {
         ) : null}
         <div className="mt-8 flex w-full flex-col gap-2">
           <Button
-            icon="🧾"
+            icon={<Receipt size={18} strokeWidth={2} />}
             onClick={() => {
               setDone(null);
               setLines({});
@@ -190,9 +192,22 @@ export function CounterSaleScreen() {
             onClick={() => setMethod(m)}
             className={`rounded-card border-2 px-2 py-3 text-center text-caption font-bold ${method === m ? 'border-primary bg-primary-soft' : 'border-transparent bg-bg'}`}
           >
-            <span className="block text-xl" aria-hidden>
-              {m === 'cash' ? '💵' : m === 'wave' ? '🌊' : '🟠'}
-            </span>
+            {m === 'cash' ? (
+              <Banknote
+                size={20}
+                strokeWidth={1.75}
+                className="mx-auto mb-1 block text-ink-secondary"
+                aria-hidden
+              />
+            ) : (
+              <Smartphone
+                size={20}
+                strokeWidth={1.75}
+                className="mx-auto mb-1 block"
+                style={{ color: brandOf(m).color }}
+                aria-hidden
+              />
+            )}
             {t(`fsale.method.${m}`)}
           </button>
         ))}
@@ -213,7 +228,7 @@ export function CounterSaleScreen() {
           <span>{formatFcfa(total)}</span>
         </div>
         <Button
-          icon="🧾"
+          icon={<Receipt size={18} strokeWidth={2} />}
           disabled={!chosen.length || chosen.some(([, l]) => !l.pricePerKg)}
           loading={sale.isPending}
           onClick={() => sale.mutate()}

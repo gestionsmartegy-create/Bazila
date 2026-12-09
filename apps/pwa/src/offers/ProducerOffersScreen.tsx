@@ -1,6 +1,7 @@
 import { formatFcfa } from '@bazila/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Bell, Handshake, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -57,7 +58,11 @@ export function ProducerOffersScreen() {
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-button bg-primary-soft text-2xl"
             aria-hidden
           >
-            {o.product ? emojiFor(o.product) : '📦'}
+            {o.product ? (
+              emojiFor(o.product)
+            ) : (
+              <Package size={22} strokeWidth={1.75} className="text-primary" />
+            )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-body font-bold">{o.product?.name}</span>
@@ -66,8 +71,8 @@ export function ProducerOffersScreen() {
             </span>
           </span>
           {o.isNew && active ? (
-            <span className="rounded-pill bg-gold-soft px-2.5 py-1 text-badge text-ink">
-              🔔 {t('offer.new')}
+            <span className="flex items-center gap-1 rounded-pill bg-gold-soft px-2.5 py-1 text-badge text-ink">
+              <Bell size={14} strokeWidth={1.75} aria-hidden /> {t('offer.new')}
             </span>
           ) : !active ? (
             <span className="rounded-pill bg-bg px-2.5 py-1 text-badge text-ink-secondary">
@@ -135,9 +140,7 @@ export function ProducerOffersScreen() {
       <ScreenHeader title={t('poffers.title')} />
       {d && d.open.length === 0 && d.closed.length === 0 ? (
         <div className="mt-16 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🤝
-          </p>
+          <Handshake size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('poffers.empty')}</p>
         </div>
       ) : (

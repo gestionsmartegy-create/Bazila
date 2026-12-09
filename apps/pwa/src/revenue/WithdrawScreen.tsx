@@ -2,6 +2,7 @@ import { formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { ArrowDownToLine, Check, IdCard, Landmark, Smartphone, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PinPad } from '../components/PinPad.js';
@@ -103,7 +104,12 @@ export function WithdrawScreen() {
           onClick={() => void navigate({ to: '/profile/kyc' })}
           className="mt-3 w-full rounded-card bg-gold-soft px-4 py-2.5 text-left text-caption text-ink"
         >
-          🪪{' '}
+          <IdCard
+            size={16}
+            strokeWidth={1.75}
+            className="mr-1 inline-block align-text-bottom"
+            aria-hidden
+          />
           {t('withdraw.kycCap', {
             cap: formatFcfa(o.capWithoutKycFcfa),
             left: formatFcfa(o.maxFcfa),
@@ -163,9 +169,28 @@ export function WithdrawScreen() {
             key={d.kind}
             className={`flex items-center gap-3 rounded-card border-2 px-4 py-3 ${d.available ? 'border-info bg-info-soft' : 'border-transparent bg-bg opacity-60'}`}
           >
-            <span className="text-2xl" aria-hidden>
-              {d.kind === 'wave' ? '🌊' : d.kind === 'orange_money' ? '🟠' : '🏦'}
-            </span>
+            {d.kind === 'wave' ? (
+              <Wallet
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-ink-secondary"
+                aria-hidden
+              />
+            ) : d.kind === 'orange_money' ? (
+              <Smartphone
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-ink-secondary"
+                aria-hidden
+              />
+            ) : (
+              <Landmark
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-ink-secondary"
+                aria-hidden
+              />
+            )}
             <span className="min-w-0 flex-1">
               <span className="block text-body font-bold">{t(`withdraw.dest.${d.kind}`)}</span>
               <span className="block text-caption text-ink-secondary">
@@ -177,7 +202,7 @@ export function WithdrawScreen() {
                 className="flex h-6 w-6 items-center justify-center rounded-pill bg-info text-white"
                 aria-hidden
               >
-                ✓
+                <Check size={14} strokeWidth={2.5} />
               </span>
             ) : null}
           </li>
@@ -185,11 +210,13 @@ export function WithdrawScreen() {
       </ul>
       <p className="mt-3 flex justify-between text-caption text-ink-secondary">
         <span>{t('withdraw.fee')}</span>
-        <span className="font-bold text-primary">{o.feeLabel} ✓</span>
+        <span className="flex items-center gap-1 font-bold text-primary">
+          {o.feeLabel} <Check size={14} strokeWidth={2} aria-hidden />
+        </span>
       </p>
       <div className="mt-auto pt-5">
         <Button
-          icon="💸"
+          icon={<ArrowDownToLine size={18} strokeWidth={2} />}
           disabled={amount < step || amount > o.maxFcfa || !o.hasPin}
           onClick={() => setConfirming(true)}
         >

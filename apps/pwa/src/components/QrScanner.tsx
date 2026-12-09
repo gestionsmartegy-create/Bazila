@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -81,9 +82,9 @@ export function QrScanner({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-pill bg-white/20 px-3 py-1.5 text-caption font-bold"
+          className="flex items-center gap-1 rounded-pill bg-white/20 px-3 py-1.5 text-caption font-bold"
         >
-          ✕ {t('common.cancel')}
+          <X size={14} strokeWidth={1.75} aria-hidden /> {t('common.cancel')}
         </button>
       </div>
       <div className="relative mt-4 flex-1">

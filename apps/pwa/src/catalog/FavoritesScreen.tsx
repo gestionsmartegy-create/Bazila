@@ -1,6 +1,7 @@
 import { formatFcfa } from '@bazila/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Bell, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { TabBar } from '../components/TabBar.js';
@@ -33,9 +34,7 @@ export function FavoritesScreen() {
       />
       {items.length === 0 && !favs.isPending ? (
         <div className="mt-16 text-center text-ink-secondary">
-          <p className="text-4xl" aria-hidden>
-            🤍
-          </p>
+          <Heart size={40} strokeWidth={1.5} className="mx-auto" aria-hidden />
           <p className="mt-2 text-body">{t('favorites.empty')}</p>
         </div>
       ) : (
@@ -73,9 +72,12 @@ export function FavoritesScreen() {
                   type="button"
                   aria-label={t('catalog.removeFavorite')}
                   onClick={() => toggle.mutate(p)}
-                  className="text-xl"
                 >
-                  ❤️
+                  <Heart
+                    size={20}
+                    strokeWidth={1.75}
+                    className="fill-destructive text-destructive"
+                  />
                 </button>
                 {p.available ? (
                   <button
@@ -96,8 +98,9 @@ export function FavoritesScreen() {
         </ul>
       )}
       {unavailable.length ? (
-        <p className="mt-4 rounded-card bg-gold-soft px-4 py-3 text-caption text-ink">
-          🔔 {t('favorites.restockAlert', { names: unavailable.map((p) => p.name).join(', ') })}
+        <p className="mt-4 flex items-start gap-2 rounded-card bg-gold-soft px-4 py-3 text-caption text-ink">
+          <Bell size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+          {t('favorites.restockAlert', { names: unavailable.map((p) => p.name).join(', ') })}
         </p>
       ) : null}
       <div className="pb-4" />

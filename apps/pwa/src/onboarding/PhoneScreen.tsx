@@ -1,3 +1,4 @@
+import { ArrowLeft, Smartphone, Volume2 } from 'lucide-react';
 import { toE164Senegal } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation } from '@tanstack/react-query';
@@ -70,24 +71,22 @@ export function PhoneScreen() {
           type="button"
           aria-label={t('common.back')}
           onClick={() => void navigate({ to: '/onboarding/role' })}
-          className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-bg text-xl"
+          className="flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-bg"
         >
-          ←
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden />
         </button>
         <h1 className="text-title1">{t('phone.title')}</h1>
         <button
           type="button"
           aria-label={t('common.listen')}
-          className="ml-auto flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-gold-soft text-gold"
+          className="ml-auto flex h-iconbtn w-iconbtn items-center justify-center rounded-pill bg-surface text-ink-secondary shadow-card"
         >
-          🔊
+          <Volume2 size={20} strokeWidth={1.75} aria-hidden />
         </button>
       </header>
 
       <section className="mt-8 text-center">
-        <div className="text-[56px] leading-none" aria-hidden>
-          📱
-        </div>
+        <Smartphone size={40} strokeWidth={1.5} className="mx-auto text-primary" aria-hidden />
         <h2 className="mt-4 text-title2">{t('phone.heading')}</h2>
         <p className="mt-1 text-body text-ink-secondary">{t('phone.subtitle')}</p>
       </section>
