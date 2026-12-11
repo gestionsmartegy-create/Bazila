@@ -110,7 +110,17 @@ export function CatalogScreen() {
           >
             <Heart size={20} strokeWidth={1.75} aria-hidden />
           </button>
-          <BellButton />
+          {getAccessToken() ? (
+            <BellButton />
+          ) : (
+            <button
+              type="button"
+              onClick={() => void navigate({ to: '/onboarding/role' })}
+              className="flex h-iconbtn items-center rounded-pill bg-primary px-4 text-body font-semibold text-white shadow-card"
+            >
+              {t('catalog.signIn')}
+            </button>
+          )}
         </div>
       </header>
 

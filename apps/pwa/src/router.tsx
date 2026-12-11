@@ -81,8 +81,15 @@ import { getMe } from './lib/users-api.js';
 import { getAccessToken, setAccessToken } from './lib/session.js';
 import { ApiError } from './lib/api.js';
 import { CrashScreen } from './components/CrashScreen.js';
+import { isGuestPath } from './lib/guest.js';
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> });
+const rootRoute = createRootRoute({
+  beforeLoad: ({ location }) => {
+    if (!getAccessToken() && !isGuestPath(location.pathname))
+      throw redirect({ to: '/onboarding/role' });
+  },
+  component: () => <Outlet />,
+});
 
 /** Démarrage : splash, puis Bon retour (US-AUTH-001) ou onboarding. */
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Boot });
@@ -97,6 +104,7 @@ const roleRoute = createRoute({
           setOnboarding({ role });
           void router.navigate({ to: '/onboarding/phone' });
         }}
+        onBrowse={() => void router.navigate({ to: '/home' })}
       />
     );
   },

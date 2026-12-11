@@ -12,8 +12,18 @@ const ICONS: Record<OnboardingRole, LucideIcon> = {
   franchise: Store,
 };
 
-/** US-ONB-002 · Choix du profil : trois cartes radio, CTA désactivé tant que rien n'est choisi. */
-export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) => void }) {
+/**
+ * US-ONB-002 · Choix du profil : trois cartes radio, CTA désactivé tant que rien n'est choisi.
+ * « Découvrir sans compte » ouvre le catalogue en visiteur (App Store 5.1.1(v) : le compte n'est
+ * exigé que pour le panier, la commande et les espaces producteur / franchisé).
+ */
+export function ChooseRole({
+  onContinue,
+  onBrowse,
+}: {
+  onContinue: (role: OnboardingRole) => void;
+  onBrowse?: () => void;
+}) {
   const { t } = useTranslation();
   useScreenBackground(SCREEN_BG.surface);
   const [role, setRole] = useState<OnboardingRole | null>(null);
@@ -74,6 +84,15 @@ export function ChooseRole({ onContinue }: { onContinue: (role: OnboardingRole) 
         <Button icon="›" disabled={!role} onClick={() => role && onContinue(role)}>
           {t('common.continue')}
         </Button>
+        {onBrowse && (
+          <button
+            type="button"
+            onClick={onBrowse}
+            className="mt-2 min-h-[48px] w-full text-body font-semibold text-primary"
+          >
+            {t('onboarding.browse')}
+          </button>
+        )}
       </div>
     </main>
   );
