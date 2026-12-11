@@ -32,7 +32,8 @@
         "title": "Franchisé",
         "subtitle": "Je gère un kiosque BAZILA"
       }
-    }
+    },
+    "browse": "Découvrir les produits sans compte"
   },
   "phone": {
     "title": "Mon numéro",
@@ -388,7 +389,8 @@
     "wasPrice": "Au lieu de {{price}}",
     "endsIn_one": "Encore {{count}} jour",
     "endsIn_other": "Encore {{count}} jours",
-    "lastDay": "Dernier jour"
+    "lastDay": "Dernier jour",
+    "signIn": "Se connecter"
   },
   "search": {
     "field": "Recherche",
