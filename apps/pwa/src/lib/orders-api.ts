@@ -59,6 +59,8 @@ export interface CashCommissionDto {
   status: 'due' | 'paid' | 'void' | 'claimed' | 'to_refund' | 'refunded';
   dueBy: string;
   paidAt: string | null;
+  /** `credit` : prélevée sur le crédit commission prépayé. */
+  paidVia?: string | null;
   claimReason: string | null;
   decisionNote: string | null;
   refundRef: string | null;
@@ -128,7 +130,7 @@ export const getMockPayment = (paymentId: string) =>
     orderId: string;
     method?: PaymentMethod;
     /** Paiement d'une commission par le producteur (et non d'une commande). */
-    kind?: 'commission';
+    kind?: 'commission' | 'credit';
   }>(`/v1/payments/mock/${paymentId}`, { headers: auth() });
 export const settleMockPayment = (
   paymentId: string,
@@ -145,6 +147,12 @@ export const payCommission = (id: string, method: 'wave' | 'orange_money') =>
     `/v1/me/producer/orders/${id}/commission/pay`,
     { json: { method }, headers: auth() },
   );
+/** Paiement à la livraison : le producteur règle la commission avec son crédit prépayé. */
+export const payCommissionWithCredit = (id: string) =>
+  api<OrderDetail>(`/v1/me/producer/orders/${id}/commission/pay-credit`, {
+    method: 'POST',
+    headers: auth(),
+  });
 /** Livraison non effectuée : le producteur demande le remboursement de sa commission. */
 export const claimCommission = (id: string, reason: string) =>
   api<OrderDetail>(`/v1/me/producer/orders/${id}/commission/claim`, {

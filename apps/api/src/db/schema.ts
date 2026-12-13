@@ -817,6 +817,49 @@ export const cashCommissionPayments = pgTable(
   (t) => [index('cash_commission_payments_commission_idx').on(t.commissionId)],
 );
 
+/** Crédit commission prépayé : registre des mouvements (le solde est leur somme). */
+export const commissionCreditEntries = pgTable(
+  'commission_credit_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Signé : positif = recharge / recrédit, négatif = prélèvement. */
+    amountFcfa: integer('amount_fcfa').notNull(),
+    kind: text('kind').notNull(),
+    commissionId: uuid('commission_id').references(() => cashCommissions.id, {
+      onDelete: 'set null',
+    }),
+    topupId: uuid('topup_id'),
+    /** Un même événement (recharge, prélèvement d'une commission…) ne compte qu'une fois. */
+    dedupeKey: text('dedupe_key').unique(),
+    note: text('note'),
+    byUserId: uuid('by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('commission_credit_entries_producer_idx').on(t.producerId, t.createdAt)],
+);
+
+/** Recharges du crédit commission (une session Wave / Orange Money chacune). */
+export const commissionCreditTopups = pgTable(
+  'commission_credit_topups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref').unique(),
+    status: paymentStatusEnum('status').notNull().default('pending'),
+    amountFcfa: integer('amount_fcfa').notNull(),
+    launchUrl: text('launch_url'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('commission_credit_topups_producer_idx').on(t.producerId)],
+);
+
 export const kioskStock = pgTable(
   'kiosk_stock',
   {

@@ -18,6 +18,7 @@ import type {
   CommissionPaymentRecord,
 } from './commission-repo.js';
 import { cashConfirmLink } from './confirm-link.js';
+import type { CommissionCreditRepo, CreditEntryRecord, CreditTopupRecord } from './credit-repo.js';
 import type { NewOrderItem, OrderRecord, OrdersRepo, PaymentRecord } from './repo.js';
 
 export type CheckoutError =
@@ -42,7 +43,9 @@ export type CheckoutError =
   | 'commission_due'
   | 'commission_not_due'
   /** Réclamation impossible : l'acheteur a confirmé avoir reçu la commande. */
-  | 'buyer_confirmed';
+  | 'buyer_confirmed'
+  /** Crédit commission insuffisant pour régler la commission de cette commande. */
+  | 'credit_insufficient';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
 const TRANSITIONS: Record<string, OrderStatus[]> = {
@@ -111,6 +114,8 @@ export interface OrderServiceDeps {
   orders: OrdersRepo;
   /** Paiement à la livraison : commission réglée par le producteur pour valider la commande. */
   commissions: CashCommissionsRepo;
+  /** Crédit commission prépayé : la commission est prélevée dessus quand il suffit. */
+  credit: CommissionCreditRepo;
   /** Signe les liens de confirmation envoyés par SMS à l'acheteur. */
   linkSecret: string;
   cart: CartRepo;
@@ -335,7 +340,7 @@ export class OrderService {
       if (s && commission > 0) {
         // Paiement à la livraison : la part n'est validée qu'une fois la commission réglée.
         const dueBy = new Date(this.now().getTime() + s.cashCommissionPayHours * 3_600_000);
-        await this.d.commissions.create({
+        const c = await this.d.commissions.create({
           orderId: order.id,
           producerId: pid,
           amountFcfa: commission,
@@ -344,19 +349,30 @@ export class OrderService {
         });
         const sold = mine.reduce((n, i) => n + i.lineTotalFcfa, 0);
         const what = mine.map((i) => `${i.qtyKg} kg de ${i.productName}`).join(', ');
+        // Crédit commission suffisant : prélevée tout de suite, la commande est validée.
+        if (c.status === 'due' && (await this.payFromCredit(c, updated, { quiet: true }))) {
+          await this.d.notify({
+            userId: pid,
+            type: 'payment',
+            title: 'Nouvelle commande 🛒',
+            body: `${name} a commandé ${what} (${order.reference}), ${sold.toLocaleString('fr-FR')} FCFA payés à la livraison. Commission de ${commission.toLocaleString('fr-FR')} FCFA prélevée sur votre crédit : à préparer.`,
+            link: `/producer/orders/${order.id}`,
+          });
+          continue;
+        }
         const deadline = `${s.cashCommissionPayHours} h`;
         await this.d.notify({
           userId: pid,
           type: 'payment',
           title: 'Nouvelle commande à valider',
-          body: `${name} a commandé ${what} (${order.reference}), ${sold.toLocaleString('fr-FR')} FCFA payés à la livraison. Payez ${commission.toLocaleString('fr-FR')} FCFA de commission dans les ${deadline} pour valider la commande.`,
+          body: `${name} a commandé ${what} (${order.reference}), ${sold.toLocaleString('fr-FR')} FCFA payés à la livraison. Payez ${commission.toLocaleString('fr-FR')} FCFA de commission dans les ${deadline} pour valider la commande, ou rechargez votre crédit commission.`,
           link: `/producer/orders/${order.id}`,
         });
         const p = await this.d.users.findById(pid);
         if (p)
           await this.d.sms.send(
             p.phone,
-            `BAZILA : commande ${order.reference} de ${sold.toLocaleString('fr-FR')} FCFA (paiement à la livraison). Payez ${commission.toLocaleString('fr-FR')} FCFA de commission dans les ${deadline} pour la valider, dans l'app.`,
+            `BAZILA : commande ${order.reference} de ${sold.toLocaleString('fr-FR')} FCFA (paiement à la livraison). Payez ${commission.toLocaleString('fr-FR')} FCFA de commission dans les ${deadline} pour la valider, ou rechargez votre crédit, dans l'app.`,
           );
         continue;
       }
@@ -560,13 +576,19 @@ export class OrderService {
       // Paiement à la livraison : rien n'est dû si la commission n'est pas réglée ; réglée, elle
       // est rendue au producteur puisque la vente n'aura pas lieu.
       const refunded = new Set<string>();
+      const recredited = new Set<string>();
       for (const c of await this.d.commissions.listForOrder(o.id)) {
-        if (c.status === 'due')
+        if (c.status === 'due') {
           await this.d.commissions.transition(c.id, ['due'], { status: 'void' });
-        else if (
-          await this.d.commissions.transition(c.id, ['paid', 'claimed'], { status: 'to_refund' })
-        )
-          refunded.add(c.producerId);
+          continue;
+        }
+        const r = await this.d.commissions.transition(c.id, ['paid', 'claimed'], {
+          status: 'to_refund',
+        });
+        if (!r) continue;
+        // Prélevée sur le crédit : rendue sur le crédit, sans remboursement manuel.
+        if (await this.recredit(r, o, 'Commande annulée')) recredited.add(c.producerId);
+        else refunded.add(c.producerId);
       }
       // Les producteurs arrêtent la préparation.
       const its = await this.d.orders.listItems(o.id);
@@ -575,7 +597,7 @@ export class OrderService {
           userId: pid,
           type: 'payment',
           title: 'Commande annulée',
-          body: `La commande ${o.reference} a été annulée : ne la préparez pas. Le stock vous est rendu.${refunded.has(pid) ? ' La commission payée vous sera remboursée.' : ''}`,
+          body: `La commande ${o.reference} a été annulée : ne la préparez pas. Le stock vous est rendu.${refunded.has(pid) ? ' La commission payée vous sera remboursée.' : ''}${recredited.has(pid) ? ' La commission prélevée a été rendue sur votre crédit commission.' : ''}`,
           link: `/producer/orders/${o.id}`,
         });
     }
@@ -890,28 +912,7 @@ export class OrderService {
       ...paid,
     });
     if (validated) {
-      await this.d.orders.addEvent({
-        orderId: o.id,
-        status: o.status,
-        note: `Commission de ${c.amountFcfa.toLocaleString('fr-FR')} FCFA réglée par le producteur : commande validée`,
-        byUserId: c.producerId,
-      });
-      await this.d.notify({
-        userId: c.producerId,
-        type: 'payment',
-        title: 'Commande validée ✓',
-        body: `Commission de ${o.reference} réglée. Vous pouvez préparer la commande : l'adresse et le numéro de l'acheteur sont disponibles.`,
-        link: `/producer/orders/${o.id}`,
-      });
-      const p = await this.d.users.findById(c.producerId);
-      const who = [p?.firstName, p?.lastName].filter(Boolean).join(' ') || 'Le producteur';
-      await this.d.notify({
-        userId: o.buyerId,
-        type: 'payment',
-        title: `Commande ${o.reference}`,
-        body: `${who} a validé votre commande et va la préparer.`,
-        link: `/orders/${o.id}`,
-      });
+      await this.announceValidated(validated, o, 'réglée par le producteur');
       return validated;
     }
     // Paiement arrivé trop tard (commande annulée entre-temps) : l'argent est rendu.
@@ -1047,16 +1048,19 @@ export class OrderService {
     if (!r) return 'bad_transition';
     const o = await this.d.orders.findById(c.orderId);
     const ref = o?.reference ?? '';
+    const recredited = approve && o ? await this.recredit(r, o, 'Réclamation acceptée') : false;
     await this.d.notify({
       userId: c.producerId,
       type: 'payment',
       title: approve ? 'Réclamation acceptée' : 'Réclamation refusée',
       body: approve
-        ? `La commission de ${ref} (${c.amountFcfa.toLocaleString('fr-FR')} FCFA) va vous être remboursée.`
+        ? recredited
+          ? `La commission de ${ref} (${c.amountFcfa.toLocaleString('fr-FR')} FCFA) a été rendue sur votre crédit commission.`
+          : `La commission de ${ref} (${c.amountFcfa.toLocaleString('fr-FR')} FCFA) va vous être remboursée.`
         : `La commission de ${ref} reste due${note ? ` : ${note}` : '.'}`,
       link: `/producer/orders/${c.orderId}`,
     });
-    return r;
+    return recredited ? ((await this.d.commissions.findById(c.id)) ?? r) : r;
   }
 
   /** Équipe : la commission a été rendue au producteur chez l'opérateur (référence de l'opération). */
@@ -1083,6 +1087,264 @@ export class OrderService {
     });
     const p = await this.d.users.findById(c.producerId);
     if (p) await this.d.sms.send(p.phone, msg);
+    return r;
+  }
+
+  // ---- Crédit commission prépayé (registre `credit`, non remboursable en argent)
+
+  /** Commission réglée (paiement ou crédit) : journal de la commande, producteur et acheteur prévenus. */
+  private async announceValidated(c: CashCommissionRecord, o: OrderRecord, how: string) {
+    await this.d.orders.addEvent({
+      orderId: o.id,
+      status: o.status,
+      note: `Commission de ${c.amountFcfa.toLocaleString('fr-FR')} FCFA ${how} : commande validée`,
+      byUserId: c.producerId,
+    });
+    await this.d.notify({
+      userId: c.producerId,
+      type: 'payment',
+      title: 'Commande validée ✓',
+      body: `Commission de ${o.reference} réglée. Vous pouvez préparer la commande : l'adresse et le numéro de l'acheteur sont disponibles.`,
+      link: `/producer/orders/${o.id}`,
+    });
+    const p = await this.d.users.findById(c.producerId);
+    const who = [p?.firstName, p?.lastName].filter(Boolean).join(' ') || 'Le producteur';
+    await this.d.notify({
+      userId: o.buyerId,
+      type: 'payment',
+      title: `Commande ${o.reference}`,
+      body: `${who} a validé votre commande et va la préparer.`,
+      link: `/orders/${o.id}`,
+    });
+  }
+
+  /** Alerte quand le solde passe sous le seuil réglé par l'administration. */
+  private async lowCreditAlert(producerId: string, before: number, after: number) {
+    const low = (await this.settings()).commissionCreditLowFcfa;
+    if (low <= 0 || before < low || after >= low) return;
+    const msg = `Votre crédit commission est bas : ${after.toLocaleString('fr-FR')} FCFA. Rechargez-le pour que vos prochaines commandes payées à la livraison soient validées automatiquement.`;
+    await this.d.notify({
+      userId: producerId,
+      type: 'payment',
+      title: 'Crédit commission bas',
+      body: msg,
+      link: '/producer/credit',
+    });
+    const p = await this.d.users.findById(producerId);
+    if (p) await this.d.sms.send(p.phone, `BAZILA : ${msg}`);
+  }
+
+  /**
+   * Prélève la commission `due` sur le crédit du producteur et valide sa part. Null si le crédit ne
+   * suffit pas ou si la commission n'est plus due. Idempotent (un seul prélèvement par commission).
+   */
+  private async payFromCredit(
+    c: CashCommissionRecord,
+    o: OrderRecord,
+    opts: { quiet?: boolean } = {},
+  ): Promise<CashCommissionRecord | null> {
+    if (c.status !== 'due' || o.status === 'cancelled') return null;
+    const debit = await this.d.credit.addEntry(
+      {
+        producerId: c.producerId,
+        amountFcfa: -c.amountFcfa,
+        kind: 'debit',
+        commissionId: c.id,
+        topupId: null,
+        dedupeKey: `debit:${c.id}`,
+        note: `Commission de la commande ${o.reference}`,
+        byUserId: null,
+      },
+      { floor: true },
+    );
+    if (debit === 'insufficient') return null;
+    const validated = await this.d.commissions.transition(c.id, ['due'], {
+      status: 'paid',
+      paidAt: this.now(),
+      paidVia: 'credit',
+    });
+    if (!validated) {
+      // Plus due entre-temps (annulée, payée autrement) : le prélèvement est rendu.
+      if (typeof debit !== 'string')
+        await this.d.credit.addEntry({
+          producerId: c.producerId,
+          amountFcfa: c.amountFcfa,
+          kind: 'refund',
+          commissionId: c.id,
+          topupId: null,
+          dedupeKey: `refund:${c.id}`,
+          note: `Commande ${o.reference} : commission plus due, prélèvement rendu`,
+          byUserId: null,
+        });
+      return null;
+    }
+    if (typeof debit !== 'string')
+      await this.lowCreditAlert(c.producerId, debit.balanceFcfa + c.amountFcfa, debit.balanceFcfa);
+    if (opts.quiet)
+      await this.d.orders.addEvent({
+        orderId: o.id,
+        status: o.status,
+        note: `Commission de ${c.amountFcfa.toLocaleString('fr-FR')} FCFA prélevée sur le crédit du producteur : commande validée`,
+        byUserId: c.producerId,
+      });
+    else await this.announceValidated(validated, o, 'prélevée sur le crédit du producteur');
+    return validated;
+  }
+
+  /**
+   * Commission `to_refund` prélevée sur le crédit : rendue sur le crédit et close (`refunded`).
+   * False si elle avait été payée par Wave / Orange Money (remboursement manuel par l'équipe).
+   */
+  private async recredit(c: CashCommissionRecord, o: OrderRecord, why: string): Promise<boolean> {
+    if (c.paidVia !== 'credit' || c.status !== 'to_refund') return false;
+    await this.d.credit.addEntry({
+      producerId: c.producerId,
+      amountFcfa: c.amountFcfa,
+      kind: 'refund',
+      commissionId: c.id,
+      topupId: null,
+      dedupeKey: `refund:${c.id}`,
+      note: `${why} : commission de la commande ${o.reference} rendue`,
+      byUserId: null,
+    });
+    await this.d.commissions.transition(c.id, ['to_refund'], {
+      status: 'refunded',
+      refundRef: 'crédit commission',
+      refundedAt: this.now(),
+    });
+    return true;
+  }
+
+  /** Le producteur règle la commission de cette commande avec son crédit. */
+  async payCommissionWithCredit(
+    o: OrderRecord,
+    producerId: string,
+  ): Promise<CashCommissionRecord | CheckoutError> {
+    if (o.paymentMethod !== 'cash_on_delivery') return 'not_cash';
+    const c = await this.d.commissions.find(o.id, producerId);
+    if (!c) return 'not_found';
+    if (c.status !== 'due') return 'commission_not_due';
+    if (o.status === 'cancelled') return 'bad_transition';
+    return (await this.payFromCredit(c, o)) ?? 'credit_insufficient';
+  }
+
+  /**
+   * Commissions encore dues du producteur réglées avec son crédit, les plus anciennes d'abord
+   * (après une recharge ou un ajustement). Renvoie le nombre de commandes validées.
+   */
+  async applyCreditToDue(producerId: string): Promise<number> {
+    const now = this.now().getTime();
+    const due = (await this.d.commissions.listForProducer(producerId))
+      .filter((c) => c.status === 'due' && c.dueBy.getTime() > now)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    let n = 0;
+    for (const c of due) {
+      const o = await this.d.orders.findById(c.orderId);
+      if (!o || !['confirmed', 'preparing'].includes(o.status)) continue;
+      if (await this.payFromCredit(c, o)) n++;
+    }
+    return n;
+  }
+
+  /** Recharge du crédit (montant libre au-dessus du minimum technique) : session Wave / Orange Money. */
+  async startTopup(
+    producerId: string,
+    amountFcfa: number,
+    method: 'wave' | 'orange_money',
+  ): Promise<CreditTopupRecord | CheckoutError> {
+    const provider = this.d.payments[method];
+    if (!provider) return 'method_unavailable';
+    const topup = await this.d.credit.createTopup({
+      producerId,
+      provider: provider.name,
+      providerRef: null,
+      status: 'pending',
+      amountFcfa,
+      launchUrl: null,
+    });
+    const back = `${this.d.pwaUrl}/producer/credit?topup=`;
+    const session = await provider.createCheckout({
+      paymentId: topup.id,
+      reference: `CREDIT-${topup.id.slice(0, 8).toUpperCase()}`,
+      amountFcfa,
+      successUrl: `${back}success`,
+      errorUrl: `${back}error`,
+    });
+    return (await this.d.credit.updateTopup(topup.id, {
+      providerRef: session.providerRef,
+      launchUrl: session.launchUrl,
+    }))!;
+  }
+
+  /**
+   * Résultat d'une recharge (webhook ou simulateur). Idempotent : le crédit n'est ajouté qu'une
+   * fois, puis les commandes en attente de commission sont validées si le crédit suffit.
+   */
+  async settleTopup(
+    topup: CreditTopupRecord,
+    status: 'succeeded' | 'failed' | 'cancelled',
+  ): Promise<CreditTopupRecord | null> {
+    const t = await this.d.credit.settleTopup(topup.id, status);
+    if (!t || status !== 'succeeded') return t ?? (await this.d.credit.findTopup(topup.id));
+    const via =
+      t.provider === 'orange_money' ? 'Orange Money' : t.provider === 'wave' ? 'Wave' : t.provider;
+    const r = await this.d.credit.addEntry({
+      producerId: t.producerId,
+      amountFcfa: t.amountFcfa,
+      kind: 'topup',
+      commissionId: null,
+      topupId: t.id,
+      dedupeKey: `topup:${t.id}`,
+      note: `Recharge ${via}`,
+      byUserId: null,
+    });
+    if (typeof r !== 'string')
+      await this.d.notify({
+        userId: t.producerId,
+        type: 'payment',
+        title: 'Crédit rechargé ✓',
+        body: `${t.amountFcfa.toLocaleString('fr-FR')} FCFA ajoutés à votre crédit commission. Solde : ${r.balanceFcfa.toLocaleString('fr-FR')} FCFA.`,
+        link: '/producer/credit',
+      });
+    await this.applyCreditToDue(t.producerId);
+    return t;
+  }
+
+  /**
+   * Équipe : ajustement manuel du crédit (motif obligatoire, journalisé par la route). Le solde ne
+   * peut pas devenir négatif.
+   */
+  async adjustCredit(
+    producerId: string,
+    amountFcfa: number,
+    reason: string,
+    staffId: string,
+  ): Promise<{ entry: CreditEntryRecord; balanceFcfa: number } | 'insufficient'> {
+    const r = await this.d.credit.addEntry(
+      {
+        producerId,
+        amountFcfa,
+        kind: 'adjustment',
+        commissionId: null,
+        topupId: null,
+        dedupeKey: null,
+        note: reason,
+        byUserId: staffId,
+      },
+      { floor: true },
+    );
+    if (r === 'insufficient') return r;
+    if (r === 'duplicate') throw new Error('ajustement sans clé d’unicité refusé comme doublon');
+    const sign = amountFcfa > 0 ? '+' : '−';
+    await this.d.notify({
+      userId: producerId,
+      type: 'payment',
+      title: 'Crédit commission ajusté',
+      body: `${sign}${Math.abs(amountFcfa).toLocaleString('fr-FR')} FCFA par l'équipe Bazila (${reason}). Solde : ${r.balanceFcfa.toLocaleString('fr-FR')} FCFA.`,
+      link: '/producer/credit',
+    });
+    if (amountFcfa > 0) await this.applyCreditToDue(producerId);
+    else await this.lowCreditAlert(producerId, r.balanceFcfa - amountFcfa, r.balanceFcfa);
     return r;
   }
 }

@@ -6,9 +6,11 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '../components/Toast.js';
 import { ApiError } from '../lib/api.js';
+import { useNavigate } from '@tanstack/react-router';
 import {
   claimCommission,
   payCommission,
+  payCommissionWithCredit,
   timeOf,
   relativeDate,
   type OrderDetail,
@@ -50,6 +52,21 @@ export function CommissionPanel({
           : t('commission.payError'),
       ),
   });
+  const navigate = useNavigate();
+  const payCredit = useMutation({
+    mutationFn: () => payCommissionWithCredit(order.id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['producer'] });
+      toast(t('commission.paidWithCredit'));
+    },
+    onError: (e) =>
+      toast(
+        e instanceof ApiError &&
+          (e.body as { error?: string } | null)?.error === 'credit_insufficient'
+          ? t('commission.creditInsufficient')
+          : t('commission.payError'),
+      ),
+  });
   const claim = useMutation({
     mutationFn: () => claimCommission(order.id, reason.trim()),
     onSuccess: () => {
@@ -76,10 +93,18 @@ export function CommissionPanel({
           })}
         </p>
         <div className="mt-3 flex flex-col gap-2">
+          <Button
+            variant="primary"
+            loading={payCredit.isPending}
+            disabled={payCredit.isPending || pay.isPending}
+            onClick={() => payCredit.mutate()}
+          >
+            {t('commission.payCredit')}
+          </Button>
           {(['wave', 'orange_money'] as const).map((m) => (
             <Button
               key={m}
-              variant={m === 'wave' ? 'primary' : 'secondary'}
+              variant="secondary"
               icon={<BrandMark method={m} small />}
               loading={pay.isPending && pay.variables === m}
               disabled={pay.isPending}
@@ -88,6 +113,13 @@ export function CommissionPanel({
               {m === 'wave' ? t('commission.payWave') : t('commission.payOm')}
             </Button>
           ))}
+          <button
+            type="button"
+            className="text-caption font-bold text-primary"
+            onClick={() => void navigate({ to: '/producer/credit' })}
+          >
+            {t('commission.topupLink')}
+          </button>
         </div>
       </section>
     );
@@ -104,13 +136,25 @@ export function CommissionPanel({
   if (c.status === 'claimed') return line(warn, t('commission.claimed'));
   if (c.status === 'to_refund') return line(ok, t('commission.toRefund', { amount }));
   if (c.status === 'refunded')
-    return line(ok, t('commission.refunded', { ref: c.refundRef ?? '—' }), 'text-primary-dark');
+    return line(
+      ok,
+      c.paidVia === 'credit'
+        ? t('commission.recredited', { amount })
+        : t('commission.refunded', { ref: c.refundRef ?? '—' }),
+      'text-primary-dark',
+    );
 
   // Réglée : la vente est acquise ; recours possible si la livraison n'a pas eu lieu
   const canClaim = !order.cash?.buyerConfirmedAt && order.status !== 'cancelled';
   return (
     <>
-      {line(ok, t('commission.paid', { amount }), 'text-primary-dark')}
+      {line(
+        ok,
+        c.paidVia === 'credit'
+          ? t('commission.paidCredit', { amount })
+          : t('commission.paid', { amount }),
+        'text-primary-dark',
+      )}
       {c.decisionNote ? line(warn, t('commission.rejected', { note: c.decisionNote })) : null}
       {canClaim && !claiming ? (
         <button

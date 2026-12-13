@@ -44,6 +44,9 @@ import { MemoryOrdersRepo, type OrdersRepo } from './orders/repo.js';
 import { OrderService } from './orders/service.js';
 import { DrizzleCashCommissionsRepo } from './orders/commission-repo.drizzle.js';
 import { MemoryCashCommissionsRepo, type CashCommissionsRepo } from './orders/commission-repo.js';
+import { DrizzleCommissionCreditRepo } from './orders/credit-repo.drizzle.js';
+import { MemoryCommissionCreditRepo, type CommissionCreditRepo } from './orders/credit-repo.js';
+import { adminCommissionCreditRoutes } from './routes/admin-commission-credit.js';
 import {
   MockPaymentProvider,
   type PaymentProvider,
@@ -127,6 +130,8 @@ export interface AppOptions {
   franchiseRepo?: FranchiseRepo;
   ordersRepo?: OrdersRepo;
   commissionsRepo?: CashCommissionsRepo;
+  /** Crédit commission prépayé des producteurs. */
+  creditRepo?: CommissionCreditRepo;
   paymentProvider?: PaymentProvider;
   /** Encaisseur Orange Money (US-ACH-013) ; à défaut, déduit de `ORANGE_MONEY_PROVIDER`. */
   orangeMoneyProvider?: PaymentProvider;
@@ -172,6 +177,7 @@ export async function buildApp({
   franchiseRepo,
   ordersRepo,
   commissionsRepo,
+  creditRepo,
   paymentProvider,
   orangeMoneyProvider,
   payoutProvider,
@@ -446,6 +452,8 @@ export async function buildApp({
     kioskRepo ?? (db ? new DrizzleKioskRepo(db) : new MemoryKioskRepo());
   const commissionsStore: CashCommissionsRepo =
     commissionsRepo ?? (db ? new DrizzleCashCommissionsRepo(db) : new MemoryCashCommissionsRepo());
+  const creditStore: CommissionCreditRepo =
+    creditRepo ?? (db ? new DrizzleCommissionCreditRepo(db) : new MemoryCommissionCreditRepo());
   const orderService = new OrderService({
     onFulfilled: async (order, items) => {
       // Le franchisé qui reçoit sa propre commande producteur alimente le stock de son kiosque
@@ -489,6 +497,7 @@ export async function buildApp({
     sms: noticeSms,
     pwaUrl: env.PWA_PUBLIC_URL,
     commissions: commissionsStore,
+    credit: creditStore,
     linkSecret: env.JWT_SECRET,
   });
   app.decorate('orderService', orderService);
@@ -496,6 +505,8 @@ export async function buildApp({
     prefix: '/v1',
     orders: ordersStore,
     commissions: commissionsStore,
+    credit: creditStore,
+    settings,
     cart,
     users,
     franchise: franchiseStore,
@@ -616,6 +627,14 @@ export async function buildApp({
     orders: ordersStore,
     users,
     cart,
+    service: orderService,
+    jwtSecret: env.JWT_SECRET,
+  });
+  await app.register(adminCommissionCreditRoutes, {
+    prefix: '/v1/admin',
+    credit: creditStore,
+    users,
+    admin: adminStore,
     service: orderService,
     jwtSecret: env.JWT_SECRET,
   });
