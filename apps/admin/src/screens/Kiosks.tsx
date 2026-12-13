@@ -327,9 +327,7 @@ function Decision({ k, onClose }: { k: NetworkKiosk; onClose: () => void }) {
       toast(
         e instanceof ApiError && e.body?.error === 'blocked'
           ? 'Activation refusée : un contrôle bloquant n’est pas validé.'
-          : e instanceof ApiError && e.body?.error === 'ninea_missing'
-            ? 'Activation refusée : le NINEA de l’exploitant est requis.'
-            : 'L’activation a échoué.',
+          : 'L’activation a échoué.',
         'err',
       ),
   });
@@ -394,7 +392,7 @@ function Decision({ k, onClose }: { k: NetworkKiosk; onClose: () => void }) {
         <section className="rounded-card border border-line p-4">
           <div className="flex items-center gap-3">
             <p className="flex-1 font-medium">NINEA de l’exploitant</p>
-            <Badge tone={k.ninea ? 'green' : 'amber'}>{k.ninea ? 'Renseigné' : 'Exigé'}</Badge>
+            <Badge tone={k.ninea ? 'green' : 'grey'}>{k.ninea ? 'Renseigné' : 'Facultatif'}</Badge>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input
@@ -543,7 +541,7 @@ function CreateKiosk({
         </label>
         {field('commune', 'Commune (facultatif)')}
         {field('operator', 'Téléphone de l’exploitant (compte BAZILA)', '77 123 45 67')}
-        {field('ninea', 'NINEA de l’exploitant (exigé avant l’activation)', '0012345 2G3')}
+        {field('ninea', 'NINEA de l’exploitant (facultatif)', '0012345 2G3')}
       </div>
     </Modal>
   );

@@ -113,9 +113,7 @@ describe('opérations et gouvernance (API-WEB-009..013)', () => {
       state: 'ok',
       note: 'Reçu Wave OK',
     });
-    // NINEA exigé avant l'activation
-    const noNinea = await call('Awa', 'POST', `/kiosks/${k.id}/activate`);
-    expect(noNinea.json()).toEqual({ error: 'ninea_missing' });
+    // NINEA facultatif : on peut le renseigner, mais il ne bloque pas l'activation.
     expect(
       (await call('Ousmane', 'PATCH', `/kiosks/${k.id}/ninea`, { ninea: 'abc' })).statusCode,
     ).toBe(400);

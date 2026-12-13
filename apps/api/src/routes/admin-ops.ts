@@ -156,11 +156,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
               : 'Réseau opérationnel'
             : missing.length
               ? `${STEP_LABEL[missing[0]!]} : ${k.checks.find((c) => c.step === missing[0])?.note ?? 'à contrôler'}`
-              : !k.ninea
-                ? 'NINEA à renseigner'
-                : 'Prêt pour activation',
+              : 'Prêt pour activation',
       ninea: k.ninea ?? null,
-      canActivate: k.networkStatus !== 'actif' && missing.length === 0 && Boolean(k.ninea),
+      canActivate: k.networkStatus !== 'actif' && missing.length === 0,
       updatedAt: (lastCheck?.updatedAt ?? k.activatedAt ?? k.createdAt).toISOString(),
     };
   };
@@ -209,10 +207,6 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       const blockers = [];
       for (const k of all.filter((x) => x.networkStatus !== 'actif')) {
         const m = blocking(k)[0];
-        if (!m && !k.ninea) {
-          blockers.push({ kioskId: k.id, label: 'NINEA manquant', detail: k.name });
-          continue;
-        }
         if (m)
           blockers.push({
             kioskId: k.id,
@@ -356,7 +350,6 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       if (k.networkStatus === 'actif') return reply.code(409).send({ error: 'already_active' });
       const missing = blocking(k);
       if (missing.length) return reply.code(409).send({ error: 'blocked', missing });
-      if (!k.ninea) return reply.code(409).send({ error: 'ninea_missing' });
       const me = getStaff(req).user.id;
       const now = new Date();
       await opts.network.setCheck(k.id, 'activation', 'ok', 'Accord final', me);

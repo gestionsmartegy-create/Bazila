@@ -31,7 +31,7 @@ export interface NetworkKiosk {
   activatedAt: Date | null;
   followUpUntil: Date | null;
   surveillanceReason: string | null;
-  /** NINEA de l'exploitant : exigé avant l'activation. */
+  /** NINEA de l'exploitant : facultatif. */
   ninea?: string | null;
   createdAt: Date;
   checks: KioskCheck[];
