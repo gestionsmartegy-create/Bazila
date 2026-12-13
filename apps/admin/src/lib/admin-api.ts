@@ -1010,3 +1010,41 @@ export const recordStatement = (b: {
   asOf: string;
   note?: string;
 }) => api<{ ok: true }>(`${A}/finance/statements`, { json: b });
+
+// ---- Paiement à la livraison : commissions réglées par les producteurs
+export type CashCommissionStatus = 'due' | 'paid' | 'void' | 'claimed' | 'to_refund' | 'refunded';
+export type CashCommissionTab =
+  'reclamations' | 'a_rembourser' | 'en_attente' | 'reglees' | 'toutes';
+export interface AdminCashCommission {
+  id: string;
+  orderId: string;
+  reference: string;
+  orderStatus: OrderStatus | null;
+  buyerConfirmedAt: string | null;
+  producer: { id: string; name: string; phone: string | null };
+  amountFcfa: number;
+  status: CashCommissionStatus;
+  dueBy: string;
+  paidAt: string | null;
+  paidVia: string | null;
+  claimReason: string | null;
+  claimedAt: string | null;
+  decisionNote: string | null;
+  refundRef: string | null;
+  refundedAt: string | null;
+  createdAt: string;
+}
+export const getCashCommissions = (tab: CashCommissionTab) =>
+  api<{
+    items: AdminCashCommission[];
+    counts: Record<CashCommissionTab, number>;
+    totals: { paidFcfa: number; toRefundFcfa: number };
+  }>(`${A}/cash-commissions?tab=${tab}`);
+export const decideCommissionClaim = (id: string, approve: boolean, note?: string) =>
+  api<AdminCashCommission>(`${A}/cash-commissions/${encodeURIComponent(id)}/decision`, {
+    json: { approve, ...(note ? { note } : {}) },
+  });
+export const markCommissionRefunded = (id: string, ref: string) =>
+  api<AdminCashCommission>(`${A}/cash-commissions/${encodeURIComponent(id)}/refunded`, {
+    json: { ref },
+  });

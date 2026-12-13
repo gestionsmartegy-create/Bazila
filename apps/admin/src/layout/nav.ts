@@ -73,6 +73,15 @@ export const NAV: NavItem[] = [
     icon: 'wallet',
   },
   {
+    path: '/commissions-especes',
+    label: 'Commissions espèces',
+    section: 'Trésorerie',
+    code: 'A07b',
+    group: 'Pilotage',
+    permission: 'orders.view',
+    icon: 'wallet',
+  },
+  {
     path: '/finance',
     label: 'Finance',
     section: 'Trésorerie',

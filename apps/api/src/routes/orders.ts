@@ -409,7 +409,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           return {
             orderId: c.order.id,
             status: r?.status ?? null,
-            redirect: `/producer/orders/${c.order.id}?commission=${req.body.outcome === 'succeeded' ? 'success' : 'error'}`,
+            redirect: `/producer/orders/${c.order.id}`,
           };
         }
         const o = await opts.orders.findById(p.orderId);

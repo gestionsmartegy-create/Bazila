@@ -9,6 +9,7 @@ import { Stocks } from './screens/Stocks';
 import { Kiosks } from './screens/Kiosks';
 import { Finance } from './screens/Finance';
 import { Payouts } from './screens/Payouts';
+import { CashCommissions } from './screens/CashCommissions';
 import { Reports } from './screens/Reports';
 import { Security } from './screens/Security';
 import { Support } from './screens/Support';
@@ -57,6 +58,11 @@ const m11 = [
   createRoute({ getParentRoute: () => shell, path: '/commandes', component: Orders }),
   createRoute({ getParentRoute: () => shell, path: '/transactions', component: Transactions }),
   createRoute({ getParentRoute: () => shell, path: '/paiements', component: Payouts }),
+  createRoute({
+    getParentRoute: () => shell,
+    path: '/commissions-especes',
+    component: CashCommissions,
+  }),
   createRoute({ getParentRoute: () => shell, path: '/finance', component: Finance }),
   createRoute({ getParentRoute: () => shell, path: '/kiosques', component: Kiosks }),
   createRoute({ getParentRoute: () => shell, path: '/stocks', component: Stocks }),

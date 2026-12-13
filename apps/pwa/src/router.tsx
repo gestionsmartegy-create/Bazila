@@ -39,6 +39,7 @@ import { CartScreen } from './catalog/CartScreen.js';
 import { OrdersScreen } from './orders/OrdersScreen.js';
 import { CheckoutScreen } from './orders/CheckoutScreen.js';
 import { MockWaveScreen } from './orders/MockWaveScreen.js';
+import { CashConfirmLinkScreen } from './orders/CashConfirmLinkScreen.js';
 import { PaymentReturnScreen } from './orders/PaymentReturnScreen.js';
 import { OrderTrackingScreen } from './orders/OrderTrackingScreen.js';
 import { ProducerOrdersScreen } from './orders/ProducerOrdersScreen.js';
@@ -460,6 +461,12 @@ const mockWaveRoute = createRoute({
   path: '/pay/mock/$paymentId',
   component: MockWaveScreen,
 });
+/** Lien SMS : l'acheteur confirme la réception d'une commande payée à la livraison, sans compte. */
+const cashConfirmLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/c/$token',
+  component: CashConfirmLinkScreen,
+});
 const orderPaymentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/orders/$id/payment',
@@ -533,6 +540,7 @@ const routeTree = rootRoute.addChildren([
   ordersRoute,
   checkoutRoute,
   mockWaveRoute,
+  cashConfirmLinkRoute,
   orderPaymentRoute,
   orderDetailRoute,
   producerOrdersRoute,
