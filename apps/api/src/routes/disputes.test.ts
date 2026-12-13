@@ -11,6 +11,7 @@ import { MemoryOrdersRepo } from '../orders/repo.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
+import { deliveryCode } from '../orders/confirm-link.js';
 
 const env = {
   NODE_ENV: 'test' as const,
@@ -149,7 +150,7 @@ describe('litiges et analyses admin (US-ADM-001/002/004)', () => {
         method: 'POST',
         url: `/v1/me/producer/orders/${orderId}/status`,
         headers: producer,
-        payload: { status },
+        payload: { status, deliveryCode: deliveryCode(orderId, env.JWT_SECRET) },
       });
   });
   afterAll(async () => (await appP).close());

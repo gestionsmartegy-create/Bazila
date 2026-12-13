@@ -17,7 +17,7 @@ import type {
   CashCommissionsRepo,
   CommissionPaymentRecord,
 } from './commission-repo.js';
-import { cashConfirmLink } from './confirm-link.js';
+import { cashConfirmLink, checkDeliveryCode, deliveryCode } from './confirm-link.js';
 import type { NewOrderItem, OrderRecord, OrdersRepo, PaymentRecord } from './repo.js';
 
 export type CheckoutError =
@@ -42,7 +42,10 @@ export type CheckoutError =
   | 'commission_due'
   | 'commission_not_due'
   /** Réclamation impossible : l'acheteur a confirmé avoir reçu la commande. */
-  | 'buyer_confirmed';
+  | 'buyer_confirmed'
+  /** Livraison : le code donné par l'acheteur au livreur est requis, ou il est faux. */
+  | 'delivery_code_required'
+  | 'delivery_code_invalid';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
 const TRANSITIONS: Record<string, OrderStatus[]> = {
@@ -609,7 +612,7 @@ export class OrderService {
           : `Votre commande ${o.reference} est en préparation chez le producteur.`,
         in_transit:
           o.mode === 'delivery'
-            ? `Votre commande ${o.reference} est en route (${o.etaLabel ?? '24–48h'}).`
+            ? `Votre commande ${o.reference} est en route (${o.etaLabel ?? '24–48h'}). Donnez le code ${deliveryCode(o.id, this.d.linkSecret)} au livreur à la remise.`
             : `Votre commande ${o.reference} est en route vers le kiosque.`,
         ready_for_pickup: `Votre commande ${o.reference} est disponible au kiosque. Montrez votre code ${o.reference} pour la retirer.`,
         delivered: `Votre commande ${o.reference} a été livrée. Merci ! Vous pouvez l'évaluer.`,
@@ -647,7 +650,7 @@ export class OrderService {
     o: OrderRecord,
     producerId: string,
     to: OrderStatus,
-    opts: { prepMinutes?: number } = {},
+    opts: { prepMinutes?: number; deliveryCode?: string } = {},
   ): Promise<OrderRecord | CheckoutError> {
     const items = await this.d.orders.listItems(o.id);
     const mine = items.filter((i) => i.producerId === producerId);
@@ -662,6 +665,12 @@ export class OrderService {
     if (to === 'delivered' && o.mode !== 'delivery') return 'bad_transition';
     // Demande d'annulation en cours : on attend la décision de l'équipe.
     if (o.cancelRequestedAt) return 'cancel_pending';
+    // Preuve de remise : le livreur a obtenu de l'acheteur le code de la commande.
+    if (to === 'delivered') {
+      if (!opts.deliveryCode) return 'delivery_code_required';
+      if (!checkDeliveryCode(o.id, opts.deliveryCode, this.d.linkSecret))
+        return 'delivery_code_invalid';
+    }
     await this.d.orders.setItemsStatus(o.id, to, {
       producerId,
       ...(to === 'delivered' ? { fulfilledAt: this.now() } : {}),
@@ -679,7 +688,12 @@ export class OrderService {
     const step = orderStepFromParts(parts);
     let order = o;
     if ((RANK[step] ?? 0) > (RANK[o.status] ?? 0)) {
-      const note = step === 'in_transit' && o.mode === 'pickup' ? 'En route vers le kiosque' : null;
+      const note =
+        step === 'in_transit' && o.mode === 'pickup'
+          ? 'En route vers le kiosque'
+          : step === 'delivered'
+            ? 'Remise confirmée par le code de livraison'
+            : null;
       // Plusieurs producteurs : l'acheteur est prévenu part par part, et à la livraison complète.
       const r = await this.transition(o, step, producerId, note, {
         notifyBuyer: !multi || step === 'delivered',

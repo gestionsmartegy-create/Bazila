@@ -1046,6 +1046,8 @@
     "backToAppHint": "Revenez dans l'application BAZILA pour voir la confirmation de votre commande."
   },
   "track": {
+    "deliveryCode": "Code de livraison",
+    "deliveryCodeHint": "Donnez-le au livreur seulement quand vous avez reçu votre commande.",
     "title": "Commande #{{ref}}",
     "titlePickup": "Suivi commande #{{ref}}",
     "items": "{{n}} kg",
@@ -1158,7 +1160,13 @@
     "delivered": "Livrée",
     "awaitKiosk": "En route · le kiosque confirme la réception",
     "agentName": "Agent de livraison",
+    "agentPhone": "Téléphone du livreur",
+    "agentPhoneHint": "L'acheteur pourra l'appeler depuis son suivi.",
     "eta": "Arrivée estimée",
+    "deliveryCode": "Code de livraison",
+    "deliveryCodeHint": "Le livreur demande à l'acheteur son code à 4 chiffres au moment de la remise.",
+    "confirmDelivered": "Confirmer la livraison",
+    "deliveryCodeInvalid": "Code incorrect. Vérifiez-le avec l'acheteur.",
     "confirmShip": "Confirmer le départ",
     "toast": {
       "preparing": "Commande en préparation",
