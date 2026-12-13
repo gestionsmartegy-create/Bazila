@@ -1,7 +1,13 @@
-import { OrderStatus, PaymentMethod } from '@bazila/shared';
+import {
+  COMMISSION_CREDIT_MAX_TOPUP_FCFA,
+  COMMISSION_CREDIT_MIN_TOPUP_FCFA,
+  OrderStatus,
+  PaymentMethod,
+} from '@bazila/shared';
 import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { SettingsService } from '../admin/settings.js';
 import { accessGuard, getAuth } from '../auth/guards.js';
 import { kioskDto } from '../cart/build.js';
 import type { CartRepo } from '../cart/repo.js';
@@ -13,6 +19,7 @@ import {
   type CommissionPaymentRecord,
 } from '../orders/commission-repo.js';
 import { deliveryCode, readCashConfirmToken } from '../orders/confirm-link.js';
+import type { CommissionCreditRepo, CreditTopupRecord } from '../orders/credit-repo.js';
 import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
 import { buildReceipt, receiptFileName, type ReceiptAudience } from '../orders/receipt.js';
 import { ACTIVE_STATUSES, OrderService, type CheckoutError } from '../orders/service.js';
@@ -22,6 +29,9 @@ import type { UsersRepo } from '../users/repo.js';
 export interface OrdersRoutesOptions {
   orders: OrdersRepo;
   commissions: CashCommissionsRepo;
+  /** Crédit commission prépayé des producteurs. */
+  credit: CommissionCreditRepo;
+  settings: SettingsService;
   cart: CartRepo;
   users: UsersRepo;
   franchise: FranchiseRepo;
@@ -53,6 +63,7 @@ const ERR: Record<CheckoutError, number> = {
   delivery_code_invalid: 409,
   commission_not_due: 409,
   buyer_confirmed: 409,
+  credit_insufficient: 409,
 };
 
 export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (app, opts) => {
@@ -93,6 +104,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           status: c.status,
           dueBy: c.dueBy.toISOString(),
           paidAt: c.paidAt?.toISOString() ?? null,
+          paidVia: c.paidVia,
           claimReason: c.claimReason,
           decisionNote: c.decisionNote,
           refundRef: c.refundRef,
@@ -371,6 +383,11 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     if (!payment || !c || !order || c.producerId !== userId) return null;
     return { payment, order };
   };
+  /** Simulateur : recharge du crédit commission du producteur connecté. */
+  const mockTopup = async (id: string, userId: string) => {
+    const t = await opts.credit.findTopup(id);
+    return t && t.producerId === userId ? t : null;
+  };
   if (Object.values(opts.payments).some((p) => p?.name === 'mock')) {
     app.get(
       '/payments/mock/:paymentId',
@@ -378,6 +395,17 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       async (req, reply) => {
         const p = await opts.orders.findPayment(req.params.paymentId);
         if (!p) {
+          const t = await mockTopup(req.params.paymentId, getAuth(req).userId);
+          if (t)
+            return {
+              id: t.id,
+              amountFcfa: t.amountFcfa,
+              reference: `CREDIT-${t.id.slice(0, 8).toUpperCase()}`,
+              status: t.status,
+              orderId: '',
+              method: t.provider === 'orange_money' ? 'orange_money' : 'wave',
+              kind: 'credit' as const,
+            };
           const c = await mockCommission(req.params.paymentId, getAuth(req).userId);
           if (!c) return reply.code(404).send({ error: 'not_found' });
           return {
@@ -415,6 +443,15 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       async (req, reply) => {
         const p = await opts.orders.findPayment(req.params.paymentId);
         if (!p) {
+          const t = await mockTopup(req.params.paymentId, getAuth(req).userId);
+          if (t) {
+            const r = await svc.settleTopup(t, req.body.outcome);
+            return {
+              orderId: '',
+              status: r?.status ?? null,
+              redirect: `/producer/credit?topup=${req.body.outcome === 'succeeded' ? 'success' : 'error'}`,
+            };
+          }
           const c = await mockCommission(req.params.paymentId, getAuth(req).userId);
           if (!c) return reply.code(404).send({ error: 'not_found' });
           const r = await svc.settleCommissionPayment(c.payment, req.body.outcome);
@@ -443,6 +480,12 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
   }): Promise<CommissionPaymentRecord | null> =>
     (ev.paymentId ? await opts.commissions.findPayment(ev.paymentId) : null) ??
     (ev.providerRef ? await opts.commissions.findPaymentByRef(ev.providerRef) : null);
+  const findTopup = async (ev: {
+    paymentId?: string;
+    providerRef?: string;
+  }): Promise<CreditTopupRecord | null> =>
+    (ev.paymentId ? await opts.credit.findTopup(ev.paymentId) : null) ??
+    (ev.providerRef ? await opts.credit.findTopupByRef(ev.providerRef) : null);
   const settleFromWebhook = async (
     provider: PaymentProvider,
     req: { headers: unknown; body: unknown; log: { warn: (o: object, m: string) => void } },
@@ -466,6 +509,20 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         ? await opts.orders.findPaymentByRef(ev.providerRef)
         : null;
     if (!p) {
+      // Recharge du crédit commission d'un producteur
+      const t = await findTopup(ev);
+      if (t) {
+        if (t.provider !== provider.name) return 'ok';
+        if (ev.amountFcfa !== undefined && ev.amountFcfa !== t.amountFcfa) {
+          req.log.warn(
+            { topupId: t.id, expected: t.amountFcfa, received: ev.amountFcfa },
+            'webhook: montant de recharge différent, paiement ignoré',
+          );
+          return 'ok';
+        }
+        await svc.settleTopup(t, ev.status);
+        return 'ok';
+      }
       // Commission réglée par un producteur (paiement à la livraison)
       const cp = await findCommissionPayment(ev);
       if (!cp || cp.provider !== provider.name) return 'ok';
@@ -643,6 +700,90 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       return { paymentId: r.id, launchUrl: r.launchUrl };
     },
   );
+  /** Paiement à la livraison : le producteur règle la commission de cette commande avec son crédit. */
+  app.post(
+    '/me/producer/orders/:id/commission/pay-credit',
+    { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.payCommissionWithCredit(o, u.id);
+      if (typeof r === 'string') return fail(reply, r);
+      return producerView((await opts.orders.findById(o.id)) ?? o, u.id);
+    },
+  );
+
+  // ---- Crédit commission prépayé (non remboursable)
+  app.get('/me/producer/commission-credit', { preHandler: guard }, async (req, reply) => {
+    const u = await requireRole(req, 'producteur');
+    if (!u) return reply.code(403).send({ error: 'producer_only' });
+    const [balance, entries, topups, s, commissions] = await Promise.all([
+      opts.credit.balance(u.id),
+      opts.credit.listEntries(u.id, 100),
+      opts.credit.listTopups(u.id),
+      opts.settings.get(),
+      opts.commissions.listForProducer(u.id),
+    ]);
+    const refs = new Map<string, string>();
+    for (const c of commissions)
+      if (entries.some((e) => e.commissionId === c.id))
+        refs.set(c.id, (await opts.orders.findById(c.orderId))?.reference ?? '');
+    const orderOf = new Map(commissions.map((c) => [c.id, c.orderId]));
+    return {
+      balanceFcfa: balance,
+      lowThresholdFcfa: s.commissionCreditLowFcfa,
+      commissionPercent: s.producerCommissionPercent,
+      minTopupFcfa: COMMISSION_CREDIT_MIN_TOPUP_FCFA,
+      maxTopupFcfa: COMMISSION_CREDIT_MAX_TOPUP_FCFA,
+      /** Commandes payées à la livraison en attente de commission. */
+      dueCount: commissions.filter((c) => c.status === 'due').length,
+      entries: entries.map((e) => ({
+        id: e.id,
+        kind: e.kind,
+        amountFcfa: e.amountFcfa,
+        note: e.note,
+        orderId: e.commissionId ? (orderOf.get(e.commissionId) ?? null) : null,
+        orderReference: e.commissionId ? (refs.get(e.commissionId) ?? null) : null,
+        createdAt: e.createdAt.toISOString(),
+      })),
+      pendingTopups: topups
+        .filter((t) => t.status === 'pending')
+        .slice(0, 5)
+        .map((t) => ({
+          id: t.id,
+          amountFcfa: t.amountFcfa,
+          provider: t.provider,
+          createdAt: t.createdAt.toISOString(),
+        })),
+    };
+  });
+  app.post(
+    '/me/producer/commission-credit/topup',
+    {
+      preHandler: guard,
+      schema: {
+        body: z.object({
+          amountFcfa: z
+            .number()
+            .int()
+            .min(COMMISSION_CREDIT_MIN_TOPUP_FCFA)
+            .max(COMMISSION_CREDIT_MAX_TOPUP_FCFA),
+          method: z.enum(['wave', 'orange_money']),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const r = await svc.startTopup(u.id, req.body.amountFcfa, req.body.method);
+      if (typeof r === 'string') return fail(reply, r);
+      return { topupId: r.id, launchUrl: r.launchUrl };
+    },
+  );
+
   /** Livraison non effectuée : le producteur demande le remboursement de la commission. */
   app.post(
     '/me/producer/orders/:id/commission/claim',

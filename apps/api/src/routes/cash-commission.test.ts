@@ -8,6 +8,7 @@ import { MemoryCatalogRepo, normalize, type ProductRecord } from '../catalog/rep
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryCashCommissionsRepo } from '../orders/commission-repo.js';
 import { cashConfirmToken } from '../orders/confirm-link.js';
+import { MemoryCommissionCreditRepo } from '../orders/credit-repo.js';
 import { payCashCommission } from '../orders/pay-commission.testutil.js';
 import { MemoryOrdersRepo } from '../orders/repo.js';
 import type { PaymentProvider } from '../payments/provider.js';
@@ -40,6 +41,7 @@ async function setup(paymentProvider?: PaymentProvider) {
   const catalog = new MemoryCatalogRepo([]);
   const orders = new MemoryOrdersRepo();
   const commissions = new MemoryCashCommissionsRepo();
+  const credit = new MemoryCommissionCreditRepo();
   const inbox = new MemoryNotificationsRepo();
   const sent: { to: string; text: string }[] = [];
   const app = await buildApp({
@@ -55,6 +57,7 @@ async function setup(paymentProvider?: PaymentProvider) {
     producerRepo: new MemoryProducerRepo(catalog, users),
     ordersRepo: orders,
     commissionsRepo: commissions,
+    creditRepo: credit,
     notificationsRepo: inbox,
     ...(paymentProvider ? { paymentProvider } : {}),
   });
@@ -80,6 +83,8 @@ async function setup(paymentProvider?: PaymentProvider) {
   const aminata = await reg('Aminata', 'producteur');
   const staff = await reg('Awa', 'acheteur');
   await users.addRole(staff.id, 'admin');
+  const boss = await reg('Ndeye', 'acheteur');
+  await users.addRole(boss.id, 'super_admin');
   const product = (id: string, p: { id: string }, name: string): ProductRecord => ({
     id,
     producerId: p.id,
@@ -168,8 +173,47 @@ async function setup(paymentProvider?: PaymentProvider) {
   const commissionOf = async (orderId: string, producerId: string) =>
     (await commissions.find(orderId, producerId))!;
   const stock = async (id: string) => (await catalog.findById(id))!.quantityKg;
+  /** Recharge du crédit commission via le simulateur (jamais un vrai encaisseur). */
+  const topup = async (
+    who: { auth: Record<string, string> },
+    amountFcfa: number,
+    outcome: 'succeeded' | 'failed' = 'succeeded',
+  ) => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/v1/me/producer/commission-credit/topup',
+      headers: who.auth,
+      payload: { amountFcfa, method: 'wave' },
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    const { topupId } = r.json() as { topupId: string };
+    const settle = await app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${topupId}/settle`,
+      headers: who.auth,
+      payload: { outcome },
+    });
+    expect(settle.statusCode, settle.body).toBe(200);
+    return { topupId, redirect: settle.json().redirect as string };
+  };
+  const creditOf = async (who: { auth: Record<string, string> }) =>
+    (
+      await app.inject({
+        method: 'GET',
+        url: '/v1/me/producer/commission-credit',
+        headers: who.auth,
+      })
+    ).json() as {
+      balanceFcfa: number;
+      dueCount: number;
+      entries: { kind: string; amountFcfa: number; orderReference: string | null }[];
+    };
   return {
     app,
+    credit,
+    boss,
+    topup,
+    creditOf,
     orders,
     commissions,
     sent,
@@ -587,5 +631,235 @@ describe('suivi : temps de préparation annoncé par le producteur', () => {
       payload: { status: 'preparing', prepMinutes: 45 },
     });
     expect((await t.inboxOf(t.buyer))[0]!.body).toMatch(/prête vers \d{1,2}h\d{2}/);
+  });
+});
+
+describe('crédit commission prépayé', () => {
+  it('recharge en montant libre (minimum technique), crédit ajouté une seule fois', async () => {
+    const t = await setup();
+    const tooSmall = await t.app.inject({
+      method: 'POST',
+      url: '/v1/me/producer/commission-credit/topup',
+      headers: t.modou.auth,
+      payload: { amountFcfa: 50, method: 'wave' },
+    });
+    expect(tooSmall.statusCode).toBe(400);
+    const { topupId, redirect } = await t.topup(t.modou, 1234);
+    expect(redirect).toBe('/producer/credit?topup=success');
+    expect((await t.creditOf(t.modou)).balanceFcfa).toBe(1234);
+    // Second règlement (webhook rejoué) : rien de plus
+    await t.app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${topupId}/settle`,
+      headers: t.modou.auth,
+      payload: { outcome: 'succeeded' },
+    });
+    expect((await t.creditOf(t.modou)).balanceFcfa).toBe(1234);
+    // Recharge refusée : pas de crédit
+    await t.topup(t.modou, 500, 'failed');
+    expect((await t.creditOf(t.modou)).balanceFcfa).toBe(1234);
+    // Un autre producteur ne voit pas la recharge de Modou
+    const other = await t.app.inject({
+      method: 'GET',
+      url: `/v1/payments/mock/${topupId}`,
+      headers: t.aminata.auth,
+    });
+    expect(other.statusCode).toBe(404);
+  });
+
+  it('crédit suffisant : commission prélevée, commande validée tout de suite', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 1000);
+    const o = await t.order(['tom']);
+    expect(await t.commissionOf(o.id, t.modou.id)).toMatchObject({
+      status: 'paid',
+      paidVia: 'credit',
+    });
+    const view = await t.app.inject({
+      method: 'GET',
+      url: `/v1/me/producer/orders/${o.id}`,
+      headers: t.modou.auth,
+    });
+    expect(view.json().address).not.toBeNull();
+    expect(view.json().commission).toMatchObject({ status: 'paid', paidVia: 'credit' });
+    expect((await t.step(o.id, t.modou, 'preparing')).statusCode).toBe(200);
+    const c = await t.creditOf(t.modou);
+    expect(c.balanceFcfa).toBe(500);
+    expect(c.entries[0]).toMatchObject({
+      kind: 'debit',
+      amountFcfa: -500,
+      orderReference: o.reference,
+    });
+    // Pas de SMS « Payez … » : la commande est déjà validée
+    expect(t.sent.some((s) => s.to === t.modou.phone && s.text.includes('Payez 500'))).toBe(false);
+  });
+
+  it('crédit insuffisant : flux habituel, puis la recharge valide la commande en attente', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 200);
+    const o = await t.order(['tom']);
+    expect((await t.commissionOf(o.id, t.modou.id)).status).toBe('due');
+    expect((await t.creditOf(t.modou)).dueCount).toBe(1);
+    const payCredit = await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/commission/pay-credit`,
+      headers: t.modou.auth,
+    });
+    expect(payCredit.statusCode).toBe(409);
+    expect(payCredit.json().error).toBe('credit_insufficient');
+    await t.topup(t.modou, 300);
+    expect(await t.commissionOf(o.id, t.modou.id)).toMatchObject({
+      status: 'paid',
+      paidVia: 'credit',
+    });
+    expect((await t.creditOf(t.modou)).balanceFcfa).toBe(0);
+    expect((await t.inboxOf(t.buyer)).some((n) => n.body.includes('a validé votre commande'))).toBe(
+      true,
+    );
+  });
+
+  it('régler la commission d’une commande avec le crédit, depuis la commande', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 300);
+    const o = await t.order(['tom']);
+    expect((await t.commissionOf(o.id, t.modou.id)).status).toBe('due');
+    // Ajout manuel (sans recharge) puis bouton « payer avec mon crédit »
+    await t.credit.addEntry({
+      producerId: t.modou.id,
+      amountFcfa: 200,
+      kind: 'adjustment',
+      commissionId: null,
+      topupId: null,
+      dedupeKey: null,
+      note: 'test',
+      byUserId: null,
+    });
+    const pay = await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/commission/pay-credit`,
+      headers: t.modou.auth,
+    });
+    expect(pay.statusCode, pay.body).toBe(200);
+    expect(pay.json().commission).toMatchObject({ status: 'paid', paidVia: 'credit' });
+    expect(pay.json().address).not.toBeNull();
+    const again = await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/commission/pay-credit`,
+      headers: t.modou.auth,
+    });
+    expect(again.json().error).toBe('commission_not_due');
+    expect((await t.creditOf(t.modou)).balanceFcfa).toBe(0);
+  });
+
+  it('commande annulée : commission rendue sur le crédit, pas de remboursement manuel', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 1000);
+    const o = await t.order(['tom']);
+    const cancel = await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/orders/${o.id}/cancel`,
+      headers: t.buyer.auth,
+    });
+    expect(cancel.statusCode, cancel.body).toBe(200);
+    expect(await t.commissionOf(o.id, t.modou.id)).toMatchObject({
+      status: 'refunded',
+      refundRef: 'crédit commission',
+    });
+    const c = await t.creditOf(t.modou);
+    expect(c.balanceFcfa).toBe(1000);
+    expect(c.entries[0]).toMatchObject({ kind: 'refund', amountFcfa: 500 });
+    expect((await t.inboxOf(t.modou)).some((n) => n.body.includes('rendue sur votre crédit'))).toBe(
+      true,
+    );
+  });
+
+  it('réclamation acceptée : commission recréditée', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 500);
+    const o = await t.order(['tom']);
+    await t.deliver(o.id, t.modou);
+    const claim = await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/commission/claim`,
+      headers: t.modou.auth,
+      payload: { reason: 'Acheteur absent' },
+    });
+    expect(claim.statusCode, claim.body).toBe(200);
+    const c = await t.commissionOf(o.id, t.modou.id);
+    const r = await t.app.inject({
+      method: 'POST',
+      url: `/v1/admin/cash-commissions/${c.id}/decision`,
+      headers: t.staff.auth,
+      payload: { approve: true },
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ status: 'refunded', refundRef: 'crédit commission' });
+    expect((await t.creditOf(t.modou)).balanceFcfa).toBe(500);
+  });
+
+  it('alerte crédit bas (notification + SMS) quand le solde passe sous le seuil', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 1200); // seuil par défaut : 1 000 FCFA
+    await t.order(['tom']); // −500 → 700
+    expect(
+      (await t.inboxOf(t.modou)).some((n) => n.body.includes('crédit commission est bas')),
+    ).toBe(true);
+    const alerts = () => t.sent.filter((s) => s.to === t.modou.phone && s.text.includes('est bas'));
+    expect(alerts()).toHaveLength(1);
+    await t.order(['tom']); // 700 → 200 : déjà sous le seuil, pas de nouvelle alerte
+    expect(alerts()).toHaveLength(1);
+  });
+
+  it('administration : soldes, historique, ajustement avec motif, journalisé', async () => {
+    const t = await setup();
+    await t.topup(t.modou, 800);
+    const adjust = (headers: Record<string, string>, payload: object) =>
+      t.app.inject({
+        method: 'POST',
+        url: `/v1/admin/commission-credit/${t.modou.id}/adjust`,
+        headers,
+        payload,
+      });
+    // Un admin sans le droit de valider les paiements ne peut pas ajuster
+    expect(
+      (await adjust(t.staff.auth, { amountFcfa: 100, reason: 'Test droits' })).statusCode,
+    ).toBe(403);
+    expect((await adjust(t.boss.auth, { amountFcfa: 100, reason: '' })).statusCode).toBe(400);
+    expect((await adjust(t.boss.auth, { amountFcfa: 0, reason: 'Montant nul' })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await adjust(t.boss.auth, { amountFcfa: -900, reason: 'Trop retiré' })).statusCode,
+    ).toBe(409);
+    const ok = await adjust(t.boss.auth, { amountFcfa: -300, reason: 'Recharge en double' });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json().balanceFcfa).toBe(500);
+    const list = await t.app.inject({
+      method: 'GET',
+      url: '/v1/admin/commission-credit',
+      headers: t.staff.auth,
+    });
+    expect(list.json().items).toEqual([
+      expect.objectContaining({ producerId: t.modou.id, balanceFcfa: 500 }),
+    ]);
+    const detail = await t.app.inject({
+      method: 'GET',
+      url: `/v1/admin/commission-credit/${t.modou.id}`,
+      headers: t.staff.auth,
+    });
+    expect(detail.json().entries[0]).toMatchObject({
+      kind: 'adjustment',
+      amountFcfa: -300,
+      note: 'Recharge en double',
+      by: 'Ndeye Test',
+    });
+    expect(detail.json().topups[0]).toMatchObject({ amountFcfa: 800, status: 'succeeded' });
+    const audit = await t.app.inject({
+      method: 'GET',
+      url: '/v1/admin/audit?action=commission_credit',
+      headers: t.boss.auth,
+    });
+    expect(audit.statusCode, audit.body).toBe(200);
+    expect(audit.json().items[0]).toMatchObject({ action: 'commission_credit_adjusted' });
   });
 });

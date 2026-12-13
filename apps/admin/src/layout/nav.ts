@@ -82,6 +82,15 @@ export const NAV: NavItem[] = [
     icon: 'wallet',
   },
   {
+    path: '/credit-commission',
+    label: 'Crédit commission',
+    section: 'Trésorerie',
+    code: 'A07c',
+    group: 'Pilotage',
+    permission: 'payouts.view',
+    icon: 'wallet',
+  },
+  {
     path: '/finance',
     label: 'Finance',
     section: 'Trésorerie',

@@ -58,6 +58,7 @@ export const ACTION_LABEL: Record<string, string> = {
   payout_first_approval: 'Retrait : première approbation',
   payout_approved: 'Retrait approuvé',
   payout_rejected: 'Retrait refusé',
+  commission_credit_adjusted: 'Crédit commission ajusté',
   transaction_review: 'Transaction envoyée au contrôle',
   kiosk_created: 'Dossier de kiosque créé',
   kiosk_check: 'Contrôle de kiosque',
