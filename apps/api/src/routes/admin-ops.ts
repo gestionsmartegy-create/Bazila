@@ -1,6 +1,10 @@
 import {
   GrantablePermission,
   maskPhone,
+  permissionsFor,
+  REVOKED_PREFIX,
+  ROLE_PERMISSIONS,
+  TogglablePermission,
   SenegalMobile,
   STAFF_ROLE_LABEL,
   StaffRole,
@@ -928,6 +932,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       role,
       roleLabel: STAFF_ROLE_LABEL[role],
       grants: await opts.users.listGrants(u.id),
+      permissions: permissionsFor(u.roles, await opts.users.listGrants(u.id)),
       ...(await accessOf(u.id)),
       lastActivityAt: logins[0]?.createdAt.toISOString() ?? null,
       lastReviewAt: reviewAt?.toISOString() ?? null,
@@ -1034,6 +1039,36 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       await opts.users.setGrant(u.id, req.body.permission, req.body.on, me);
       await log(me, req.body.on ? 'staff_grant_added' : 'staff_grant_removed', u.id, {
         permission: req.body.permission,
+      });
+      return teamDto(u, await opts.admin.listRecentAudit(2000));
+    },
+  );
+
+  // Interrupteur par permission : accorde ou retire une permission à un membre, que son rôle la
+  // donne ou non. Appliqué côté serveur à chaque requête ; un Super Admin garde tout.
+  app.put(
+    '/team/:id/permissions',
+    {
+      preHandler: g('roles.manage'),
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ permission: TogglablePermission, on: z.boolean() }),
+      },
+    },
+    async (req, reply) => {
+      const me = getStaff(req).user.id;
+      if (req.params.id === me) return reply.code(409).send({ error: 'self' });
+      const u = await opts.users.findById(req.params.id);
+      const role = u && staffRoleOf(u.roles);
+      if (!u || !role) return reply.code(404).send({ error: 'not_found' });
+      if (role === 'super_admin') return reply.code(409).send({ error: 'super_admin_all' });
+      const p = req.body.permission;
+      const byRole = ROLE_PERMISSIONS[role].includes(p);
+      // Une seule ligne par permission : « p » ajoutée, « -p » retirée, rien = comme le rôle.
+      await opts.users.setGrant(u.id, p, req.body.on && !byRole, me);
+      await opts.users.setGrant(u.id, `${REVOKED_PREFIX}${p}`, !req.body.on && byRole, me);
+      await log(me, req.body.on ? 'staff_grant_added' : 'staff_grant_removed', u.id, {
+        permission: p,
       });
       return teamDto(u, await opts.admin.listRecentAudit(2000));
     },

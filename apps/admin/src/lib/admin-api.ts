@@ -714,6 +714,8 @@ export interface TeamMember {
   role: StaffRole;
   roleLabel: string;
   grants: string[];
+  /** Permissions effectives : rôle, plus les ajouts, moins les retraits. */
+  permissions: Permission[];
   protection: string;
   /** Accès à la console (API-WEB-017). */
   access: {
@@ -756,8 +758,8 @@ export const resetMember2fa = (id: string) =>
   api<TeamMember>(`${A}/team/${id}/reset-2fa`, { json: {} });
 export const setMemberRole = (id: string, role: StaffRole) =>
   api<TeamMember>(`${A}/team/${id}/role`, { json: { role } });
-export const setMemberGrant = (id: string, permission: string, on: boolean) =>
-  api<TeamMember>(`${A}/team/${id}/grants`, { json: { permission, on } });
+export const setMemberPermission = (id: string, permission: Permission, on: boolean) =>
+  api<TeamMember>(`${A}/team/${id}/permissions`, { method: 'PUT', json: { permission, on } });
 export const reviewMember = (id: string) => api<TeamMember>(`${A}/team/${id}/review`, { json: {} });
 export const removeMember = (id: string) =>
   api<null>(`${A}/team/${id}`, { method: 'DELETE', json: {} });

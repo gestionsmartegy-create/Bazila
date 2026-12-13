@@ -148,6 +148,41 @@ describe('administration web : socle (API-WEB-001/002/005/014)', () => {
     ).toBe(200);
   });
 
+  it('interrupteurs de permissions : ajouter ou retirer, appliqué côté serveur', async () => {
+    const app = await appP;
+    const me = async (who: string) =>
+      (await app.inject({ method: 'GET', url: '/v1/admin/me', headers: auth[who] })).json();
+    const toggle = (id: string, permission: string, on: boolean, who = 'Awa') =>
+      app.inject({
+        method: 'PUT',
+        url: `/v1/admin/team/${id}/permissions`,
+        headers: auth[who],
+        payload: { permission, on },
+      });
+    // Retirer au support une permission de son rôle : l'accès est vraiment bloqué.
+    const off = await toggle(ids.Moussa!, 'orders.view', false);
+    expect(off.statusCode).toBe(200);
+    expect(off.json().permissions).not.toContain('orders.view');
+    expect((await me('Moussa')).permissions).not.toContain('orders.view');
+    // Lui accorder une permission que son rôle n'a pas : la vue d'ensemble s'ouvre.
+    await toggle(ids.Moussa!, 'dashboard.view', true);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/admin/overview', headers: auth.Moussa }))
+        .statusCode,
+    ).not.toBe(403);
+    // Revenir en arrière rend l'état du rôle, sans ligne en trop.
+    await toggle(ids.Moussa!, 'orders.view', true);
+    await toggle(ids.Moussa!, 'dashboard.view', false);
+    expect((await me('Moussa')).permissions).toContain('orders.view');
+    expect((await me('Moussa')).permissions).not.toContain('dashboard.view');
+    expect(await users.listGrants(ids.Moussa!)).toEqual([]);
+    // Garde-fous : réservé au Super Admin, pas sur soi, un Super Admin garde tout,
+    // la gestion de l'équipe n'est pas un interrupteur.
+    expect((await toggle(ids.Moussa!, 'orders.view', false, 'Ousmane')).statusCode).toBe(403);
+    expect((await toggle(ids.Awa!, 'orders.view', false)).json()).toEqual({ error: 'self' });
+    expect((await toggle(ids.Moussa!, 'roles.manage', true)).statusCode).toBe(400);
+  });
+
   it('KYC : risque élevé et second contrôle par un autre membre de l’équipe', async () => {
     const app = await appP;
     const old = new Date(Date.now() - 3 * 86_400_000);
