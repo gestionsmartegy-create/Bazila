@@ -1,4 +1,4 @@
-import { ROLE_PERMISSIONS, toE164Senegal, type StaffRole } from '@bazila/shared';
+import { ROLE_PERMISSIONS, toE164Senegal, type Permission, type StaffRole } from '@bazila/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError } from '../lib/api';
@@ -10,7 +10,7 @@ import {
   setMember2faRequired,
   reviewMember,
   sendAccessLink,
-  setMemberGrant,
+  setMemberPermission,
   setMemberRole,
   type SetupLink,
   type TeamMember,
@@ -99,12 +99,118 @@ const ROLES: Record<
     footer: 'Preuve d’identité, consentement ou escalade documentée',
   },
 };
-const GRANTS = [
-  ['payouts.approve', 'Approuver les paiements'],
-  ['kiosks.activate', 'Activer les kiosques'],
-  ['security.view', 'Consulter la sécurité'],
-  ['security.manage', 'Gérer la sécurité'],
-] as const;
+/** Interrupteurs de permissions, par section de l'admin. */
+const PERMISSION_GROUPS: { title: string; items: [Permission, string][] }[] = [
+  { title: 'Pilotage', items: [['dashboard.view', 'Voir la vue d’ensemble']] },
+  {
+    title: 'Utilisateurs',
+    items: [
+      ['users.view', 'Voir les utilisateurs'],
+      ['users.manage', 'Gérer les comptes (suspendre, modifier)'],
+    ],
+  },
+  {
+    title: 'Validation KYC',
+    items: [
+      ['kyc.view', 'Voir les dossiers KYC'],
+      ['kyc.decide', 'Valider ou refuser un KYC'],
+    ],
+  },
+  {
+    title: 'Commandes et transactions',
+    items: [
+      ['orders.view', 'Voir les commandes'],
+      ['orders.manage', 'Gérer les commandes'],
+      ['transactions.view', 'Voir les transactions'],
+    ],
+  },
+  {
+    title: 'Paiements',
+    items: [
+      ['payouts.view', 'Voir les paiements'],
+      ['payouts.approve', 'Approuver les paiements'],
+    ],
+  },
+  { title: 'Litiges', items: [['disputes.manage', 'Traiter les litiges']] },
+  {
+    title: 'Kiosques',
+    items: [
+      ['kiosks.view', 'Voir les kiosques'],
+      ['kiosks.activate', 'Activer les kiosques'],
+    ],
+  },
+  {
+    title: 'Support',
+    items: [
+      ['support.view', 'Voir les tickets'],
+      ['support.account_actions', 'Actions sur les comptes clients'],
+    ],
+  },
+  {
+    title: 'Sécurité',
+    items: [
+      ['security.view', 'Consulter la sécurité'],
+      ['security.manage', 'Gérer la sécurité'],
+    ],
+  },
+  {
+    title: 'Rapports',
+    items: [
+      ['reports.view', 'Voir les rapports'],
+      ['reports.export', 'Exporter les rapports'],
+    ],
+  },
+  {
+    title: 'Réglages',
+    items: [
+      ['settings.view', 'Voir les réglages'],
+      ['settings.manage', 'Modifier les réglages'],
+    ],
+  },
+];
+const PERMISSION_LABEL = new Map(PERMISSION_GROUPS.flatMap((g) => g.items));
+
+/** Ajouts et retraits par rapport au rôle, pour le résumé de la liste. */
+const permissionChanges = (m: TeamMember) => {
+  if (m.role === 'super_admin') return 'Tous les droits';
+  const base = ROLE_PERMISSIONS[m.role];
+  const added = m.permissions.filter((p) => !base.includes(p));
+  const removed = base.filter((p) => !m.permissions.includes(p));
+  const parts = [
+    ...added.map((p) => `+ ${PERMISSION_LABEL.get(p) ?? p}`),
+    ...removed.map((p) => `− ${PERMISSION_LABEL.get(p) ?? p}`),
+  ];
+  return parts.length ? parts.join(' · ') : 'Droits du rôle';
+};
+
+/** Interrupteur accessible (rôle « switch »). */
+function Toggle({
+  on,
+  label,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  label: string;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors duration-150 disabled:opacity-50 ${on ? 'bg-action' : 'bg-line'}`}
+    >
+      <span
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-150 ${on ? 'left-[18px]' : 'left-0.5'}`}
+      />
+    </button>
+  );
+}
 
 const ROLE_NAME: Record<StaffRole, string> = {
   support: 'Support',
@@ -272,12 +378,7 @@ export function Access() {
               <td>
                 <p className="font-medium">{m.name}</p>
                 <p className="text-ink-muted">
-                  {m.access.email ?? 'Pas d’accès email'} ·{' '}
-                  {m.role === 'super_admin'
-                    ? 'Tous les droits'
-                    : m.grants.length
-                      ? m.grants.map((g) => GRANTS.find(([k]) => k === g)?.[1] ?? g).join(' · ')
-                      : 'Aucune habilitation'}
+                  {m.access.email ?? 'Pas d’accès email'} · {permissionChanges(m)}
                 </p>
               </td>
               <td>
@@ -641,39 +742,92 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
                 <option value="super_admin">Super Admin</option>
               </select>
             </label>
-            {m.role !== 'super_admin' && (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 font-medium">Habilitations individuelles</legend>
-                {GRANTS.map(([k, label]) => (
-                  <label key={k} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={m.grants.includes(k)}
-                      onChange={(e) => {
-                        const on = e.target.checked;
-                        setPending({
-                          title: `${on ? 'Accorder' : 'Retirer'} « ${label} » à ${m.name} ?`,
-                          confirmLabel: on ? 'Accorder' : 'Retirer',
-                          danger: !on,
-                          run: () =>
-                            act(
-                              () => setMemberGrant(m.id, k, on),
-                              on
-                                ? `Habilitation accordée : ${label}`
-                                : `Habilitation retirée : ${label}`,
-                            ),
-                        });
-                      }}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-            )}
+            <PermissionToggles m={m} />
           </>
         )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Permissions du membre, une par interrupteur : chaque bascule s'enregistre tout de suite
+ * (la case bouge immédiatement, et revient si le serveur refuse).
+ */
+function PermissionToggles({ m }: { m: TeamMember }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const apply = useApplyMember();
+  const base = m.role === 'super_admin' ? null : ROLE_PERMISSIONS[m.role];
+  const save = useMutation({
+    mutationFn: ({ p, on }: { p: Permission; on: boolean }) => setMemberPermission(m.id, p, on),
+    onMutate: ({ p, on }) => {
+      qc.setQueryData<Awaited<ReturnType<typeof getTeam>>>(['team'], (old) =>
+        old
+          ? {
+              ...old,
+              members: old.members.map((x) =>
+                x.id === m.id
+                  ? {
+                      ...x,
+                      permissions: on
+                        ? [...x.permissions, p]
+                        : x.permissions.filter((y) => y !== p),
+                    }
+                  : x,
+              ),
+            }
+          : old,
+      );
+    },
+    onSuccess: async (r, { p, on }) => {
+      toast(`${on ? 'Droit accordé' : 'Droit retiré'} : ${PERMISSION_LABEL.get(p) ?? p}`);
+      await apply(r);
+    },
+    onError: async (e) => {
+      toast(fail(e), 'err');
+      await qc.invalidateQueries({ queryKey: ['team'] });
+    },
+  });
+  if (!base)
+    return (
+      <p className="rounded-ctl bg-surface px-3 py-2 text-table text-ink-muted">
+        Un Super Admin a tous les droits.
+      </p>
+    );
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h3 className="font-medium">Autorisations</h3>
+        <p className="text-table text-ink-muted">
+          Chaque interrupteur s’applique tout de suite. « Modifié » signale un écart avec le rôle{' '}
+          {m.roleLabel}.
+        </p>
+      </div>
+      {PERMISSION_GROUPS.map((g) => (
+        <div key={g.title} className="flex flex-col gap-1">
+          <p className="text-table font-medium text-ink-muted">{g.title}</p>
+          {g.items.map(([p, label]) => {
+            const on = m.permissions.includes(p);
+            const changed = on !== base.includes(p);
+            return (
+              <div key={p} className="flex items-center gap-3 py-1">
+                <span className="flex-1 text-table">
+                  {label}
+                  {changed && <span className="ml-2 text-ink-muted">· Modifié</span>}
+                </span>
+                <Toggle
+                  on={on}
+                  label={label}
+                  disabled={save.isPending}
+                  onChange={(next) => save.mutate({ p, on: next })}
+                />
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </section>
   );
 }
 

@@ -87,17 +87,34 @@ export function staffRoleOf(roles: readonly (Role | string)[]): StaffRole | null
   return null;
 }
 
-/** Permissions effectives : celles du rôle interne plus les habilitations individuelles. */
+/**
+ * Permissions que le Super Admin peut accorder ou retirer membre par membre. La gestion de
+ * l'équipe (`roles.manage`) reste liée au rôle Super Admin.
+ */
+export const TogglablePermission = Permission.exclude(['roles.manage']);
+export type TogglablePermission = z.infer<typeof TogglablePermission>;
+
+/** Préfixe d'une permission retirée à un membre alors que son rôle la donne (« -orders.manage »). */
+export const REVOKED_PREFIX = '-';
+
+/**
+ * Permissions effectives : celles du rôle interne, plus les habilitations accordées, moins les
+ * permissions retirées individuellement. Un Super Admin a toujours toutes les permissions.
+ */
 export function permissionsFor(
   roles: readonly (Role | string)[],
   grants: readonly string[] = [],
 ): Permission[] {
   const role = staffRoleOf(roles);
   if (!role) return [];
+  if (role === 'super_admin') return [...Permission.options];
   const set = new Set<Permission>(ROLE_PERMISSIONS[role]);
   for (const g of grants) {
-    const p = GrantablePermission.safeParse(g);
-    if (p.success) set.add(p.data);
+    const revoked = g.startsWith(REVOKED_PREFIX);
+    const p = TogglablePermission.safeParse(revoked ? g.slice(REVOKED_PREFIX.length) : g);
+    if (!p.success) continue;
+    if (revoked) set.delete(p.data);
+    else set.add(p.data);
   }
   return Permission.options.filter((p) => set.has(p));
 }
