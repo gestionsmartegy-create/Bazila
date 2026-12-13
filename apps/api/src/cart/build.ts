@@ -1,3 +1,4 @@
+import { quoteDelivery, type PlatformSettings } from '@bazila/shared';
 import type { Address, CartRepo, Kiosk } from './repo.js';
 import { effectivePrice } from '../catalog/promo.js';
 import { distanceKm } from './repo.js';
@@ -13,8 +14,13 @@ export const kioskDto = (k: Kiosk, from?: { lat: number; lng: number }) => ({
 export interface CartDeps {
   cart: CartRepo;
   catalog: CatalogRepo;
-  deliveryFeeFcfa: () => Promise<number>;
+  /** Règles de livraison courantes (zones, plafond de poids, frais franchisé). */
+  delivery: () => Promise<DeliveryRules>;
 }
+export type DeliveryRules = Pick<
+  PlatformSettings,
+  'deliveryZones' | 'deliveryMaxKg' | 'franchiseDeliveryFeeFcfa'
+>;
 
 /** Panier calculé (US-ACH-005) : lignes valorisées (prix négocié si valide), frais, indisponibles. */
 export async function buildCart(deps: CartDeps, userId: string) {
@@ -59,13 +65,31 @@ export async function buildCart(deps: CartDeps, userId: string) {
     addresses.find((a) => a.isDefault) ??
     null;
   const kiosk = meta.kioskId ? await deps.cart.findKiosk(meta.kioskId) : null;
-  const deliveryFee = meta.mode === 'delivery' && lines.length ? await deps.deliveryFeeFcfa() : 0;
+  // Frais par zone (selon le département de l'adresse de l'acheteur), jusqu'au plafond de poids.
+  let delivery = null;
+  if (meta.mode === 'delivery' && lines.length && address) {
+    const rules = await deps.delivery();
+    const kioskInRegion = address.region
+      ? (await deps.cart.listKiosks()).some((k) => k.region === address.region)
+      : false;
+    delivery = quoteDelivery({
+      department: address.department,
+      region: address.region,
+      weightKg: lines.reduce((n, l) => n + l.effectiveQtyKg, 0),
+      zones: rules.deliveryZones,
+      maxKg: rules.deliveryMaxKg,
+      franchiseFeeFcfa: rules.franchiseDeliveryFeeFcfa,
+      kioskInRegion,
+    });
+  }
+  const deliveryFee = delivery?.feeFcfa ?? 0;
   return {
     mode: meta.mode,
     address: address ? addressDto(address) : null,
     kiosk: kiosk ? kioskDto(kiosk) : null,
     lines,
     unavailable,
+    delivery,
     summary: {
       subtotal,
       deliveryFee,

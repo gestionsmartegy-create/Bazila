@@ -25,7 +25,8 @@ type NumKey = Exclude<keyof PlatformSettings, 'supportPhone'>;
 const FIELDS: { key: NumKey; unit: string }[] = [
   { key: 'producerCommissionPercent', unit: '%' },
   { key: 'franchiseCommissionPercent', unit: '%' },
-  { key: 'deliveryFeeFcfa', unit: 'FCFA' },
+  { key: 'deliveryMaxKg', unit: 'kg' },
+  { key: 'franchiseDeliveryFeeFcfa', unit: 'FCFA' },
   { key: 'withdrawalCapWithoutKycFcfa', unit: 'FCFA' },
   { key: 'cashOnDeliveryCapFcfa', unit: 'FCFA' },
   { key: 'offerExpiryMinutes', unit: 'min' },

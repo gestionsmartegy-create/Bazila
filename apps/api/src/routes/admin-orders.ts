@@ -224,6 +224,8 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
         paymentMethod: o.paymentMethod,
         subtotalFcfa: o.subtotalFcfa,
         deliveryFeeFcfa: o.deliveryFeeFcfa,
+        deliveryZone: o.deliveryZone,
+        deliveryFeeToAgree: o.deliveryFeeToAgree,
         totalFcfa: o.totalFcfa,
         commissionFcfa: o.commissionFcfa,
         late: lateReason(o, readyAt),

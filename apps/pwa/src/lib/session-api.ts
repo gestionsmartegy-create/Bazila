@@ -127,7 +127,7 @@ export const getPublicSettings = () =>
   api<{
     supportPhone: string;
     negotiationMinKg: number;
-    deliveryFeeFcfa: number;
+    deliveryMaxKg: number;
     withdrawalCapWithoutKycFcfa: number;
     cashOnDeliveryCapFcfa: number;
     paymentProvider: 'mock' | 'wave' | 'orange_money';

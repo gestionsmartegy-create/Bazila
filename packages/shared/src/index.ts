@@ -7,3 +7,4 @@ export * from './settings.js';
 export * from './notifications.js';
 export * from './senegal.js';
 export * from './staff.js';
+export * from './delivery.js';

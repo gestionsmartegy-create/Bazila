@@ -470,7 +470,7 @@ export async function buildApp({
     cartDeps: {
       cart,
       catalog,
-      deliveryFeeFcfa: async () => (await settings.get()).deliveryFeeFcfa,
+      delivery: () => settings.get(),
     },
     producer,
     users,

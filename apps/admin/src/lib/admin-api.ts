@@ -862,6 +862,10 @@ export interface AdminOrderDetail extends Omit<
   refund: { status: 'none' | 'to_refund' | 'refunded'; at: string | null; ref: string | null };
   subtotalFcfa: number;
   deliveryFeeFcfa: number;
+  /** Zone de livraison retenue (ex. « Banlieue ») ; absent sur une API antérieure. */
+  deliveryZone?: string | null;
+  /** Plus de 20 kg : frais à convenir avec le producteur, hors total. */
+  deliveryFeeToAgree?: boolean;
   commissionFcfa: number;
   buyer: { id: string; name: string; phone: string | null };
   address: { line: string; landmark: string | null; contactPhone: string | null } | null;

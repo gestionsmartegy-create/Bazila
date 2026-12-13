@@ -134,6 +134,8 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
       payload: {
         label: 'Maison',
         type: 'home',
+        region: 'dakar',
+        department: 'Dakar',
         line: 'Villa 12, Cité Keur Gorgui, Dakar',
         contactPhone: '+221771234567',
         isDefault: true,
@@ -238,8 +240,8 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
       mode: 'delivery',
       paymentMethod: 'cash_on_delivery',
       subtotalFcfa: 5000,
-      deliveryFeeFcfa: 1500,
-      totalFcfa: 6500,
+      deliveryFeeFcfa: 2000,
+      totalFcfa: 7000,
       itemCount: 10,
     });
     expect(o.reference).toMatch(/^BZ-\d{4,}$/);

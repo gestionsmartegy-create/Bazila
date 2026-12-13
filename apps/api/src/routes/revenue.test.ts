@@ -112,6 +112,8 @@ describe('revenus, retraits et évaluations (US-PROD-009..011, US-ACH-012)', () 
       payload: {
         label: 'Maison',
         type: 'home',
+        region: 'dakar',
+        department: 'Dakar',
         line: 'Villa 12, Cité Keur Gorgui, Dakar',
         isDefault: true,
       },

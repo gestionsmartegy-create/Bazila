@@ -26,6 +26,10 @@ export interface OrderDto {
   paymentMethod: PaymentMethod;
   subtotalFcfa: number;
   deliveryFeeFcfa: number;
+  /** Zone retenue (ex. « Banlieue ») ; absent sur une API antérieure. */
+  deliveryZone?: string | null;
+  /** Plus de 20 kg : frais de livraison à convenir, hors total. */
+  deliveryFeeToAgree?: boolean;
   totalFcfa: number;
   itemCount: number;
   etaLabel: string | null;

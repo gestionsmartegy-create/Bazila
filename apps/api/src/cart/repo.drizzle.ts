@@ -25,6 +25,8 @@ const toAddress = (r: typeof addresses.$inferSelect): Address => ({
   landmark: r.landmark,
   lat: r.lat === null ? null : r.lat / 1e6,
   lng: r.lng === null ? null : r.lng / 1e6,
+  region: r.region as Region | null,
+  department: r.department,
   contactPhone: r.contactPhone,
   isDefault: r.isDefault,
   createdAt: r.createdAt,
@@ -80,6 +82,8 @@ export class DrizzleCartRepo implements CartRepo {
           landmark: a.landmark,
           lat: e6(a.lat),
           lng: e6(a.lng),
+          region: a.region ?? null,
+          department: a.department ?? null,
           contactPhone: a.contactPhone,
           isDefault,
         })

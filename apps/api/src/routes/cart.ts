@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SenegalMobile } from '@bazila/shared';
+import { DEFAULT_SETTINGS, Region, SENEGAL_REGIONS, SenegalMobile } from '@bazila/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { accessGuard, getAuth } from '../auth/guards.js';
@@ -20,9 +20,16 @@ const AddressBody = z.object({
   landmark: z.string().trim().max(200).nullable().optional(),
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
+  region: Region.nullable().optional(),
+  department: z.string().trim().min(1).max(60).nullable().optional(),
   contactPhone: SenegalMobile.nullable().optional(),
   isDefault: z.boolean().optional(),
 });
+
+/** Le département doit appartenir à la région choisie (référentiel `SENEGAL_REGIONS`). */
+const departmentMismatch = (region?: string | null, department?: string | null) =>
+  Boolean(department) &&
+  !SENEGAL_REGIONS.find((r) => r.code === region)?.departments.includes(department!);
 
 export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, opts) => {
   const guard = accessGuard(opts.jwtSecret);
@@ -57,9 +64,13 @@ export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, 
     '/me/addresses',
     { preHandler: guard, schema: { body: AddressBody } },
     async (req, reply) => {
-      const { landmark, lat, lng, contactPhone, isDefault, ...rest } = req.body;
+      const { landmark, lat, lng, contactPhone, isDefault, region, department, ...rest } = req.body;
+      if (departmentMismatch(region, department))
+        return reply.code(400).send({ error: 'department_mismatch' });
       const a = await opts.cart.createAddress(getAuth(req).userId, {
         ...rest,
+        region: region ?? null,
+        department: department ?? null,
         landmark: landmark ?? null,
         lat: lat ?? null,
         lng: lng ?? null,
@@ -82,6 +93,21 @@ export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, 
     },
     async (req, reply) => {
       const patch = Object.fromEntries(Object.entries(req.body).filter(([, v]) => v !== undefined));
+      if (req.body.region !== undefined || req.body.department !== undefined) {
+        const cur = await opts.cart.findAddress(req.params.id, getAuth(req).userId);
+        if (!cur) return reply.code(404).send({ error: 'not_found' });
+        const region = req.body.region !== undefined ? req.body.region : cur.region;
+        // Changer de région sans préciser le département l'efface (il appartenait à l'ancienne).
+        const department =
+          req.body.department !== undefined
+            ? req.body.department
+            : region === cur.region
+              ? cur.department
+              : null;
+        if (departmentMismatch(region, department))
+          return reply.code(400).send({ error: 'department_mismatch' });
+        patch.department = department;
+      }
       const a = await opts.cart.updateAddress(req.params.id, getAuth(req).userId, patch);
       if (!a) return reply.code(404).send({ error: 'not_found' });
       return addressDto(a);
@@ -111,10 +137,7 @@ export const cartRoutes: FastifyPluginAsyncZod<CartRoutesOptions> = async (app, 
   const deps = {
     cart: opts.cart,
     catalog: opts.catalog,
-    deliveryFeeFcfa: async () =>
-      opts.settings
-        ? (await opts.settings.get()).deliveryFeeFcfa
-        : DEFAULT_SETTINGS.deliveryFeeFcfa,
+    delivery: async () => (opts.settings ? await opts.settings.get() : DEFAULT_SETTINGS),
   };
   const buildCart = (userId: string) => buildCartFn(deps, userId);
 

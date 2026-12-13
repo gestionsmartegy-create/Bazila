@@ -113,6 +113,8 @@ describe('litiges et analyses admin (US-ADM-001/002/004)', () => {
       payload: {
         label: 'Maison',
         type: 'home',
+        region: 'dakar',
+        department: 'Dakar',
         line: 'Villa 12, Cité Keur Gorgui, Dakar',
         isDefault: true,
       },
@@ -158,7 +160,7 @@ describe('litiges et analyses admin (US-ADM-001/002/004)', () => {
       await app.inject({ method: 'GET', url: '/v1/admin/dashboard', headers: admin })
     ).json();
     expect(dash).toMatchObject({
-      gmvMonthFcfa: 21500,
+      gmvMonthFcfa: 20000, // 40 kg : livraison à convenir, hors total
       commissionMonthFcfa: 1000,
       counts: { transactions: 1, disputes: 0 },
     });
@@ -168,7 +170,7 @@ describe('litiges et analyses admin (US-ADM-001/002/004)', () => {
       headers: admin,
     });
     expect(an.statusCode).toBe(200);
-    expect(an.json().gmv.totalFcfa).toBe(21500);
+    expect(an.json().gmv.totalFcfa).toBe(20000);
     expect(an.json().gmv.series).toHaveLength(7);
     expect(an.json().indicators.activeProducers.value).toBe(1);
     expect(an.json().indicators.activeBuyers.value).toBe(1);

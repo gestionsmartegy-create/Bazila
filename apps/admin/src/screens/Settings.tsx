@@ -6,12 +6,14 @@ import { getSettings, getSettingsHistory, putSettings } from '../lib/admin-api';
 import { useCan, useMe } from '../lib/auth';
 import { dateTime, fcfa } from '../lib/format';
 import { Button, Card, CardTitle, ErrorNote, Loading, PageHeader, Toggle, useToast } from '../ui';
+import { DeliveryZonesCard, zonesSummary } from './DeliveryZones';
 
 type Key = keyof PlatformSettings;
 const NUMBERS: { key: Key; label: string; unit: string }[] = [
   { key: 'producerCommissionPercent', label: 'Commission producteur', unit: '%' },
   { key: 'franchiseCommissionPercent', label: 'Commission franchisé', unit: '%' },
-  { key: 'deliveryFeeFcfa', label: 'Frais de livraison', unit: 'FCFA' },
+  { key: 'deliveryMaxKg', label: 'Poids maximal au frais fixe de livraison', unit: 'kg' },
+  { key: 'franchiseDeliveryFeeFcfa', label: 'Frais de livraison par un franchisé', unit: 'FCFA' },
   { key: 'withdrawalCapWithoutKycFcfa', label: 'Plafond de retrait sans KYC (mois)', unit: 'FCFA' },
   { key: 'cashOnDeliveryCapFcfa', label: 'Plafond du paiement à la livraison', unit: 'FCFA' },
   { key: 'offerExpiryMinutes', label: 'Expiration des offres de négociation', unit: 'min' },
@@ -31,6 +33,7 @@ const LABEL: Partial<Record<Key, string>> = Object.fromEntries([
   ['kioskStockAlertEnabled', 'Alerte stock des kiosques'],
   ['supportPhone', 'Numéro du support'],
   ['oversupplyThresholdKg', 'Seuil de suroffre (kg)'],
+  ['deliveryZones', 'Zones de livraison'],
 ]);
 
 /** US-WEB-013 · Paramètres (A16). */
@@ -131,6 +134,13 @@ export function Settings() {
                 ))}
               </div>
             </Card>
+            <DeliveryZonesCard
+              zones={cur.deliveryZones}
+              maxKg={cur.deliveryMaxKg}
+              editable={editable}
+              saving={save.isPending}
+              onSave={(deliveryZones) => save.mutate({ deliveryZones })}
+            />
           </div>
           <div className="flex flex-col gap-4">
             <Card className="p-5">
@@ -173,11 +183,13 @@ export function Settings() {
 const fmt = (v: unknown) =>
   v === null || v === undefined
     ? 'valeur par défaut'
-    : typeof v === 'boolean'
-      ? v
-        ? 'activé'
-        : 'désactivé'
-      : String(v);
+    : Array.isArray(v)
+      ? zonesSummary(v)
+      : typeof v === 'boolean'
+        ? v
+          ? 'activé'
+          : 'désactivé'
+        : String(v);
 
 function Rule({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
