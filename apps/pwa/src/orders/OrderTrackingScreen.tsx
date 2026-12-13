@@ -35,6 +35,7 @@ import {
   hasReceipt,
   METHOD_LABEL,
   STATUS_LABEL,
+  readyLabel,
   timeOf,
   type OrderDetail,
 } from '../lib/orders-api.js';
@@ -688,7 +689,10 @@ function heroFor(o: OrderDetail, t: TFunction) {
       icon: Package,
       kicker: '',
       title: t('track.hero.preparing'),
-      sub: t('track.hero.eta', { eta: o.etaLabel ?? '24–48h' }),
+      // Temps de préparation annoncé par le producteur
+      sub: o.readyBy
+        ? t('track.hero.readyBy', { time: readyLabel(o.readyBy) })
+        : t('track.hero.eta', { eta: o.etaLabel ?? '24–48h' }),
     };
   return {
     icon: CircleCheck,
@@ -700,7 +704,10 @@ function heroFor(o: OrderDetail, t: TFunction) {
 function stepHint(o: OrderDetail, s: OrderStatus, t: TFunction) {
   if (s === 'delivered' || s === 'ready_for_pickup')
     return t('track.estimated', { eta: o.etaLabel ?? '—' });
-  if (s === 'preparing') return t('track.hint.preparing');
+  if (s === 'preparing')
+    return o.readyBy
+      ? t('track.hint.preparingUntil', { time: readyLabel(o.readyBy) })
+      : t('track.hint.preparing');
   if (s === 'in_transit')
     return o.mode === 'pickup' ? t('track.hint.toKiosk') : t('track.hint.inTransit');
   return '—';

@@ -628,6 +628,8 @@ export const orders = pgTable(
       .default({}),
     /** Espèces : relances envoyées à l'acheteur pour qu'il confirme la réception. */
     buyerReminders: integer('buyer_reminders').notNull().default(0),
+    /** Heure à laquelle la commande doit être prête, annoncée par le(s) producteur(s). */
+    readyBy: timestamp('ready_by', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -37,6 +37,8 @@ export interface OrderRecord {
   cashConfirmations: Record<string, string>;
   /** Espèces : relances envoyées à l'acheteur pour confirmer la réception. */
   buyerReminders: number;
+  /** Heure à laquelle la commande doit être prête (temps de préparation annoncé). */
+  readyBy: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -94,6 +96,7 @@ export type NewOrder = Omit<
   | 'buyerConfirmedAt'
   | 'cashConfirmations'
   | 'buyerReminders'
+  | 'readyBy'
   | 'deliveryZone'
   | 'deliveryFeeToAgree'
 > & { deliveryZone?: string | null; deliveryFeeToAgree?: boolean };
@@ -116,6 +119,7 @@ export type OrderPatch = Partial<
     | 'buyerConfirmedAt'
     | 'cashConfirmations'
     | 'buyerReminders'
+    | 'readyBy'
   >
 >;
 
@@ -180,6 +184,7 @@ export class MemoryOrdersRepo implements OrdersRepo {
       buyerConfirmedAt: null,
       cashConfirmations: {},
       buyerReminders: 0,
+      readyBy: null,
       createdAt: now,
       updatedAt: now,
     };

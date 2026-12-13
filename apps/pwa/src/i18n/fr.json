@@ -1087,6 +1087,7 @@
       "inTransit": "En livraison",
       "delivered": "Livrée",
       "eta": "Arrivée estimée : {{eta}}",
+      "readyBy": "Prête vers {{time}}",
       "etaKiosk": "Arrivée estimée au kiosque",
       "tomorrow": "Demain",
       "readyKicker": "Disponible au kiosque",
@@ -1095,6 +1096,7 @@
     },
     "hint": {
       "preparing": "Collecte chez le producteur",
+      "preparingUntil": "Prête vers {{time}}",
       "inTransit": "Livraison en cours",
       "toKiosk": "Vers le kiosque"
     },
@@ -1145,6 +1147,11 @@
     "delivery": "Livraison",
     "pickup": "Retrait kiosque",
     "prepare": "Préparer",
+    "prepTime": "Temps de préparation",
+    "prepHint": "L'acheteur voit l'heure à laquelle la commande sera prête.",
+    "prepMinutes": "{{n}} min",
+    "prepHours": "{{n}} h",
+    "prepTomorrow": "Demain",
     "ship": "Expédier",
     "sendToKiosk": "Envoyer au kiosque",
     "sendToKioskHint": "Confirmez le départ vers {{name}} : le kiosque validera la réception.",

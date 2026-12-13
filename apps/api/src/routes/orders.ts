@@ -128,6 +128,8 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       createdAt: o.createdAt.toISOString(),
       confirmedAt: o.confirmedAt?.toISOString() ?? null,
       deliveredAt: o.deliveredAt?.toISOString() ?? null,
+      /** Heure annoncée par le producteur à laquelle la commande sera prête. */
+      readyBy: o.readyBy?.toISOString() ?? null,
       cancelRequest: o.cancelRequestedAt
         ? { at: o.cancelRequestedAt.toISOString(), reason: o.cancelReason }
         : null,
@@ -547,6 +549,13 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           agentName: z.string().trim().max(80).optional(),
           agentPhone: z.string().trim().max(20).optional(),
           etaLabel: z.string().trim().max(40).optional(),
+          /** Au passage en préparation : temps annoncé avant que la commande soit prête. */
+          prepMinutes: z
+            .number()
+            .int()
+            .min(10)
+            .max(3 * 24 * 60)
+            .optional(),
         }),
       },
     },
@@ -566,7 +575,9 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
           ...(req.body.etaLabel ? { etaLabel: req.body.etaLabel } : {}),
         });
       const fresh = (await opts.orders.findById(o.id))!;
-      const r = await svc.advanceProducerPart(fresh, u.id, req.body.status);
+      const r = await svc.advanceProducerPart(fresh, u.id, req.body.status, {
+        ...(req.body.prepMinutes ? { prepMinutes: req.body.prepMinutes } : {}),
+      });
       return typeof r === 'string' ? fail(reply, r) : await producerView(r, u.id);
     },
   );
