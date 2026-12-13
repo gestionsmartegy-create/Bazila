@@ -15,6 +15,7 @@ import {
   downloadReceipt,
   getProducerOrders,
   hasReceipt,
+  readyLabel,
   relativeDate,
   setProducerOrderStatus,
   STATUS_BADGE,
@@ -25,6 +26,9 @@ import {
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { CashConfirmationPanel } from './CashConfirmationPanel.js';
 import { CommissionPanel } from './CommissionPanel.js';
+
+/** Temps de préparation proposés au producteur (minutes) ; « demain » = 24 h. */
+const PREP_CHOICES = [30, 60, 120, 240, 24 * 60];
 
 /** US-PROD-009 (socle) · Ventes du producteur : commandes à préparer, expédier, livrer ; historique. */
 export function ProducerOrdersScreen() {
@@ -44,22 +48,27 @@ export function ProducerOrdersScreen() {
   const [eta, setEta] = useState('14h–16h');
   /** Réclamation de commission en cours de saisie (commande, motif). */
   const [claimDraft, setClaimDraft] = useState<{ id: string; reason: string } | null>(null);
+  /** Commande dont le producteur choisit le temps de préparation. */
+  const [prepFor, setPrepFor] = useState<string | null>(null);
   const act = useMutation({
     mutationFn: ({
       id,
       status,
       agentName,
       etaLabel,
+      prepMinutes,
     }: {
       id: string;
       status: 'preparing' | 'in_transit' | 'delivered';
       agentName?: string;
       etaLabel?: string;
+      prepMinutes?: number;
     }) =>
       setProducerOrderStatus(id, {
         status,
         ...(agentName ? { agentName } : {}),
         ...(etaLabel ? { etaLabel } : {}),
+        ...(prepMinutes ? { prepMinutes } : {}),
       }),
     onError: () => {
       // ex. demande d'annulation arrivée entre-temps : on recharge pour l'afficher
@@ -69,6 +78,7 @@ export function ProducerOrdersScreen() {
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ['producer'] });
       setShipping(null);
+      setPrepFor(null);
       toast(t(`porders.toast.${d.status}`, { defaultValue: STATUS_LABEL[d.status] }));
     },
   });
@@ -160,8 +170,7 @@ export function ProducerOrdersScreen() {
             <Button
               className="!w-auto !min-h-0 !px-4 !py-2 !text-caption"
               icon={<Package size={18} strokeWidth={2} />}
-              loading={act.isPending}
-              onClick={() => act.mutate({ id: o.id, status: 'preparing' })}
+              onClick={() => setPrepFor(prepFor === o.id ? null : o.id)}
             >
               {t('porders.prepare')}
             </Button>
@@ -190,6 +199,34 @@ export function ProducerOrdersScreen() {
           <p className="mt-3 flex items-start gap-1.5 rounded-card bg-destructive-soft px-3 py-2 text-caption text-destructive">
             <Pause size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
             {t('porders.cancelPendingHint')}
+          </p>
+        ) : null}
+        {prepFor === o.id && o.status === 'confirmed' && !o.cancelRequest ? (
+          <div className="mt-3 rounded-card bg-bg p-3">
+            <p className="text-caption font-bold">{t('porders.prepTime')}</p>
+            <p className="text-caption text-ink-secondary">{t('porders.prepHint')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {PREP_CHOICES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={act.isPending}
+                  className="min-h-[40px] rounded-pill border border-black/10 bg-surface px-4 text-caption font-semibold disabled:opacity-50"
+                  onClick={() => act.mutate({ id: o.id, status: 'preparing', prepMinutes: m })}
+                >
+                  {m >= 24 * 60
+                    ? t('porders.prepTomorrow')
+                    : m >= 60
+                      ? t('porders.prepHours', { n: m / 60 })
+                      : t('porders.prepMinutes', { n: m })}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {o.status === 'preparing' && o.readyBy ? (
+          <p className="mt-2 text-caption text-ink-secondary">
+            {t('track.hint.preparingUntil', { time: readyLabel(o.readyBy) })}
           </p>
         ) : null}
         {shipping === o.id && !o.cancelRequest ? (

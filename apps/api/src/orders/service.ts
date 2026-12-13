@@ -92,6 +92,10 @@ const PART_TEXT: Partial<Record<OrderStatus, string>> = {
   delivered: 'ont été livrés',
 };
 
+/** Heure lisible au Sénégal (UTC, sans changement d'heure) : « 14h30 ». */
+export const hourOf = (d: Date) =>
+  `${d.getUTCHours()}h${String(d.getUTCMinutes()).padStart(2, '0')}`;
+
 /** Commande annulée avant d'avoir été confirmée (donc avant tout paiement reçu). */
 export const paidAfterCancel = (o: OrderRecord) => o.status === 'cancelled' && !o.confirmedAt;
 
@@ -600,7 +604,9 @@ export class OrderService {
       await this.smsConfirmLink(updated);
     if (byUserId !== o.buyerId && opts.notifyBuyer !== false) {
       const body: Partial<Record<OrderStatus, string>> = {
-        preparing: `Votre commande ${o.reference} est en préparation chez le producteur.`,
+        preparing: o.readyBy
+          ? `Votre commande ${o.reference} est en préparation chez le producteur, prête vers ${hourOf(o.readyBy)}.`
+          : `Votre commande ${o.reference} est en préparation chez le producteur.`,
         in_transit:
           o.mode === 'delivery'
             ? `Votre commande ${o.reference} est en route (${o.etaLabel ?? '24–48h'}).`
@@ -641,6 +647,7 @@ export class OrderService {
     o: OrderRecord,
     producerId: string,
     to: OrderStatus,
+    opts: { prepMinutes?: number } = {},
   ): Promise<OrderRecord | CheckoutError> {
     const items = await this.d.orders.listItems(o.id);
     const mine = items.filter((i) => i.producerId === producerId);
@@ -659,6 +666,11 @@ export class OrderService {
       producerId,
       ...(to === 'delivered' ? { fulfilledAt: this.now() } : {}),
     });
+    // Temps de préparation annoncé : la commande est prête quand la part la plus lente l'est.
+    if (to === 'preparing' && opts.prepMinutes) {
+      const at = new Date(this.now().getTime() + opts.prepMinutes * 60_000);
+      if (!o.readyBy || o.readyBy < at) o = (await this.d.orders.update(o.id, { readyBy: at }))!;
+    }
     const producerIds = [...new Set(items.map((i) => i.producerId))];
     const multi = producerIds.length > 1;
     const parts = producerIds.map((pid) =>

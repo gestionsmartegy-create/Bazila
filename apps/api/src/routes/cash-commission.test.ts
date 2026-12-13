@@ -530,3 +530,61 @@ describe('paiement à la livraison : commission réglée par webhook', () => {
     expect((await t.step(o.id, t.modou, 'preparing')).statusCode).toBe(200);
   });
 });
+
+describe('suivi : temps de préparation annoncé par le producteur', () => {
+  it('« prête vers » suit la part la plus lente et apparaît chez l’acheteur', async () => {
+    const t = await setup();
+    const o = await t.order(['tom', 'man'], 'wave');
+    const pay = (
+      await t.app.inject({
+        method: 'POST',
+        url: `/v1/me/orders/${o.id}/pay`,
+        headers: t.buyer.auth,
+      })
+    ).json();
+    await t.app.inject({
+      method: 'POST',
+      url: `/v1/payments/mock/${pay.paymentId}/settle`,
+      headers: t.buyer.auth,
+      payload: { outcome: 'succeeded' },
+    });
+    const prepare = (who: { auth: Record<string, string> }, prepMinutes: number) =>
+      t.app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${o.id}/status`,
+        headers: who.auth,
+        payload: { status: 'preparing', prepMinutes },
+      });
+    const before = Date.now();
+    expect((await prepare(t.modou, 120)).statusCode).toBe(200);
+    expect((await prepare(t.aminata, 30)).statusCode).toBe(200);
+    const view = (
+      await t.app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: t.buyer.auth })
+    ).json();
+    const ready = new Date(view.readyBy).getTime() - before;
+    // La part de Modou (2 h) fixe l'heure, pas celle d'Aminata (30 min)
+    expect(ready).toBeGreaterThanOrEqual(120 * 60_000 - 1000);
+    expect(ready).toBeLessThan(121 * 60_000);
+    // Hors bornes : refusé
+    const bad = await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: t.modou.auth,
+      payload: { status: 'in_transit', prepMinutes: 1 },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('une seule part : l’acheteur est prévenu de l’heure prévue', async () => {
+    const t = await setup();
+    const o = await t.order(['tom']);
+    await payCashCommission(t.app, o.id, t.modou.auth);
+    await t.app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: t.modou.auth,
+      payload: { status: 'preparing', prepMinutes: 45 },
+    });
+    expect((await t.inboxOf(t.buyer))[0]!.body).toMatch(/prête vers \d{1,2}h\d{2}/);
+  });
+});

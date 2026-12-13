@@ -38,6 +38,8 @@ export interface OrderDto {
   createdAt: string;
   confirmedAt: string | null;
   deliveredAt: string | null;
+  /** Heure annoncée par le producteur à laquelle la commande sera prête. */
+  readyBy?: string | null;
   /** Demande d'annulation envoyée à l'équipe (commande payée en ligne). */
   cancelRequest?: { at: string; reason: string | null } | null;
   refund?: { status: 'to_refund' | 'refunded'; at: string | null; ref: string | null } | null;
@@ -175,6 +177,8 @@ export const setProducerOrderStatus = (
     agentName?: string;
     agentPhone?: string;
     etaLabel?: string;
+    /** Passage en préparation : temps annoncé avant que la commande soit prête. */
+    prepMinutes?: number;
   },
 ) => api<OrderDetail>(`/v1/me/producer/orders/${id}/status`, { json: body, headers: auth() });
 /** Espèces : le producteur confirme avoir reçu l'argent de sa part. */
@@ -285,3 +289,8 @@ export function relativeDate(iso: string, now = new Date()): string {
 }
 export const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+/** Heure « prête vers » : l'heure seule aujourd'hui, sinon précédée du jour (« 20 déc. 09:00 »). */
+export function readyLabel(iso: string, now = new Date()): string {
+  const sameDay = new Date(iso).toDateString() === now.toDateString();
+  return sameDay ? timeOf(iso) : `${relativeDate(iso, now)} ${timeOf(iso)}`;
+}
