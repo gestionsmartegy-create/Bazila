@@ -128,7 +128,13 @@ describe('panier et adresses (US-ACH-005/006)', () => {
       method: 'POST',
       url: '/v1/me/addresses',
       headers: auth,
-      payload: { label: 'Maison', type: 'home', line: 'Villa 12, Cité Keur Gorgui, Dakar' },
+      payload: {
+        label: 'Maison',
+        type: 'home',
+        line: 'Villa 12, Cité Keur Gorgui, Dakar',
+        region: 'dakar',
+        department: 'Dakar',
+      },
     });
     expect(a1.statusCode).toBe(201);
     expect(a1.json().isDefault).toBe(true);
@@ -192,8 +198,8 @@ describe('panier et adresses (US-ACH-005/006)', () => {
     ).json();
     expect(cart.summary).toMatchObject({
       subtotal: 2500,
-      deliveryFee: 1500,
-      total: 4000,
+      deliveryFee: 2000,
+      total: 4500,
       itemCount: 5,
     });
     expect(cart.address.label).toBe('Maison'); // adresse par défaut proposée

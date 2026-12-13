@@ -415,7 +415,7 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
     return {
       supportPhone: s.supportPhone,
       negotiationMinKg: s.negotiationMinKg,
-      deliveryFeeFcfa: s.deliveryFeeFcfa,
+      deliveryMaxKg: s.deliveryMaxKg,
       withdrawalCapWithoutKycFcfa: s.withdrawalCapWithoutKycFcfa,
       cashOnDeliveryCapFcfa: s.cashOnDeliveryCapFcfa,
       paymentProvider: opts.paymentProvider ?? 'mock',

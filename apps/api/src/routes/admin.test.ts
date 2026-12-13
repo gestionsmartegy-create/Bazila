@@ -326,8 +326,8 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
   it('paramètres : surcharge persistée et lue par /settings/public ; prix du marché avec tendance', async () => {
     const app = await appP;
     expect(
-      (await app.inject({ method: 'GET', url: '/v1/settings/public' })).json().deliveryFeeFcfa,
-    ).toBe(1500);
+      (await app.inject({ method: 'GET', url: '/v1/settings/public' })).json().deliveryMaxKg,
+    ).toBe(20);
     // Les règles métier sont réservées au Super Admin.
     expect(
       (
@@ -335,7 +335,7 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
           method: 'PUT',
           url: '/v1/admin/settings',
           headers: admin,
-          payload: { deliveryFeeFcfa: 2000 },
+          payload: { deliveryMaxKg: 25 },
         })
       ).statusCode,
     ).toBe(403);
@@ -343,16 +343,16 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
       method: 'PUT',
       url: '/v1/admin/settings',
       headers: superAdmin,
-      payload: { deliveryFeeFcfa: 2000, offerExpiryMinutes: 180 },
+      payload: { deliveryMaxKg: 25, offerExpiryMinutes: 180 },
     });
     expect(put.json().current).toMatchObject({
-      deliveryFeeFcfa: 2000,
+      deliveryMaxKg: 25,
       offerExpiryMinutes: 180,
       producerCommissionPercent: 5,
     });
     expect(
-      (await app.inject({ method: 'GET', url: '/v1/settings/public' })).json().deliveryFeeFcfa,
-    ).toBe(2000);
+      (await app.inject({ method: 'GET', url: '/v1/settings/public' })).json().deliveryMaxKg,
+    ).toBe(25);
     // Un enregistrement partiel ne remet pas les autres règles à leur valeur par défaut.
     const one = await app.inject({
       method: 'PUT',
@@ -360,7 +360,7 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
       headers: superAdmin,
       payload: { kycDualControlHighRisk: false },
     });
-    expect(one.json().current).toMatchObject({ deliveryFeeFcfa: 2000, offerExpiryMinutes: 180 });
+    expect(one.json().current).toMatchObject({ deliveryMaxKg: 25, offerExpiryMinutes: 180 });
     // Le seuil de double approbation des retraits reste borné.
     expect(
       (
@@ -378,7 +378,7 @@ describe('back-office admin (US-ADM-001/003/005/006)', () => {
           method: 'PUT',
           url: '/v1/admin/settings',
           headers: superAdmin,
-          payload: { deliveryFeeFcfa: -5 },
+          payload: { deliveryMaxKg: -5 },
         })
       ).statusCode,
     ).toBe(400);

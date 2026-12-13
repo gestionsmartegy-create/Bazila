@@ -1,3 +1,4 @@
+import type { DeliveryQuote } from '@bazila/shared';
 import { api } from './api.js';
 import type { ProductCard } from './catalog-api.js';
 import { getAccessToken } from './session.js';
@@ -12,6 +13,9 @@ export interface AddressDto {
   landmark: string | null;
   lat: number | null;
   lng: number | null;
+  /** Région et département : déterminent la zone de livraison. Null sur une ancienne adresse. */
+  region: string | null;
+  department: string | null;
   contactPhone: string | null;
   isDefault: boolean;
 }
@@ -44,6 +48,8 @@ export interface CartDto {
   kiosk: KioskDto | null;
   lines: CartLineDto[];
   unavailable: string[];
+  /** Livraison par zone ; null en retrait, panier vide ou sans adresse. */
+  delivery: DeliveryQuote | null;
   summary: { subtotal: number; deliveryFee: number; total: number; itemCount: number };
   deliveryDelay: string;
   pickupDelay: string;

@@ -18,6 +18,8 @@ export type CheckoutError =
   | 'cart_empty'
   | 'cart_unavailable'
   | 'address_required'
+  | 'address_incomplete'
+  | 'delivery_not_served'
   | 'kiosk_required'
   | 'cod_delivery_only'
   | 'cod_over_cap'
@@ -158,6 +160,11 @@ export class OrderService {
     // Produits retirés ou en rupture : l'acheteur doit nettoyer son panier ; une quantité plafonnée est simplement ajustée.
     if (cart.unavailable.length) return 'cart_unavailable';
     if (cart.mode === 'delivery' && !cart.address) return 'address_required';
+    // Zone de livraison : adresse à compléter (département) ou pas encore prise en charge
+    if (cart.mode === 'delivery' && cart.delivery?.status === 'address_incomplete')
+      return 'address_incomplete';
+    if (cart.mode === 'delivery' && cart.delivery?.status === 'not_served')
+      return 'delivery_not_served';
     if (cart.mode === 'pickup' && !cart.kiosk) return 'kiosk_required';
     const s = await this.settings();
     if (isOnlineMethod(method) && !this.d.payments[method]) return 'method_unavailable';
@@ -192,6 +199,8 @@ export class OrderService {
         kioskId: cart.kiosk?.id ?? null,
         subtotalFcfa: cart.summary.subtotal,
         deliveryFeeFcfa: cart.summary.deliveryFee,
+        deliveryZone: cart.delivery?.zoneName ?? null,
+        deliveryFeeToAgree: cart.delivery?.status === 'over_weight',
         totalFcfa: cart.summary.total,
         commissionFcfa: items.reduce((n, i) => n + i.commissionFcfa, 0),
         itemCount: items.reduce((n, i) => n + i.qtyKg, 0),

@@ -73,6 +73,13 @@ export function AddressesScreen() {
                     ) : null}
                   </span>
                   <span className="block text-caption text-ink-secondary">{a.line}</span>
+                  {a.department ? (
+                    <span className="block text-caption text-ink-secondary">{a.department}</span>
+                  ) : (
+                    <span className="block text-caption text-destructive">
+                      {t('addresses.incomplete')}
+                    </span>
+                  )}
                   {a.landmark ? (
                     <span className="flex items-center gap-1 text-caption text-ink-secondary">
                       <MapPin size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />

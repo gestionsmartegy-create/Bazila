@@ -15,6 +15,10 @@ export interface OrderRecord {
   kioskId: string | null;
   subtotalFcfa: number;
   deliveryFeeFcfa: number;
+  /** Zone de livraison retenue au moment de la commande (ex. « Banlieue »), ou null. */
+  deliveryZone: string | null;
+  /** Plus de 20 kg : frais de livraison à convenir avec le producteur, hors total. */
+  deliveryFeeToAgree: boolean;
   totalFcfa: number;
   commissionFcfa: number;
   itemCount: number;
@@ -87,7 +91,9 @@ export type NewOrder = Omit<
   | 'refundRef'
   | 'buyerConfirmedAt'
   | 'cashConfirmations'
->;
+  | 'deliveryZone'
+  | 'deliveryFeeToAgree'
+> & { deliveryZone?: string | null; deliveryFeeToAgree?: boolean };
 export type NewOrderItem = Omit<OrderItemRecord, 'id' | 'orderId' | 'status' | 'fulfilledAt'>;
 export type OrderPatch = Partial<
   Pick<
@@ -155,6 +161,8 @@ export class MemoryOrdersRepo implements OrdersRepo {
   async create(o: NewOrder, items: NewOrderItem[]) {
     const now = new Date();
     const row: OrderRecord = {
+      deliveryZone: null,
+      deliveryFeeToAgree: false,
       ...o,
       id: `o${++this.seq}`,
       confirmedAt: null,

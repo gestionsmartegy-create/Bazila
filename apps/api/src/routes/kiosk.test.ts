@@ -131,6 +131,8 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
       payload: {
         label: 'Kiosque',
         type: 'warehouse',
+        region: 'dakar',
+        department: 'Dakar',
         line: 'Rue 10 × Rue 22, Parcelles Assainies',
         isDefault: true,
       },

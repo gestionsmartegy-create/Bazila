@@ -408,7 +408,10 @@ function OrderModal({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="grid grid-cols-2 rounded-card border border-line text-table md:grid-cols-4">
             {[
               ['Montant', fcfa(o.totalFcfa)],
-              ['Dont livraison', fcfa(o.deliveryFeeFcfa)],
+              [
+                'Dont livraison',
+                `${o.deliveryFeeToAgree ? 'à convenir' : fcfa(o.deliveryFeeFcfa)}${o.deliveryZone ? ` (${o.deliveryZone})` : ''}`,
+              ],
               ['Commission', fcfa(o.commissionFcfa)],
               ['Paiement', METHOD[o.paymentMethod] ?? o.paymentMethod],
             ].map(([k, v]) => (

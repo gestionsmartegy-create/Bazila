@@ -226,7 +226,7 @@ export function renderReceipt(r: ReceiptInput): Promise<Buffer> {
     if (o.paymentMethod === 'cash_on_delivery') total('Encaissé en espèces', fcfa(gross));
   } else {
     total('Sous-total', fcfa(o.subtotalFcfa));
-    total('Livraison', fcfa(o.deliveryFeeFcfa));
+    total('Livraison', o.deliveryFeeToAgree ? 'À convenir' : fcfa(o.deliveryFeeFcfa));
     total('Total', fcfa(o.totalFcfa), true);
     if (audience.kind === 'admin') total('Commission BAZILA', fcfa(o.commissionFcfa));
   }

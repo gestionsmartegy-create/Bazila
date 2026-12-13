@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_DELIVERY_ZONES, DeliveryZones } from './delivery.js';
 
 /**
  * Règles métier paramétrables (US-ADM-006). Valeurs par défaut issues des maquettes
@@ -7,7 +8,12 @@ import { z } from 'zod';
 export const PlatformSettings = z.object({
   producerCommissionPercent: z.number().min(0).max(100).default(5),
   franchiseCommissionPercent: z.number().min(0).max(100).default(3),
-  deliveryFeeFcfa: z.number().int().nonnegative().default(1500),
+  /** Zones de livraison et frais fixe de chacune, selon le département de l'acheteur. */
+  deliveryZones: DeliveryZones.default(DEFAULT_DELIVERY_ZONES),
+  /** Le frais fixe s'applique jusqu'à ce poids ; au-delà, la livraison est à convenir. */
+  deliveryMaxKg: z.number().int().positive().max(10_000).default(20),
+  /** Hors zone, quand un franchisé de la région assure la livraison. */
+  franchiseDeliveryFeeFcfa: z.number().int().nonnegative().default(2000),
   withdrawalCapWithoutKycFcfa: z.number().int().nonnegative().default(100_000),
   cashOnDeliveryCapFcfa: z.number().int().nonnegative().default(50_000),
   offerExpiryMinutes: z.number().int().positive().default(120),

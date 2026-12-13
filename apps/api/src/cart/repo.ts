@@ -22,12 +22,20 @@ export interface Address {
   landmark: string | null;
   lat: number | null;
   lng: number | null;
+  /** Région et département : déterminent la zone de livraison (frais par zone). */
+  region: Region | null;
+  department: string | null;
   contactPhone: string | null;
   isDefault: boolean;
   createdAt: Date;
 }
-export type AddressInput = Omit<Address, 'id' | 'userId' | 'createdAt' | 'isDefault'> & {
+export type AddressInput = Omit<
+  Address,
+  'id' | 'userId' | 'createdAt' | 'isDefault' | 'region' | 'department'
+> & {
   isDefault?: boolean;
+  region?: Region | null;
+  department?: string | null;
 };
 
 export interface CartMeta {
@@ -99,6 +107,8 @@ export class MemoryCartRepo implements CartRepo {
   async createAddress(userId: string, a: AddressInput) {
     const first = !this.addresses.some((x) => x.userId === userId);
     const row: Address = {
+      region: null,
+      department: null,
       ...a,
       isDefault: a.isDefault || first,
       id: `a${this.addresses.length + 1}`,

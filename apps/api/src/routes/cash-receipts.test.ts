@@ -128,6 +128,8 @@ describe('espèces : double confirmation, solde producteur et reçus PDF', () =>
       payload: {
         label: 'Maison',
         type: 'home',
+        region: 'dakar',
+        department: 'Dakar',
         line: 'Villa 12, Cité Keur Gorgui, Dakar',
         isDefault: true,
       },

@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { expiresIn } from '../lib/offers-api.js';
 import { KioskPicker } from '../cart/KioskPicker.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
@@ -172,7 +173,8 @@ export function CartScreen() {
                 <span className="flex-1">
                   <span className="block text-body font-bold">{t('cart.delivery')}</span>
                   <span className="block text-caption text-ink-secondary">
-                    {c.deliveryDelay} · {formatFcfa(1500)}
+                    {c.deliveryDelay}
+                    {deliveryPrice(c, t) ? ` · ${deliveryPrice(c, t)}` : ''}
                   </span>
                 </span>
                 {c.mode === 'delivery' ? (
@@ -207,6 +209,7 @@ export function CartScreen() {
                   </button>
                 </div>
               ) : null}
+              {c.mode === 'delivery' && c.delivery ? <DeliveryNotice c={c} /> : null}
               <button
                 type="button"
                 aria-pressed={c.mode === 'pickup'}
@@ -255,11 +258,18 @@ export function CartScreen() {
               <span>{formatFcfa(c.summary.subtotal)}</span>
             </div>
             <div className="mt-1 flex justify-between text-body">
-              <span>{t('cart.deliveryFee')}</span>
               <span>
-                {c.summary.deliveryFee ? formatFcfa(c.summary.deliveryFee) : t('cart.free')}
+                {c.delivery?.zoneName
+                  ? t('cart.deliveryFeeZone', { zone: c.delivery.zoneName })
+                  : t('cart.deliveryFee')}
               </span>
+              <span>{c.mode === 'pickup' ? t('cart.free') : (deliveryPrice(c, t) ?? '—')}</span>
             </div>
+            {hasFixedFee(c) ? (
+              <p className="text-right text-caption text-ink-secondary">
+                {t('cart.upToKg', { kg: c.delivery!.maxKg })}
+              </p>
+            ) : null}
             <div className="mt-2 flex justify-between border-t border-black/5 pt-2 text-title2">
               <span>{t('cart.total')}</span>
               <span>{formatFcfa(c.summary.total)}</span>
@@ -271,6 +281,9 @@ export function CartScreen() {
               icon="›"
               disabled={
                 (c.mode === 'delivery' && !c.address) ||
+                (c.mode === 'delivery' &&
+                  (c.delivery?.status === 'not_served' ||
+                    c.delivery?.status === 'address_incomplete')) ||
                 (c.mode === 'pickup' && !c.kiosk) ||
                 c.summary.total === 0
               }
@@ -292,5 +305,57 @@ export function CartScreen() {
       />
       <TabBar />
     </main>
+  );
+}
+
+const hasFixedFee = (c: CartDto) =>
+  c.mode === 'delivery' && (c.delivery?.status === 'zone' || c.delivery?.status === 'franchise');
+
+/** Prix affiché de la livraison : frais de la zone avec astérisque (jusqu'au plafond), ou « À convenir ». */
+function deliveryPrice(c: CartDto, t: TFunction): string | null {
+  if (!c.delivery) return null;
+  if (c.delivery.status === 'over_weight') return t('cart.toAgree');
+  if (hasFixedFee(c))
+    return c.delivery.feeFcfa ? `${formatFcfa(c.delivery.feeFcfa)}*` : `${t('cart.free')}*`;
+  return null;
+}
+
+/** Message sous l'adresse : franchisé, plus de 20 kg, hors zone ou adresse à compléter. */
+function DeliveryNotice({ c }: { c: CartDto }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const d = c.delivery!;
+  if (d.status === 'zone') return null;
+  const warn = d.status === 'not_served' || d.status === 'address_incomplete';
+  return (
+    <div
+      role={warn ? 'alert' : 'note'}
+      className={`ml-4 flex items-center gap-3 rounded-card px-4 py-3 text-caption ${warn ? 'bg-destructive-soft text-destructive' : 'bg-surface text-ink-secondary'}`}
+    >
+      <span className="flex-1">
+        {d.status === 'franchise'
+          ? t('cart.franchiseDelivery')
+          : d.status === 'over_weight'
+            ? t('cart.overWeight', { kg: d.maxKg })
+            : d.status === 'not_served'
+              ? t('cart.notServed')
+              : t('cart.addressIncomplete')}
+      </span>
+      {d.status === 'address_incomplete' && c.address ? (
+        <button
+          type="button"
+          className="font-bold text-primary"
+          onClick={() =>
+            void navigate({
+              to: '/addresses/$id',
+              params: { id: c.address!.id },
+              search: { pick: '1' } as never,
+            })
+          }
+        >
+          {t('cart.completeAddress')}
+        </button>
+      ) : null}
+    </div>
   );
 }

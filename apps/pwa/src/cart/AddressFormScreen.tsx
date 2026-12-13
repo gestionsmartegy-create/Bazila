@@ -1,6 +1,6 @@
 import { Check, MapPin } from 'lucide-react';
 import { AddressTypeIcon } from '../components/AddressTypeIcon.js';
-import { toE164Senegal } from '@bazila/shared';
+import { nearestRegion, SENEGAL_REGIONS, toE164Senegal } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -42,6 +42,8 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
     phone: string;
     lat: number | null;
     lng: number | null;
+    region: string;
+    department: string;
     isDefault: boolean;
   }>({
     label: t('addresses.types.home'),
@@ -51,6 +53,8 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
     phone: '',
     lat: null,
     lng: null,
+    region: '',
+    department: '',
     isDefault: false,
   });
   const [gps, setGps] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -64,6 +68,8 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
         phone: existing.contactPhone?.replace('+221', '') ?? '',
         lat: existing.lat,
         lng: existing.lng,
+        region: existing.region ?? '',
+        department: existing.department ?? '',
         isDefault: existing.isDefault,
       });
   }, [existing]);
@@ -71,6 +77,8 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
   const valid =
     f.label.trim().length >= 1 &&
     f.line.trim().length >= 5 &&
+    // Région et département : nécessaires pour déterminer la zone et les frais de livraison
+    Boolean(f.region && f.department) &&
     (f.phone === '' || /^7\d{8}$/.test(f.phone.replace(/\s/g, '')));
   const payload = (): AddressInput => ({
     label: f.label.trim(),
@@ -79,6 +87,8 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
     landmark: f.landmark.trim() || null,
     lat: f.lat,
     lng: f.lng,
+    region: f.region || null,
+    department: f.department || null,
     contactPhone: f.phone ? toE164Senegal(f.phone) : null,
     ...(f.isDefault ? { isDefault: true } : {}),
   });
@@ -100,11 +110,14 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
     setGps('loading');
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setF((s) => ({
-          ...s,
-          lat: Math.round(p.coords.latitude * 1e5) / 1e5,
-          lng: Math.round(p.coords.longitude * 1e5) / 1e5,
-        }));
+        setF((s) => {
+          const lat = Math.round(p.coords.latitude * 1e5) / 1e5;
+          const lng = Math.round(p.coords.longitude * 1e5) / 1e5;
+          // Préremplit la région la plus proche si l'acheteur ne l'a pas encore choisie
+          return s.region
+            ? { ...s, lat, lng }
+            : { ...s, lat, lng, region: nearestRegion(lat, lng).code };
+        });
         setGps('idle');
       },
       () => setGps('error'),
@@ -188,6 +201,48 @@ export function AddressFormScreen({ mode }: { mode: 'new' | 'edit' }) {
             required
           />
         </label>
+        <fieldset className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-caption uppercase tracking-wide text-ink-secondary">
+                {t('addresses.region')}
+              </span>
+              <select
+                className={field}
+                value={f.region}
+                required
+                onChange={(e) => setF({ ...f, region: e.target.value, department: '' })}
+              >
+                <option value="">{t('addresses.choose')}</option>
+                {SENEGAL_REGIONS.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-caption uppercase tracking-wide text-ink-secondary">
+                {t('addresses.department')}
+              </span>
+              <select
+                className={field}
+                value={f.department}
+                required
+                disabled={!f.region}
+                onChange={(e) => setF({ ...f, department: e.target.value })}
+              >
+                <option value="">{t('addresses.choose')}</option>
+                {(SENEGAL_REGIONS.find((r) => r.code === f.region)?.departments ?? []).map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <span className="text-caption text-ink-secondary">{t('addresses.zoneHint')}</span>
+        </fieldset>
         <label className="flex flex-col gap-1.5">
           <span className="text-caption uppercase tracking-wide text-ink-secondary">
             {t('addresses.landmark')}

@@ -415,8 +415,18 @@ export function OrderTrackingScreen() {
           ))}
         </ul>
         <div className="mt-2 flex justify-between text-caption text-ink-secondary">
-          <span>{t('cart.deliveryFee')}</span>
-          <span>{o.deliveryFeeFcfa ? formatFcfa(o.deliveryFeeFcfa) : t('cart.free')}</span>
+          <span>
+            {o.deliveryZone
+              ? t('cart.deliveryFeeZone', { zone: o.deliveryZone })
+              : t('cart.deliveryFee')}
+          </span>
+          <span>
+            {o.deliveryFeeToAgree
+              ? t('cart.toAgree')
+              : o.deliveryFeeFcfa
+                ? formatFcfa(o.deliveryFeeFcfa)
+                : t('cart.free')}
+          </span>
         </div>
         <div className="mt-1 flex justify-between text-body font-bold">
           <span>{t('cart.total')}</span>
