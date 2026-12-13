@@ -353,7 +353,6 @@ const fail = (e: unknown) =>
       email_required: 'Indiquez l’email professionnel du collaborateur.',
       suspended: 'Ce compte est suspendu : réactivez-le avant de lui donner un accès.',
       no_access: 'Ce collaborateur n’a pas encore d’accès email.',
-      super_admin_requires_2fa: 'La 2FA est toujours exigée pour un Super Admin.',
     }) as Record<string, string>
   )[e instanceof ApiError ? String(e.body?.error) : ''] ?? 'L’action a échoué.';
 
@@ -376,7 +375,7 @@ function Invite({ onClose }: { onClose: () => void }) {
         phone: toE164Senegal(f.phone),
         email: f.email.trim().toLowerCase(),
         role: f.role,
-        require2fa: f.require2fa || f.role === 'super_admin',
+        require2fa: f.require2fa,
         ...(f.firstName.trim() ? { firstName: f.firstName.trim() } : {}),
         ...(f.lastName.trim() ? { lastName: f.lastName.trim() } : {}),
       }),
@@ -471,19 +470,15 @@ function Invite({ onClose }: { onClose: () => void }) {
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
-              checked={f.require2fa || f.role === 'super_admin'}
-              disabled={f.role === 'super_admin'}
+              checked={f.require2fa}
               onChange={(e) => setF({ ...f, require2fa: e.target.checked })}
             />
             Exiger la 2FA à la connexion
-            {f.role === 'super_admin' && (
-              <span className="text-ink-muted">(toujours exigée pour un Super Admin)</span>
-            )}
           </label>
           <p className="text-ink-muted">
             La personne reçoit par email un lien pour choisir son mot de passe (et un SMS pour la
             prévenir).{' '}
-            {f.require2fa || f.role === 'super_admin'
+            {f.require2fa
               ? 'À sa première connexion, elle active la 2FA avec une application d’authentification.'
               : 'Elle se connectera avec son email et son mot de passe, sans 2FA.'}
           </p>
@@ -684,13 +679,10 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
               <input
                 type="checkbox"
                 checked={a.totpRequired}
-                disabled={m.role === 'super_admin' || required.isPending}
+                disabled={required.isPending}
                 onChange={(e) => required.mutate(e.target.checked)}
               />
               Exiger la 2FA à la connexion
-              {m.role === 'super_admin' && (
-                <span className="text-ink-muted">(toujours exigée pour un Super Admin)</span>
-              )}
             </label>
           )}
           {link && <LinkResult link={link} />}

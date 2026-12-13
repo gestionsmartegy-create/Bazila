@@ -156,9 +156,8 @@ export const staffAuthRoutes: FastifyPluginAsyncZod<StaffAuthRoutesOptions> = as
       if (cred.totpSecret)
         return { step: 'totp' as const, challengeToken: await signChallenge(cred.userId, 'totp') };
 
-      // 2FA non exigée par le Super Admin pour ce compte : le mot de passe suffit (jamais pour un
-      // Super Admin).
-      if (!cred.totpRequired && who.role !== 'super_admin') {
+      // 2FA non exigée par le Super Admin pour ce compte : le mot de passe suffit.
+      if (!cred.totpRequired) {
         await opts.audit?.log({
           adminId: cred.userId,
           action: 'staff_login',

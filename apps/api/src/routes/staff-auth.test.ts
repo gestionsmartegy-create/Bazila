@@ -373,7 +373,7 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
     expect((await set2fa(ids.Awa!, true)).json().access.totpRequired).toBe(true);
     expect((await login('awa@bazila.sn', PASSWORD)).json().step).toBe('totp_setup');
 
-    // À la création : case « Exiger la 2FA » ; jamais désactivable pour un Super Admin.
+    // À la création : case « Exiger la 2FA », pour tous les rôles.
     const inv = await app.inject({
       method: 'POST',
       url: '/v1/admin/team/invite',
@@ -400,10 +400,10 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
         require2fa: false,
       },
     });
-    expect(boss.json().access.totpRequired).toBe(true);
-    expect((await set2fa(boss.json().id, false)).json()).toEqual({
-      error: 'super_admin_requires_2fa',
-    });
+    // Un Super Admin aussi peut être sans 2FA, puis la retrouver.
+    expect(boss.json().access.totpRequired).toBe(false);
+    expect((await set2fa(boss.json().id, true)).json().access.totpRequired).toBe(true);
+    expect((await set2fa(boss.json().id, false)).json().access.totpRequired).toBe(false);
   });
   it('mot de passe oublié : email de réinitialisation, réponse identique pour un inconnu', async () => {
     const app = await appP;

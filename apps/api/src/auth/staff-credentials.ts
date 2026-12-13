@@ -8,7 +8,7 @@ export interface StaffCredential {
   totpPendingSecret: string | null;
   totpEnabledAt: Date | null;
   totpLastStep: number | null;
-  /** 2FA exigée à la connexion (réglée par un Super Admin ; toujours exigée pour un Super Admin). */
+  /** 2FA exigée à la connexion (réglée par un Super Admin). */
   totpRequired: boolean;
   /** Empreintes des codes de secours restants. */
   recoveryCodes: string[];

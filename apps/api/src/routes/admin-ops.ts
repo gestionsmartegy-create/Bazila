@@ -867,11 +867,10 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
   /** Accès à la console : email, 2FA par application, codes de secours restants (API-WEB-017). */
   const accessOf = async (userId: string) => {
     const c = await opts.credentials.findByUserId(userId);
-    const u = await opts.users.findById(userId);
     const access = {
       email: c?.email ?? null,
       totpEnabled: Boolean(c?.totpSecret),
-      totpRequired: Boolean(u?.roles.includes('super_admin')) || (c?.totpRequired ?? true),
+      totpRequired: c?.totpRequired ?? true,
       recoveryCodesLeft: c?.totpSecret ? c.recoveryCodes.length : 0,
     };
     return {
@@ -986,7 +985,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           roles: [b.role],
         });
       else await opts.users.addRole(u.id, b.role);
-      const require2fa = b.require2fa || b.role === 'super_admin';
+      const require2fa = b.require2fa;
       await log(getStaff(req).user.id, 'staff_invited', u.id, {
         role: b.role,
         email: b.email,
@@ -1105,8 +1104,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
   );
 
   // 2FA exigée ou non pour ce compte, sans le supprimer. La désactiver efface l'application
-  // d'authentification ; la réactiver impose un nouveau QR code à la prochaine connexion. Toujours
-  // exigée pour un Super Admin.
+  // d'authentification ; la réactiver impose un nouveau QR code à la prochaine connexion.
   app.put(
     '/team/:id/2fa-required',
     {
@@ -1118,8 +1116,6 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       if (req.params.id === me) return reply.code(409).send({ error: 'self' });
       const u = await opts.users.findById(req.params.id);
       if (!u || !staffRoleOf(u.roles)) return reply.code(404).send({ error: 'not_found' });
-      if (!req.body.required && u.roles.includes('super_admin'))
-        return reply.code(409).send({ error: 'super_admin_requires_2fa' });
       const c = await opts.credentials.findByUserId(u.id);
       if (!c) return reply.code(409).send({ error: 'no_access' });
       if (c.totpRequired !== req.body.required) {

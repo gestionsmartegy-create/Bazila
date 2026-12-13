@@ -182,7 +182,7 @@ export const staffCredentials = pgTable('staff_credentials', {
   totpPendingSecret: text('totp_pending_secret'), // chiffré ; secret proposé au premier accès
   totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
   totpLastStep: integer('totp_last_step'), // anti-rejeu : dernier pas de 30 s accepté
-  // 2FA exigée par le Super Admin pour ce compte (toujours exigée pour un Super Admin).
+  // 2FA exigée ou non pour ce compte, réglée par un Super Admin.
   totpRequired: boolean('totp_required').notNull().default(true),
   recoveryCodes: text('recovery_codes'), // JSON : empreintes SHA-256 des codes de secours restants
   passwordUpdatedAt: timestamp('password_updated_at', { withTimezone: true })
