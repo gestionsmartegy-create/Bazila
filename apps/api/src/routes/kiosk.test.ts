@@ -9,6 +9,7 @@ import { MemoryFranchiseRepo } from '../franchise/repo.js';
 import { MemoryKioskRepo } from '../kiosk/repo.js';
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryOrdersRepo } from '../orders/repo.js';
+import { payCashCommission } from '../orders/pay-commission.testutil.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
@@ -157,6 +158,7 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
     });
     expect(co.statusCode, co.body).toBe(201);
     const id = co.json().order.id;
+    await payCashCommission(app, id, producer);
     for (const status of ['preparing', 'in_transit', 'delivered'])
       await app.inject({
         method: 'POST',

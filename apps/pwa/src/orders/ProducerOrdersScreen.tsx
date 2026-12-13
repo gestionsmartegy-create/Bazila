@@ -24,6 +24,7 @@ import {
 } from '../lib/orders-api.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
 import { CashConfirmationPanel } from './CashConfirmationPanel.js';
+import { CommissionPanel } from './CommissionPanel.js';
 
 /** US-PROD-009 (socle) · Ventes du producteur : commandes à préparer, expédier, livrer ; historique. */
 export function ProducerOrdersScreen() {
@@ -41,6 +42,8 @@ export function ProducerOrdersScreen() {
   const [shipping, setShipping] = useState<string | null>(null);
   const [agent, setAgent] = useState('');
   const [eta, setEta] = useState('14h–16h');
+  /** Réclamation de commission en cours de saisie (commande, motif). */
+  const [claimDraft, setClaimDraft] = useState<{ id: string; reason: string } | null>(null);
   const act = useMutation({
     mutationFn: ({
       id,
@@ -84,7 +87,9 @@ export function ProducerOrdersScreen() {
   const items = q.data ?? [];
   const active = items.filter((o) => o.active);
   const past = items.filter((o) => !o.active);
-  const Card = ({ o }: { o: OrderDetail }) => {
+  // Rendu par appel direct (pas un composant déclaré ici) : sinon chaque rendu du parent
+  // démonte les cartes et les champs de saisie perdent le focus à chaque frappe.
+  const card = (o: OrderDetail) => {
     const mine = o.items.reduce((n, i) => n + i.lineTotalFcfa, 0);
     const highlighted = params.id === o.id;
     // La liste producteur ne renvoie que ses propres lignes : la première donne son identifiant.
@@ -92,8 +97,11 @@ export function ProducerOrdersScreen() {
     const myCash = o.cash?.producers.find((p) => p.id === meId);
     const canConfirmCash = !!myCash && !myCash.confirmedAt && CASH_CONFIRMABLE.includes(o.status);
     const showCash = !!o.cash && (highlighted || o.active || !o.cash.settled);
+    // Paiement à la livraison : commande à valider en réglant la commission
+    const toValidate = o.commission?.status === 'due' && o.status !== 'cancelled';
     return (
       <li
+        key={o.id}
         className={`rounded-card bg-surface p-4 shadow-card ${highlighted ? 'ring-2 ring-primary' : ''}`}
       >
         <div className="flex items-start gap-3">
@@ -121,7 +129,11 @@ export function ProducerOrdersScreen() {
               {o.mode === 'delivery' ? (
                 <>
                   <Truck size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />
-                  {`${t('porders.delivery')} · ${o.address?.line ?? ''}`}
+                  {`${t('porders.delivery')} · ${
+                    toValidate
+                      ? (o.deliveryZone ?? t('commission.hiddenAddress'))
+                      : (o.address?.line ?? '')
+                  }`}
                 </>
               ) : (
                 <>
@@ -139,6 +151,10 @@ export function ProducerOrdersScreen() {
           {o.cancelRequest ? (
             <span className="text-caption font-semibold text-destructive">
               {t('porders.cancelPending')}
+            </span>
+          ) : toValidate ? (
+            <span className="text-caption font-semibold text-ink-secondary">
+              {t('commission.toValidate')}
             </span>
           ) : o.status === 'confirmed' ? (
             <Button
@@ -220,7 +236,12 @@ export function ProducerOrdersScreen() {
             </Button>
           </div>
         ) : null}
-        {showCash ? (
+        <CommissionPanel
+          order={o}
+          draft={claimDraft?.id === o.id ? claimDraft.reason : null}
+          onDraft={(reason) => setClaimDraft(reason === null ? null : { id: o.id, reason })}
+        />
+        {showCash && !toValidate ? (
           <CashConfirmationPanel order={o} viewer="producer" embedded className="mt-3">
             {canConfirmCash ? (
               <>
@@ -275,21 +296,13 @@ export function ProducerOrdersScreen() {
           <h2 className="mt-4 text-caption font-bold uppercase tracking-wide text-ink-secondary">
             {t('porders.active', { n: active.length })}
           </h2>
-          <ul className="mt-2 flex flex-col gap-cardgap">
-            {active.map((o) => (
-              <Card key={o.id} o={o} />
-            ))}
-          </ul>
+          <ul className="mt-2 flex flex-col gap-cardgap">{active.map((o) => card(o))}</ul>
           {past.length ? (
             <>
               <h2 className="mt-6 text-caption font-bold uppercase tracking-wide text-ink-secondary">
                 {t('porders.history')}
               </h2>
-              <ul className="mt-2 flex flex-col gap-cardgap pb-4">
-                {past.map((o) => (
-                  <Card key={o.id} o={o} />
-                ))}
-              </ul>
+              <ul className="mt-2 flex flex-col gap-cardgap pb-4">{past.map((o) => card(o))}</ul>
             </>
           ) : (
             <div className="pb-4" />

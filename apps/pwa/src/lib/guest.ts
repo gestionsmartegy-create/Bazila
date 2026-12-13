@@ -13,5 +13,6 @@ const GUEST_PATHS = [
   /^\/cart$/,
   /^\/pay\/mock\//,
   /^\/orders\/[^/]+\/payment$/,
+  /^\/c\/[^/]+$/, // lien SMS de confirmation de réception (jeton signé)
 ];
 export const isGuestPath = (path: string) => GUEST_PATHS.some((r) => r.test(path));

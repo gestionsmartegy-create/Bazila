@@ -437,6 +437,11 @@ export function OrderTrackingScreen() {
         </p>
       </section>
 
+      {o.cash && o.status === 'confirmed' && o.cash.producers.some((p) => p.validated === false) ? (
+        <p className="mx-page mt-3 rounded-card bg-gold-soft px-3 py-2 text-caption" role="status">
+          {t('cash.awaitingProducer')}
+        </p>
+      ) : null}
       {o.cash ? (
         <CashConfirmationPanel order={o} viewer="buyer" className="mx-page mt-3">
           {!o.cash.buyerConfirmedAt && CASH_CONFIRMABLE.includes(o.status) ? (

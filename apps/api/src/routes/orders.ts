@@ -6,6 +6,13 @@ import { accessGuard, getAuth } from '../auth/guards.js';
 import { kioskDto } from '../cart/build.js';
 import type { CartRepo } from '../cart/repo.js';
 import type { FranchiseRepo } from '../franchise/repo.js';
+import {
+  COMMISSION_PAID,
+  type CashCommissionRecord,
+  type CashCommissionsRepo,
+  type CommissionPaymentRecord,
+} from '../orders/commission-repo.js';
+import { readCashConfirmToken } from '../orders/confirm-link.js';
 import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
 import { buildReceipt, receiptFileName, type ReceiptAudience } from '../orders/receipt.js';
 import { ACTIVE_STATUSES, OrderService, type CheckoutError } from '../orders/service.js';
@@ -14,6 +21,7 @@ import type { UsersRepo } from '../users/repo.js';
 
 export interface OrdersRoutesOptions {
   orders: OrdersRepo;
+  commissions: CashCommissionsRepo;
   cart: CartRepo;
   users: UsersRepo;
   franchise: FranchiseRepo;
@@ -40,6 +48,9 @@ const ERR: Record<CheckoutError, number> = {
   already_requested: 409,
   cancel_pending: 409,
   not_cash: 409,
+  commission_due: 409,
+  commission_not_due: 409,
+  buyer_confirmed: 409,
 };
 
 export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (app, opts) => {
@@ -48,20 +59,43 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
   const name = (u: Awaited<ReturnType<UsersRepo['findById']>>) =>
     [u?.firstName, u?.lastName].filter(Boolean).join(' ') || '—';
 
-  /** Espèces : qui a confirmé (acheteur : marchandise reçue ; producteurs : argent reçu). */
-  const cashDto = (o: OrderRecord, items: { producerId: string }[]) => {
+  /**
+   * Espèces : qui a confirmé (acheteur : marchandise reçue ; producteurs : argent reçu) et quels
+   * producteurs ont validé la commande en réglant leur commission.
+   */
+  const cashDto = async (o: OrderRecord, items: { producerId: string }[]) => {
     if (o.paymentMethod !== 'cash_on_delivery') return null;
     const producerIds = [...new Set(items.map((i) => i.producerId))];
-    const producers = producerIds.map((id) => ({
-      id,
-      confirmedAt: o.cashConfirmations[id] ?? null,
-    }));
+    const commissions = await opts.commissions.listForOrder(o.id);
+    const producers = producerIds.map((id) => {
+      const c = commissions.find((x) => x.producerId === id);
+      return {
+        id,
+        confirmedAt: o.cashConfirmations[id] ?? null,
+        /** La part est validée (commission réglée, ou aucune commission due). */
+        validated: !c || COMMISSION_PAID.includes(c.status),
+      };
+    });
     return {
       buyerConfirmedAt: o.buyerConfirmedAt?.toISOString() ?? null,
       producers,
       settled: Boolean(o.buyerConfirmedAt) && producers.every((p) => p.confirmedAt),
     };
   };
+  /** Vue producteur de sa commission sur une commande payée à la livraison. */
+  const commissionDto = (c: CashCommissionRecord | null) =>
+    c
+      ? {
+          id: c.id,
+          amountFcfa: c.amountFcfa,
+          status: c.status,
+          dueBy: c.dueBy.toISOString(),
+          paidAt: c.paidAt?.toISOString() ?? null,
+          claimReason: c.claimReason,
+          decisionNote: c.decisionNote,
+          refundRef: c.refundRef,
+        }
+      : null;
 
   const dto = async (o: OrderRecord, detail = false) => {
     const items = await opts.orders.listItems(o.id);
@@ -105,7 +139,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
               at: o.refundedAt?.toISOString() ?? null,
               ref: o.refundRef,
             },
-      cash: cashDto(o, items),
+      cash: await cashDto(o, items),
     };
     if (!detail) return base;
     const [events, kiosk, payments, buyer] = await Promise.all([
@@ -169,6 +203,24 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       status: d.status === 'cancelled' || d.status === 'disputed' ? d.status : part,
       active: ACTIVE_STATUSES.includes(part) && d.status !== 'cancelled',
       items: mine,
+    };
+  };
+  /**
+   * Fiche d'une commande pour un producteur. Paiement à la livraison : tant que sa commission n'est
+   * pas réglée, l'adresse et le numéro de l'acheteur restent masqués (la commande n'est pas validée).
+   */
+  const producerView = async (o: OrderRecord, producerId: string) => {
+    const d = asProducer(await dto(o, true), producerId);
+    const c =
+      o.paymentMethod === 'cash_on_delivery' ? await opts.commissions.find(o.id, producerId) : null;
+    const locked = c !== null && (c.status === 'due' || c.status === 'void');
+    if (!locked || !('address' in d)) return { ...d, commission: commissionDto(c) };
+    return {
+      ...d,
+      commission: commissionDto(c),
+      address: null,
+      agent: null,
+      buyer: { ...d.buyer, phone: null },
     };
   };
   const sendReceipt = async (reply: FastifyReply, o: OrderRecord, audience: ReceiptAudience) => {
@@ -299,14 +351,35 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
   );
 
   // ---- Simulateur de paiement (dev / staging) : l'écran « portefeuille » confirme ou refuse
+  /** Simulateur : paiement de commission du producteur connecté. */
+  const mockCommission = async (paymentId: string, userId: string) => {
+    const payment = await opts.commissions.findPayment(paymentId);
+    const c = payment ? await opts.commissions.findById(payment.commissionId) : null;
+    const order = c ? await opts.orders.findById(c.orderId) : null;
+    if (!payment || !c || !order || c.producerId !== userId) return null;
+    return { payment, order };
+  };
   if (Object.values(opts.payments).some((p) => p?.name === 'mock')) {
     app.get(
       '/payments/mock/:paymentId',
       { preHandler: guard, schema: { params: z.object({ paymentId: z.string() }) } },
       async (req, reply) => {
         const p = await opts.orders.findPayment(req.params.paymentId);
-        const o = p ? await opts.orders.findById(p.orderId) : null;
-        if (!p || !o || o.buyerId !== getAuth(req).userId)
+        if (!p) {
+          const c = await mockCommission(req.params.paymentId, getAuth(req).userId);
+          if (!c) return reply.code(404).send({ error: 'not_found' });
+          return {
+            id: c.payment.id,
+            amountFcfa: c.payment.amountFcfa,
+            reference: c.order.reference,
+            status: c.payment.status,
+            orderId: c.order.id,
+            method: c.payment.provider === 'orange_money' ? 'orange_money' : 'wave',
+            kind: 'commission' as const,
+          };
+        }
+        const o = await opts.orders.findById(p.orderId);
+        if (!o || o.buyerId !== getAuth(req).userId)
           return reply.code(404).send({ error: 'not_found' });
         return {
           id: p.id,
@@ -329,8 +402,18 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       },
       async (req, reply) => {
         const p = await opts.orders.findPayment(req.params.paymentId);
-        const o = p ? await opts.orders.findById(p.orderId) : null;
-        if (!p || !o || o.buyerId !== getAuth(req).userId)
+        if (!p) {
+          const c = await mockCommission(req.params.paymentId, getAuth(req).userId);
+          if (!c) return reply.code(404).send({ error: 'not_found' });
+          const r = await svc.settleCommissionPayment(c.payment, req.body.outcome);
+          return {
+            orderId: c.order.id,
+            status: r?.status ?? null,
+            redirect: `/producer/orders/${c.order.id}`,
+          };
+        }
+        const o = await opts.orders.findById(p.orderId);
+        if (!o || o.buyerId !== getAuth(req).userId)
           return reply.code(404).send({ error: 'not_found' });
         const updated = await svc.settlePayment(p, req.body.outcome);
         return {
@@ -342,6 +425,12 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     );
   }
   // ---- Webhooks des encaisseurs (publics ; le statut final vient toujours d'ici, jamais de l'URL de retour)
+  const findCommissionPayment = async (ev: {
+    paymentId?: string;
+    providerRef?: string;
+  }): Promise<CommissionPaymentRecord | null> =>
+    (ev.paymentId ? await opts.commissions.findPayment(ev.paymentId) : null) ??
+    (ev.providerRef ? await opts.commissions.findPaymentByRef(ev.providerRef) : null);
   const settleFromWebhook = async (
     provider: PaymentProvider,
     req: { headers: unknown; body: unknown; log: { warn: (o: object, m: string) => void } },
@@ -364,7 +453,21 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       : ev.providerRef
         ? await opts.orders.findPaymentByRef(ev.providerRef)
         : null;
-    if (!p || p.provider !== provider.name) return 'ok'; // inconnu : rien à faire, pas de nouvel envoi
+    if (!p) {
+      // Commission réglée par un producteur (paiement à la livraison)
+      const cp = await findCommissionPayment(ev);
+      if (!cp || cp.provider !== provider.name) return 'ok';
+      if (ev.amountFcfa !== undefined && ev.amountFcfa !== cp.amountFcfa) {
+        req.log.warn(
+          { commissionPaymentId: cp.id, expected: cp.amountFcfa, received: ev.amountFcfa },
+          'webhook: montant de commission différent, paiement ignoré',
+        );
+        return 'ok';
+      }
+      await svc.settleCommissionPayment(cp, ev.status);
+      return 'ok';
+    }
+    if (p.provider !== provider.name) return 'ok'; // inconnu : rien à faire, pas de nouvel envoi
     if (ev.amountFcfa !== undefined && ev.amountFcfa !== p.amountFcfa) {
       req.log.warn(
         { paymentId: p.id, expected: p.amountFcfa, received: ev.amountFcfa },
@@ -418,7 +521,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     if (!u) return reply.code(403).send({ error: 'producer_only' });
     const list = await opts.orders.listForProducer(u.id);
     const items = [];
-    for (const o of list) items.push(asProducer(await dto(o, true), u.id));
+    for (const o of list) items.push(await producerView(o, u.id));
     return { items };
   });
   app.get(
@@ -430,7 +533,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       const o = await opts.orders.findById(req.params.id);
       if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
         return reply.code(404).send({ error: 'not_found' });
-      return asProducer(await dto(o, true), u.id);
+      return await producerView(o, u.id);
     },
   );
   app.post(
@@ -464,7 +567,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         });
       const fresh = (await opts.orders.findById(o.id))!;
       const r = await svc.advanceProducerPart(fresh, u.id, req.body.status);
-      return typeof r === 'string' ? fail(reply, r) : asProducer(await dto(r, true), u.id);
+      return typeof r === 'string' ? fail(reply, r) : await producerView(r, u.id);
     },
   );
 
@@ -480,6 +583,88 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
         return reply.code(404).send({ error: 'not_found' });
       const r = await svc.confirmCash(o, { role: 'producer', producerId: u.id });
       return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+    },
+  );
+  /** Paiement à la livraison : le producteur règle la commission de sa part pour la valider. */
+  app.post(
+    '/me/producer/orders/:id/commission/pay',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ method: z.enum(['wave', 'orange_money']) }),
+      },
+    },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.payCommission(o, u.id, req.body.method);
+      if (typeof r === 'string') return fail(reply, r);
+      return { paymentId: r.id, launchUrl: r.launchUrl };
+    },
+  );
+  /** Livraison non effectuée : le producteur demande le remboursement de la commission. */
+  app.post(
+    '/me/producer/orders/:id/commission/claim',
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ reason: z.string().trim().min(3).max(500) }),
+      },
+    },
+    async (req, reply) => {
+      const u = await requireRole(req, 'producteur');
+      if (!u) return reply.code(403).send({ error: 'producer_only' });
+      const o = await opts.orders.findById(req.params.id);
+      if (!o || !(await opts.orders.listItems(o.id)).some((i) => i.producerId === u.id))
+        return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.claimCommission(o, u.id, req.body.reason);
+      if (typeof r === 'string') return fail(reply, r);
+      return producerView(o, u.id);
+    },
+  );
+
+  // ---- Lien de confirmation envoyé par SMS à l'acheteur (public, protégé par la signature)
+  const fromToken = async (token: string) => {
+    const id = readCashConfirmToken(token, opts.jwtSecret);
+    const o = id ? await opts.orders.findById(id) : null;
+    return o && o.paymentMethod === 'cash_on_delivery' ? o : null;
+  };
+  const publicCash = async (o: OrderRecord) => {
+    const items = await opts.orders.listItems(o.id);
+    return {
+      reference: o.reference,
+      status: o.status,
+      totalFcfa: o.totalFcfa,
+      items: items.map((i) => ({ productName: i.productName, qtyKg: i.qtyKg })),
+      buyerConfirmedAt: o.buyerConfirmedAt?.toISOString() ?? null,
+      confirmable:
+        !o.buyerConfirmedAt && ['in_transit', 'delivered', 'picked_up'].includes(o.status),
+    };
+  };
+  const tokenSchema = { params: z.object({ token: z.string().min(10).max(200) }) };
+  app.get(
+    '/public/cash-confirm/:token',
+    { schema: tokenSchema, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const o = await fromToken(req.params.token);
+      if (!o) return reply.code(404).send({ error: 'not_found' });
+      return publicCash(o);
+    },
+  );
+  app.post(
+    '/public/cash-confirm/:token',
+    { schema: tokenSchema, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const o = await fromToken(req.params.token);
+      if (!o) return reply.code(404).send({ error: 'not_found' });
+      const r = await svc.confirmCash(o, { role: 'buyer' });
+      if (typeof r === 'string') return fail(reply, r);
+      return publicCash(r);
     },
   );
   app.get(

@@ -46,8 +46,20 @@ export interface OrderDto {
 }
 export interface CashConfirmation {
   buyerConfirmedAt: string | null;
-  producers: { id: string; confirmedAt: string | null }[];
+  /** `validated` : le producteur a validé la commande en réglant sa commission. */
+  producers: { id: string; confirmedAt: string | null; validated?: boolean }[];
   settled: boolean;
+}
+/** Commission d'une commande payée à la livraison, réglée par le producteur pour la valider. */
+export interface CashCommissionDto {
+  id: string;
+  amountFcfa: number;
+  status: 'due' | 'paid' | 'void' | 'claimed' | 'to_refund' | 'refunded';
+  dueBy: string;
+  paidAt: string | null;
+  claimReason: string | null;
+  decisionNote: string | null;
+  refundRef: string | null;
 }
 export interface OrderDetail extends OrderDto {
   /** Payée en ligne : l'annulation passe par une demande à l'équipe. */
@@ -65,6 +77,8 @@ export interface OrderDetail extends OrderDto {
   /** `status` : étape de la part de ce producteur (chacun avance la sienne). */
   producers: { id: string; name: string; phone: string | null; status?: OrderStatus }[];
   events: { status: OrderStatus; note: string | null; at: string }[];
+  /** Vue producteur, paiement à la livraison : sa commission sur la commande. */
+  commission?: CashCommissionDto | null;
   payment: {
     id: string;
     provider: string;
@@ -111,6 +125,8 @@ export const getMockPayment = (paymentId: string) =>
     status: string;
     orderId: string;
     method?: PaymentMethod;
+    /** Paiement d'une commission par le producteur (et non d'une commande). */
+    kind?: 'commission';
   }>(`/v1/payments/mock/${paymentId}`, { headers: auth() });
 export const settleMockPayment = (
   paymentId: string,
@@ -121,6 +137,33 @@ export const settleMockPayment = (
     { json: { outcome }, headers: auth() },
   );
 // Producteur
+/** Paiement à la livraison : le producteur règle sa commission pour valider la commande. */
+export const payCommission = (id: string, method: 'wave' | 'orange_money') =>
+  api<{ paymentId: string; launchUrl: string | null }>(
+    `/v1/me/producer/orders/${id}/commission/pay`,
+    { json: { method }, headers: auth() },
+  );
+/** Livraison non effectuée : le producteur demande le remboursement de sa commission. */
+export const claimCommission = (id: string, reason: string) =>
+  api<OrderDetail>(`/v1/me/producer/orders/${id}/commission/claim`, {
+    json: { reason },
+    headers: auth(),
+  });
+/** Lien SMS de confirmation : résumé public de la commande (sans connexion). */
+export interface PublicCashOrder {
+  reference: string;
+  status: OrderStatus;
+  totalFcfa: number;
+  items: { productName: string; qtyKg: number }[];
+  buyerConfirmedAt: string | null;
+  confirmable: boolean;
+}
+export const getPublicCashOrder = (token: string) =>
+  api<PublicCashOrder>(`/v1/public/cash-confirm/${encodeURIComponent(token)}`);
+export const confirmPublicCashOrder = (token: string) =>
+  api<PublicCashOrder>(`/v1/public/cash-confirm/${encodeURIComponent(token)}`, {
+    method: 'POST',
+  });
 export const getProducerOrders = () =>
   api<{ items: OrderDetail[] }>('/v1/me/producer/orders', { headers: auth() }).then((r) => r.items);
 export const getProducerOrder = (id: string) =>

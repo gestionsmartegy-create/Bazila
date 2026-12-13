@@ -8,6 +8,7 @@ import { MemoryCatalogRepo, normalize, type ProductRecord } from '../catalog/rep
 import { MemoryFranchiseRepo } from '../franchise/repo.js';
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryOrdersRepo } from '../orders/repo.js';
+import { payCashCommission } from '../orders/pay-commission.testutil.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
@@ -258,10 +259,49 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
     const pin = (
       await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: producer })
     ).json();
+    // Paiement à la livraison : le producteur doit régler la commission (5 % de 5 000) pour valider
     expect(pin.items[0]).toMatchObject({
-      title: 'Nouvelle commande 🛒',
+      title: 'Nouvelle commande à valider',
       link: `/producer/orders/${o.id}`,
     });
+    expect(pin.items[0].body).toContain('Payez 250 FCFA de commission');
+    const locked = (
+      await app.inject({
+        method: 'GET',
+        url: `/v1/me/producer/orders/${o.id}`,
+        headers: producer,
+      })
+    ).json();
+    // Commande non validée : ni adresse ni numéro de l'acheteur
+    expect(locked.commission).toMatchObject({ amountFcfa: 250, status: 'due' });
+    expect(locked.address).toBeNull();
+    expect(locked.buyer.phone).toBeNull();
+    const early = await app.inject({
+      method: 'POST',
+      url: `/v1/me/producer/orders/${o.id}/status`,
+      headers: producer,
+      payload: { status: 'preparing' },
+    });
+    expect(early.statusCode).toBe(409);
+    expect(early.json().error).toBe('commission_due');
+    expect(
+      (await app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: buyer })).json()
+        .cash.producers[0].validated,
+    ).toBe(false);
+    await payCashCommission(app, o.id, producer);
+    const unlocked = (
+      await app.inject({
+        method: 'GET',
+        url: `/v1/me/producer/orders/${o.id}`,
+        headers: producer,
+      })
+    ).json();
+    expect(unlocked.commission.status).toBe('paid');
+    expect(unlocked.address.line).toContain('Keur Gorgui');
+    expect(
+      (await app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: buyer })).json()
+        .cash.producers[0].validated,
+    ).toBe(true);
     // cycle producteur : préparation → livraison (agent) → livrée ; l'acheteur suit
     const prep = await app.inject({
       method: 'POST',
@@ -309,10 +349,13 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
     expect(mine.events.map((e: { status: string }) => e.status)).toEqual([
       'pending_payment',
       'confirmed',
+      'confirmed', // commission réglée : commande validée
       'preparing',
       'in_transit',
       'delivered',
     ]);
+    // L'acheteur reçoit par SMS le lien de confirmation de réception
+    expect(sent.at(-1)).toMatch(/Confirmez la réception ici : http:\/\/localhost:5173\/c\/\S+/);
     expect(
       (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json().items[0]
         .title,
@@ -542,6 +585,9 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
       })
     ).json().order;
     expect(o.status).toBe('confirmed');
+    // Chaque producteur valide sa part en réglant sa propre commission
+    await payCashCommission(app, o.id, producer);
+    await payCashCommission(app, o.id, p2.auth);
     const step = (h: Record<string, string>, status: string) =>
       app.inject({
         method: 'POST',
@@ -592,6 +638,8 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
     expect(v.events.map((e: { status: string }) => e.status)).toEqual([
       'pending_payment',
       'confirmed',
+      'confirmed', // commission de Modou réglée
+      'confirmed', // commission d'Aminata réglée
       'preparing',
       'in_transit',
       'delivered',

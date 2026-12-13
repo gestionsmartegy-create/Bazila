@@ -8,6 +8,11 @@ import { DEFAULT_DELIVERY_ZONES, DeliveryZones } from './delivery.js';
 export const PlatformSettings = z.object({
   producerCommissionPercent: z.number().min(0).max(100).default(5),
   franchiseCommissionPercent: z.number().min(0).max(100).default(3),
+  /**
+   * Paiement à la livraison : délai (heures) laissé au producteur pour régler la commission de la
+   * commande et la valider ; passé ce délai, la commande est annulée.
+   */
+  cashCommissionPayHours: z.number().int().min(1).max(72).default(6),
   /** Zones de livraison et frais fixe de chacune, selon le département de l'acheteur. */
   deliveryZones: DeliveryZones.default(DEFAULT_DELIVERY_ZONES),
   /** Le frais fixe s'applique jusqu'à ce poids ; au-delà, la livraison est à convenir. */

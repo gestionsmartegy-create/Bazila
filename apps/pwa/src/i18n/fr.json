@@ -874,6 +874,7 @@
     "field": {
       "producerCommissionPercent": "Commission producteur",
       "franchiseCommissionPercent": "Commission franchisé",
+      "cashCommissionPayHours": "Délai pour régler la commission (paiement à la livraison)",
       "deliveryMaxKg": "Poids max. au frais fixe de livraison",
       "franchiseDeliveryFeeFcfa": "Livraison par un franchisé",
       "withdrawalCapWithoutKycFcfa": "Plafond retrait sans KYC",
@@ -1475,7 +1476,44 @@
     "cashConfirmed": "Paiement reçu confirmé",
     "confirmError": "Confirmation impossible pour le moment.",
     "downloadReceipt": "Télécharger le reçu (PDF)",
-    "receiptError": "Impossible de télécharger le reçu."
+    "receiptError": "Impossible de télécharger le reçu.",
+    "awaitingProducer": "En attente de validation par le producteur. Vous serez prévenu dès qu'il commence la préparation.",
+    "link": {
+      "title": "Confirmer la réception",
+      "order": "Commande {{ref}}",
+      "total": "Total à payer en espèces",
+      "question": "Avez-vous bien reçu cette commande et payé le livreur ?",
+      "confirm": "Oui, j'ai reçu ma commande",
+      "notYet": "Pas encore reçue ? Vous pourrez confirmer dès la livraison.",
+      "problem": "Un problème avec la livraison ? Ouvrez la commande dans l'application pour le signaler.",
+      "openApp": "Ouvrir dans l'application",
+      "done": "Merci ! La réception est confirmée.",
+      "cancelled": "Cette commande a été annulée.",
+      "invalid": "Ce lien n'est pas valide. Ouvrez la commande depuis l'application BAZILA.",
+      "error": "Confirmation impossible pour le moment. Réessayez."
+    }
+  },
+  "commission": {
+    "dueTitle": "Validez la commande",
+    "dueBody": "Paiement à la livraison : réglez {{amount}} de commission avant {{time}} pour valider la commande. L'adresse et le numéro de l'acheteur s'affichent après le paiement.",
+    "payWave": "Payer avec Wave",
+    "payOm": "Payer avec Orange Money",
+    "payError": "Paiement impossible pour le moment. Réessayez.",
+    "methodUnavailable": "Ce moyen de paiement n'est pas encore disponible.",
+    "toValidate": "À valider",
+    "hiddenAddress": "Adresse visible après validation",
+    "paid": "Commission réglée · {{amount}}",
+    "void": "Commande non validée à temps : elle a été annulée.",
+    "claimLink": "Livraison non effectuée ? Demander le remboursement",
+    "claimLabel": "Que s'est-il passé ?",
+    "claimPlaceholder": "Client absent, commande refusée…",
+    "claimSend": "Envoyer la réclamation",
+    "claimSent": "Réclamation envoyée à l'équipe BAZILA",
+    "claimError": "Réclamation impossible pour le moment.",
+    "claimed": "Réclamation en cours d'examen par l'équipe BAZILA.",
+    "toRefund": "Commission de {{amount}} à vous rembourser.",
+    "refunded": "Commission remboursée (réf. {{ref}}).",
+    "rejected": "Réclamation refusée : {{note}}"
   },
   "moderation": {
     "report": "Signaler l’annonce",

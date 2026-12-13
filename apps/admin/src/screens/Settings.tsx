@@ -16,6 +16,11 @@ const NUMBERS: { key: Key; label: string; unit: string }[] = [
   { key: 'franchiseDeliveryFeeFcfa', label: 'Frais de livraison par un franchisé', unit: 'FCFA' },
   { key: 'withdrawalCapWithoutKycFcfa', label: 'Plafond de retrait sans KYC (mois)', unit: 'FCFA' },
   { key: 'cashOnDeliveryCapFcfa', label: 'Plafond du paiement à la livraison', unit: 'FCFA' },
+  {
+    key: 'cashCommissionPayHours',
+    label: 'Délai pour régler la commission (paiement à la livraison)',
+    unit: 'h',
+  },
   { key: 'offerExpiryMinutes', label: 'Expiration des offres de négociation', unit: 'min' },
   { key: 'pickupReminderHours', label: 'Relance Click & Collect', unit: 'h' },
   { key: 'negotiationMinKg', label: 'Quantité minimale pour négocier', unit: 'kg' },

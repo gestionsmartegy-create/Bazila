@@ -8,6 +8,7 @@ import { MemoryCatalogRepo, normalize, type ProductRecord } from '../catalog/rep
 import { MemoryDisputesRepo } from '../disputes/repo.js';
 import { MemoryNotificationsRepo } from '../notifications/repo.js';
 import { MemoryOrdersRepo } from '../orders/repo.js';
+import { payCashCommission } from '../orders/pay-commission.testutil.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
@@ -153,6 +154,7 @@ describe('espèces : double confirmation, solde producteur et reçus PDF', () =>
       payload: { method: 'cash_on_delivery' },
     });
     orderId = co.json().order.id;
+    await payCashCommission(app, orderId, producer);
     for (const status of ['preparing', 'in_transit'])
       await app.inject({
         method: 'POST',
@@ -289,6 +291,7 @@ describe('espèces : double confirmation, solde producteur et reçus PDF', () =>
     });
     expect(co.statusCode, co.body).toBe(201);
     const id = co.json().order.id as string;
+    await payCashCommission(app, id, producer);
     for (const status of ['preparing', 'in_transit'])
       await app.inject({
         method: 'POST',

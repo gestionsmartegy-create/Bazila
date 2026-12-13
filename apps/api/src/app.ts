@@ -42,6 +42,8 @@ import { ordersRoutes } from './routes/orders.js';
 import { DrizzleOrdersRepo } from './orders/repo.drizzle.js';
 import { MemoryOrdersRepo, type OrdersRepo } from './orders/repo.js';
 import { OrderService } from './orders/service.js';
+import { DrizzleCashCommissionsRepo } from './orders/commission-repo.drizzle.js';
+import { MemoryCashCommissionsRepo, type CashCommissionsRepo } from './orders/commission-repo.js';
 import {
   MockPaymentProvider,
   type PaymentProvider,
@@ -124,6 +126,7 @@ export interface AppOptions {
   adminRepo?: AdminRepo;
   franchiseRepo?: FranchiseRepo;
   ordersRepo?: OrdersRepo;
+  commissionsRepo?: CashCommissionsRepo;
   paymentProvider?: PaymentProvider;
   /** Encaisseur Orange Money (US-ACH-013) ; à défaut, déduit de `ORANGE_MONEY_PROVIDER`. */
   orangeMoneyProvider?: PaymentProvider;
@@ -144,6 +147,8 @@ declare module 'fastify' {
     marketRepo: MarketRepo;
     notificationsRepo: NotificationsRepo;
     settings: SettingsService;
+    /** Tâches périodiques (commissions espèces, relances) appelables par les tests. */
+    orderService: OrderService;
   }
 }
 
@@ -166,6 +171,7 @@ export async function buildApp({
   adminRepo,
   franchiseRepo,
   ordersRepo,
+  commissionsRepo,
   paymentProvider,
   orangeMoneyProvider,
   payoutProvider,
@@ -438,6 +444,8 @@ export async function buildApp({
     disputesRepo ?? (db ? new DrizzleDisputesRepo(db) : new MemoryDisputesRepo());
   const kioskStore: KioskRepo =
     kioskRepo ?? (db ? new DrizzleKioskRepo(db) : new MemoryKioskRepo());
+  const commissionsStore: CashCommissionsRepo =
+    commissionsRepo ?? (db ? new DrizzleCashCommissionsRepo(db) : new MemoryCashCommissionsRepo());
   const orderService = new OrderService({
     onFulfilled: async (order, items) => {
       // Le franchisé qui reçoit sa propre commande producteur alimente le stock de son kiosque
@@ -480,10 +488,14 @@ export async function buildApp({
     notify,
     sms: noticeSms,
     pwaUrl: env.PWA_PUBLIC_URL,
+    commissions: commissionsStore,
+    linkSecret: env.JWT_SECRET,
   });
+  app.decorate('orderService', orderService);
   await app.register(ordersRoutes, {
     prefix: '/v1',
     orders: ordersStore,
+    commissions: commissionsStore,
     cart,
     users,
     franchise: franchiseStore,
@@ -502,6 +514,7 @@ export async function buildApp({
   const withdrawalsStore: WithdrawalsRepo =
     withdrawalsRepo ?? (db ? new DrizzleWithdrawalsRepo(db) : new MemoryWithdrawalsRepo());
   await app.register(revenueRoutes, {
+    commissions: commissionsStore,
     prefix: '/v1',
     orders: ordersStore,
     withdrawals: withdrawalsStore,
@@ -581,6 +594,7 @@ export async function buildApp({
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminTreasuryRoutes, {
+    commissions: commissionsStore,
     prefix: '/v1/admin',
     admin: adminStore,
     users,
@@ -597,6 +611,7 @@ export async function buildApp({
     jwtSecret: env.JWT_SECRET,
   });
   await app.register(adminOrdersRoutes, {
+    commissions: commissionsStore,
     prefix: '/v1/admin',
     orders: ordersStore,
     users,
@@ -696,6 +711,21 @@ export async function buildApp({
     app.addHook('onReady', async () => {
       void purge();
     });
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
+
+  // Paiement à la livraison : commandes non validées à temps annulées, acheteurs relancés.
+  if (db && !ordersRepo) {
+    const tick = async () => {
+      try {
+        await orderService.expireCommissions();
+        await orderService.remindBuyers();
+      } catch (err) {
+        app.log.error({ err }, 'tâches des commandes espèces en échec');
+      }
+    };
+    const timer = setInterval(() => void tick(), 5 * 60_000);
+    timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));
   }
 
