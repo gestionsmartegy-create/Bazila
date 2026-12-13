@@ -12,6 +12,12 @@ import { isOnlineMethod, type PaymentProviders } from '../payments/provider.js';
 import type { ProducerRepo } from '../producer/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
+import type {
+  CashCommissionRecord,
+  CashCommissionsRepo,
+  CommissionPaymentRecord,
+} from './commission-repo.js';
+import { cashConfirmLink } from './confirm-link.js';
 import type { NewOrderItem, OrderRecord, OrdersRepo, PaymentRecord } from './repo.js';
 
 export type CheckoutError =
@@ -31,7 +37,12 @@ export type CheckoutError =
   | 'paid_cancel_request'
   | 'already_requested'
   | 'cancel_pending'
-  | 'not_cash';
+  | 'not_cash'
+  /** Paiement à la livraison : le producteur doit d'abord régler la commission de sa part. */
+  | 'commission_due'
+  | 'commission_not_due'
+  /** Réclamation impossible : l'acheteur a confirmé avoir reçu la commande. */
+  | 'buyer_confirmed';
 
 /** Transitions autorisées par rôle (acheteur = annulation seulement). */
 const TRANSITIONS: Record<string, OrderStatus[]> = {
@@ -94,6 +105,10 @@ export const ACTIVE_STATUSES: OrderStatus[] = [
 
 export interface OrderServiceDeps {
   orders: OrdersRepo;
+  /** Paiement à la livraison : commission réglée par le producteur pour valider la commande. */
+  commissions: CashCommissionsRepo;
+  /** Signe les liens de confirmation envoyés par SMS à l'acheteur. */
+  linkSecret: string;
   cart: CartRepo;
   cartDeps: CartDeps;
   producer: ProducerRepo;
@@ -308,8 +323,39 @@ export class OrderService {
         `BAZILA : commande ${order.reference} confirmée (${order.totalFcfa.toLocaleString('fr-FR')} FCFA). Suivi dans l'app.`,
       );
     const producers = new Set(items.map((i) => i.producerId));
+    const cash = order.paymentMethod === 'cash_on_delivery';
+    const s = cash ? await this.settings() : null;
     for (const pid of producers) {
       const mine = items.filter((i) => i.producerId === pid);
+      const commission = mine.reduce((n, i) => n + i.commissionFcfa, 0);
+      if (s && commission > 0) {
+        // Paiement à la livraison : la part n'est validée qu'une fois la commission réglée.
+        const dueBy = new Date(this.now().getTime() + s.cashCommissionPayHours * 3_600_000);
+        await this.d.commissions.create({
+          orderId: order.id,
+          producerId: pid,
+          amountFcfa: commission,
+          status: 'due',
+          dueBy,
+        });
+        const sold = mine.reduce((n, i) => n + i.lineTotalFcfa, 0);
+        const what = mine.map((i) => `${i.qtyKg} kg de ${i.productName}`).join(', ');
+        const deadline = `${s.cashCommissionPayHours} h`;
+        await this.d.notify({
+          userId: pid,
+          type: 'payment',
+          title: 'Nouvelle commande à valider',
+          body: `${name} a commandé ${what} (${order.reference}), ${sold.toLocaleString('fr-FR')} FCFA payés à la livraison. Payez ${commission.toLocaleString('fr-FR')} FCFA de commission dans les ${deadline} pour valider la commande.`,
+          link: `/producer/orders/${order.id}`,
+        });
+        const p = await this.d.users.findById(pid);
+        if (p)
+          await this.d.sms.send(
+            p.phone,
+            `BAZILA : commande ${order.reference} de ${sold.toLocaleString('fr-FR')} FCFA (paiement à la livraison). Payez ${commission.toLocaleString('fr-FR')} FCFA de commission dans les ${deadline} pour la valider, dans l'app.`,
+          );
+        continue;
+      }
       await this.d.notify({
         userId: pid,
         type: 'payment',
@@ -507,6 +553,17 @@ export class OrderService {
       for (const pay of await this.d.orders.listPayments(o.id))
         if (pay.status === 'pending')
           await this.d.orders.updatePayment(pay.id, { status: 'cancelled' });
+      // Paiement à la livraison : rien n'est dû si la commission n'est pas réglée ; réglée, elle
+      // est rendue au producteur puisque la vente n'aura pas lieu.
+      const refunded = new Set<string>();
+      for (const c of await this.d.commissions.listForOrder(o.id)) {
+        if (c.status === 'due')
+          await this.d.commissions.transition(c.id, ['due'], { status: 'void' });
+        else if (
+          await this.d.commissions.transition(c.id, ['paid', 'claimed'], { status: 'to_refund' })
+        )
+          refunded.add(c.producerId);
+      }
       // Les producteurs arrêtent la préparation.
       const its = await this.d.orders.listItems(o.id);
       for (const pid of new Set(its.map((i) => i.producerId)))
@@ -514,7 +571,7 @@ export class OrderService {
           userId: pid,
           type: 'payment',
           title: 'Commande annulée',
-          body: `La commande ${o.reference} a été annulée : ne la préparez pas. Le stock vous est rendu.`,
+          body: `La commande ${o.reference} a été annulée : ne la préparez pas. Le stock vous est rendu.${refunded.has(pid) ? ' La commission payée vous sera remboursée.' : ''}`,
           link: `/producer/orders/${o.id}`,
         });
     }
@@ -533,6 +590,14 @@ export class OrderService {
     await this.d.orders.addEvent({ orderId: o.id, status: to, note, byUserId });
     if ((to === 'delivered' || to === 'picked_up') && this.d.onFulfilled)
       await this.d.onFulfilled(updated, await this.d.orders.listItems(o.id));
+    // Paiement à la livraison : l'acheteur reçoit par SMS un lien pour confirmer la réception.
+    if (
+      to === 'delivered' &&
+      o.paymentMethod === 'cash_on_delivery' &&
+      !o.buyerConfirmedAt &&
+      byUserId !== o.buyerId
+    )
+      await this.smsConfirmLink(updated);
     if (byUserId !== o.buyerId && opts.notifyBuyer !== false) {
       const body: Partial<Record<OrderStatus, string>> = {
         preparing: `Votre commande ${o.reference} est en préparation chez le producteur.`,
@@ -582,6 +647,11 @@ export class OrderService {
     if (!mine.length) return 'not_found';
     const current = mine[0]!.status;
     if (PART_NEXT[current] !== to) return 'bad_transition';
+    // Paiement à la livraison : pas de préparation tant que la commission n'est pas réglée.
+    if (o.paymentMethod === 'cash_on_delivery') {
+      const c = await this.d.commissions.find(o.id, producerId);
+      if (c && (c.status === 'due' || c.status === 'void')) return 'commission_due';
+    }
     if (to === 'delivered' && o.mode !== 'delivery') return 'bad_transition';
     // Demande d'annulation en cours : on attend la décision de l'équipe.
     if (o.cancelRequestedAt) return 'cancel_pending';
@@ -726,5 +796,281 @@ export class OrderService {
     if (o.status !== 'ready_for_pickup') return 'not_ready';
     const r = await this.transition(o, 'picked_up', byUserId, 'Code validé au kiosque');
     return typeof r === 'string' ? 'not_ready' : r;
+  }
+
+  // ---- Paiement à la livraison : commission réglée par le producteur, confirmation de l'acheteur
+
+  /** SMS à l'acheteur avec le lien de confirmation (sans connexion). */
+  private async smsConfirmLink(o: OrderRecord, reminder = false) {
+    const buyer = await this.d.users.findById(o.buyerId);
+    if (!buyer) return;
+    const link = cashConfirmLink(this.d.pwaUrl, o.id, this.d.linkSecret);
+    await this.d.sms.send(
+      buyer.phone,
+      reminder
+        ? `BAZILA : avez-vous bien reçu la commande ${o.reference} ? Confirmez ici : ${link}`
+        : `BAZILA : commande ${o.reference} livrée. Confirmez la réception ici : ${link}`,
+    );
+  }
+
+  /**
+   * Le producteur règle la commission de sa part (Wave / Orange Money) : nouvelle session de
+   * paiement, ou celle déjà ouverte avec le même encaisseur.
+   */
+  async payCommission(
+    o: OrderRecord,
+    producerId: string,
+    method: 'wave' | 'orange_money',
+  ): Promise<CommissionPaymentRecord | CheckoutError> {
+    if (o.paymentMethod !== 'cash_on_delivery') return 'not_cash';
+    const c = await this.d.commissions.find(o.id, producerId);
+    if (!c) return 'not_found';
+    if (c.status !== 'due') return 'commission_not_due';
+    if (o.status === 'cancelled') return 'bad_transition';
+    const provider = this.d.payments[method];
+    if (!provider) return 'method_unavailable';
+    const pending = (await this.d.commissions.listPayments(c.id)).find(
+      (p) => p.status === 'pending' && p.launchUrl && p.provider === provider.name,
+    );
+    if (pending) return pending;
+    const payment = await this.d.commissions.createPayment({
+      commissionId: c.id,
+      provider: provider.name,
+      providerRef: null,
+      status: 'pending',
+      amountFcfa: c.amountFcfa,
+      launchUrl: null,
+    });
+    const back = `${this.d.pwaUrl}/producer/orders/${o.id}?commission=`;
+    const session = await provider.createCheckout({
+      paymentId: payment.id,
+      reference: `${o.reference}-COM`,
+      amountFcfa: c.amountFcfa,
+      successUrl: `${back}success`,
+      errorUrl: `${back}error`,
+    });
+    return (await this.d.commissions.updatePayment(payment.id, {
+      providerRef: session.providerRef,
+      launchUrl: session.launchUrl,
+    }))!;
+  }
+
+  /**
+   * Résultat du paiement d'une commission (webhook ou simulateur). Idempotent. Réglée à temps, la
+   * part est validée ; arrivée après l'annulation de la commande, elle est à rembourser.
+   */
+  async settleCommissionPayment(
+    payment: CommissionPaymentRecord,
+    status: 'succeeded' | 'failed' | 'cancelled',
+  ): Promise<CashCommissionRecord | null> {
+    const c = await this.d.commissions.findById(payment.commissionId);
+    if (payment.status !== 'pending') return c;
+    await this.d.commissions.updatePayment(payment.id, { status });
+    if (!c || status !== 'succeeded') return c;
+    const o = await this.d.orders.findById(c.orderId);
+    if (!o) return c;
+    const paid = {
+      paidAt: this.now(),
+      paidVia: payment.provider,
+    };
+    const validated = await this.d.commissions.transition(c.id, ['due'], {
+      status: 'paid',
+      ...paid,
+    });
+    if (validated) {
+      await this.d.orders.addEvent({
+        orderId: o.id,
+        status: o.status,
+        note: `Commission de ${c.amountFcfa.toLocaleString('fr-FR')} FCFA réglée par le producteur : commande validée`,
+        byUserId: c.producerId,
+      });
+      await this.d.notify({
+        userId: c.producerId,
+        type: 'payment',
+        title: 'Commande validée ✓',
+        body: `Commission de ${o.reference} réglée. Vous pouvez préparer la commande : l'adresse et le numéro de l'acheteur sont disponibles.`,
+        link: `/producer/orders/${o.id}`,
+      });
+      const p = await this.d.users.findById(c.producerId);
+      const who = [p?.firstName, p?.lastName].filter(Boolean).join(' ') || 'Le producteur';
+      await this.d.notify({
+        userId: o.buyerId,
+        type: 'payment',
+        title: `Commande ${o.reference}`,
+        body: `${who} a validé votre commande et va la préparer.`,
+        link: `/orders/${o.id}`,
+      });
+      return validated;
+    }
+    // Paiement arrivé trop tard (commande annulée entre-temps) : l'argent est rendu.
+    const late = await this.d.commissions.transition(c.id, ['void'], {
+      status: 'to_refund',
+      ...paid,
+    });
+    if (late)
+      await this.d.notify({
+        userId: c.producerId,
+        type: 'payment',
+        title: 'Commission à rembourser',
+        body: `La commande ${o.reference} était déjà annulée quand votre commission est arrivée : elle vous sera remboursée.`,
+        link: `/producer/orders/${o.id}`,
+      });
+    return late ?? c;
+  }
+
+  /**
+   * Commissions non réglées dans le délai : la commande est annulée (stock rendu, commissions déjà
+   * payées par d'autres producteurs remboursées) et l'acheteur prévenu. Renvoie le nombre annulé.
+   */
+  async expireCommissions(): Promise<number> {
+    const now = this.now().getTime();
+    let n = 0;
+    for (const c of await this.d.commissions.listAll(['due'])) {
+      if (c.dueBy.getTime() > now) continue;
+      const o = await this.d.orders.findById(c.orderId);
+      if (!o || !['confirmed', 'preparing'].includes(o.status)) {
+        await this.d.commissions.transition(c.id, ['due'], { status: 'void' });
+        continue;
+      }
+      const r = await this.transition(
+        o,
+        'cancelled',
+        null,
+        'Commission non réglée par le producteur dans le délai',
+        { notifyBuyer: false },
+      );
+      if (typeof r === 'string') continue;
+      n++;
+      await this.d.notify({
+        userId: o.buyerId,
+        type: 'payment',
+        title: 'Commande annulée',
+        body: `Le producteur n'a pas validé la commande ${o.reference} à temps : elle est annulée. Vous n'avez rien à payer.`,
+        link: `/orders/${o.id}`,
+      });
+      const buyer = await this.d.users.findById(o.buyerId);
+      if (buyer)
+        await this.d.sms.send(
+          buyer.phone,
+          `BAZILA : la commande ${o.reference} n'a pas été validée par le producteur à temps, elle est annulée. Rien à payer.`,
+        );
+    }
+    return n;
+  }
+
+  /**
+   * Relances de l'acheteur qui n'a pas confirmé la réception d'une commande payée à la livraison :
+   * 24 h puis 72 h après la livraison (ou le départ). Renvoie le nombre de relances envoyées.
+   */
+  async remindBuyers(): Promise<number> {
+    const now = this.now().getTime();
+    const AFTER = [24, 72];
+    let n = 0;
+    for (const o of await this.d.orders.listAll()) {
+      if (o.paymentMethod !== 'cash_on_delivery' || o.buyerConfirmedAt) continue;
+      if (o.status !== 'in_transit' && o.status !== 'delivered') continue;
+      const wait = AFTER[o.buyerReminders];
+      if (wait === undefined) continue;
+      const since =
+        o.deliveredAt ??
+        [...(await this.d.orders.listEvents(o.id))].reverse().find((e) => e.status === 'in_transit')
+          ?.createdAt ??
+        o.updatedAt;
+      if (now - since.getTime() < wait * 3_600_000) continue;
+      await this.d.orders.update(o.id, { buyerReminders: o.buyerReminders + 1 });
+      await this.d.notify({
+        userId: o.buyerId,
+        type: 'payment',
+        title: 'Avez-vous reçu votre commande ?',
+        body: `Confirmez la réception de la commande ${o.reference} : c'est ce qui valide la vente du producteur.`,
+        link: `/orders/${o.id}`,
+      });
+      await this.smsConfirmLink(o, true);
+      n++;
+    }
+    return n;
+  }
+
+  /**
+   * Le producteur signale que la livraison n'a pas eu lieu (acheteur absent, refus…) et demande le
+   * remboursement de la commission. Impossible si l'acheteur a confirmé la réception.
+   */
+  async claimCommission(
+    o: OrderRecord,
+    producerId: string,
+    reason: string,
+  ): Promise<CashCommissionRecord | CheckoutError> {
+    const c = await this.d.commissions.find(o.id, producerId);
+    if (!c) return 'not_found';
+    if (o.buyerConfirmedAt) return 'buyer_confirmed';
+    const r = await this.d.commissions.transition(c.id, ['paid'], {
+      status: 'claimed',
+      claimReason: reason,
+      claimedAt: this.now(),
+    });
+    if (!r) return 'commission_not_due';
+    await this.d.orders.addEvent({
+      orderId: o.id,
+      status: o.status,
+      note: `Producteur : livraison non effectuée, remboursement de la commission demandé (${reason})`,
+      byUserId: producerId,
+    });
+    return r;
+  }
+
+  /** Équipe : accepte (commission à rembourser) ou rejette la réclamation du producteur. */
+  async decideCommissionClaim(
+    id: string,
+    staffId: string,
+    approve: boolean,
+    note: string | null,
+  ): Promise<CashCommissionRecord | 'not_found' | 'bad_transition'> {
+    const c = await this.d.commissions.findById(id);
+    if (!c) return 'not_found';
+    const r = await this.d.commissions.transition(c.id, ['claimed'], {
+      status: approve ? 'to_refund' : 'paid',
+      decidedBy: staffId,
+      decisionNote: note,
+    });
+    if (!r) return 'bad_transition';
+    const o = await this.d.orders.findById(c.orderId);
+    const ref = o?.reference ?? '';
+    await this.d.notify({
+      userId: c.producerId,
+      type: 'payment',
+      title: approve ? 'Réclamation acceptée' : 'Réclamation refusée',
+      body: approve
+        ? `La commission de ${ref} (${c.amountFcfa.toLocaleString('fr-FR')} FCFA) va vous être remboursée.`
+        : `La commission de ${ref} reste due${note ? ` : ${note}` : '.'}`,
+      link: `/producer/orders/${c.orderId}`,
+    });
+    return r;
+  }
+
+  /** Équipe : la commission a été rendue au producteur chez l'opérateur (référence de l'opération). */
+  async markCommissionRefunded(
+    id: string,
+    ref: string,
+  ): Promise<CashCommissionRecord | 'not_found' | 'bad_transition'> {
+    const c = await this.d.commissions.findById(id);
+    if (!c) return 'not_found';
+    const r = await this.d.commissions.transition(c.id, ['to_refund'], {
+      status: 'refunded',
+      refundRef: ref,
+      refundedAt: this.now(),
+    });
+    if (!r) return 'bad_transition';
+    const o = await this.d.orders.findById(c.orderId);
+    const msg = `BAZILA : commission de la commande ${o?.reference ?? ''} remboursée (${c.amountFcfa.toLocaleString('fr-FR')} FCFA, réf. ${ref}).`;
+    await this.d.notify({
+      userId: c.producerId,
+      type: 'payment',
+      title: 'Commission remboursée',
+      body: msg.replace('BAZILA : ', ''),
+      link: `/producer/orders/${c.orderId}`,
+    });
+    const p = await this.d.users.findById(c.producerId);
+    if (p) await this.d.sms.send(p.phone, msg);
+    return r;
   }
 }

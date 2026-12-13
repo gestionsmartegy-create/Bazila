@@ -53,6 +53,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /v1/catalog/products/:id/photos/:index': 'photos produit publiques',
   'GET /v1/kiosks': 'points de retrait publics',
   'POST /v1/payments/wave/webhook': 'webhook Wave : signature HMAC vérifiée, rate-limité',
+  'GET /v1/public/cash-confirm/:token':
+    'lien SMS de confirmation de réception : jeton HMAC, résumé sans donnée personnelle, rate-limité',
+  'POST /v1/public/cash-confirm/:token':
+    'confirmation de réception par l’acheteur via le lien SMS signé, rate-limité',
 };
 
 describe('sécurité des routes', () => {

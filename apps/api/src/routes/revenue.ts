@@ -7,7 +7,7 @@ import { verifyPin } from '../auth/pin.js';
 import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo } from '../orders/repo.js';
 import type { PayoutProvider } from '../payments/payout.js';
-import { producerSales } from '../revenue/cash.js';
+import { prepaidOrders, producerSales } from '../revenue/cash.js';
 import { RELEASED, type WithdrawalsRepo } from '../revenue/repo.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { UsersRepo } from '../users/repo.js';
@@ -22,6 +22,8 @@ export interface RevenueRoutesOptions {
   sms: SmsProvider;
   jwtSecret: string;
   disputes?: import('../disputes/repo.js').DisputesRepo;
+  /** Commissions espèces réglées par les producteurs (paiement à la livraison). */
+  commissions?: import('../orders/commission-repo.js').CashCommissionsRepo;
 }
 
 const PENDING = ['confirmed', 'preparing', 'in_transit', 'ready_for_pickup'];
@@ -47,7 +49,12 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     ]);
     const byOrder = new Map(orders.map((o) => [o.id, o]));
     const net = (i: (typeof items)[number]) => i.lineTotalFcfa - i.commissionFcfa;
-    const sales = producerSales(userId, items, byOrder);
+    const sales = producerSales(
+      userId,
+      items,
+      byOrder,
+      await prepaidOrders(opts.commissions, userId),
+    );
     const sold = sales.sold;
     const pending = [
       // Chaque producteur est payé sur SA part : son avancement compte, pas celui de la commande
@@ -56,6 +63,8 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
     ];
     const earned = sales.earned;
     const owed = sales.cashCollected;
+    // Commission espèces déjà réglée par Wave / Orange Money : pas reprise sur le solde
+    const prepaid = sales.commissionPrepaid;
     const withdrawn = withdrawals
       .filter((w) => !RELEASED.includes(w.status))
       .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
@@ -78,7 +87,7 @@ export const revenueRoutes: FastifyPluginAsyncZod<RevenueRoutesOptions> = async 
       withdrawals,
       net,
       sold,
-      balance: Math.max(0, earned - owed - withdrawn - refunded),
+      balance: Math.max(0, earned - owed + prepaid - withdrawn - refunded),
       cashCollected: owed,
       pending: pending.reduce((n, i) => n + net(i), 0),
       earned,

@@ -4,12 +4,14 @@ import { z } from 'zod';
 import { getStaff, staffGuard } from '../auth/staff-guard.js';
 import type { CartRepo } from '../cart/repo.js';
 import { normalize } from '../catalog/repo.js';
+import type { CashCommissionRecord, CashCommissionsRepo } from '../orders/commission-repo.js';
 import type { OrderItemRecord, OrderRecord, OrdersRepo } from '../orders/repo.js';
 import { paidAfterCancel, type OrderService } from '../orders/service.js';
 import type { UserRecord, UsersRepo } from '../users/repo.js';
 
 export interface AdminOrdersRoutesOptions {
   orders: OrdersRepo;
+  commissions: CashCommissionsRepo;
   users: UsersRepo;
   cart: CartRepo;
   service: OrderService;
@@ -327,6 +329,107 @@ export const adminOrdersRoutes: FastifyPluginAsyncZod<AdminOrdersRoutesOptions> 
       if (r === 'not_found') return reply.code(404).send({ error: r });
       if (r === 'bad_transition') return reply.code(409).send({ error: r });
       return { id: r.id, refundStatus: r.refundStatus };
+    },
+  );
+
+  // ---- Paiement à la livraison : commissions réglées par les producteurs, réclamations, remboursements
+  const commissionDto = async (c: CashCommissionRecord) => {
+    const [o, p] = await Promise.all([
+      opts.orders.findById(c.orderId),
+      opts.users.findById(c.producerId),
+    ]);
+    return {
+      id: c.id,
+      orderId: c.orderId,
+      reference: o?.reference ?? '—',
+      orderStatus: o?.status ?? null,
+      buyerConfirmedAt: o?.buyerConfirmedAt?.toISOString() ?? null,
+      producer: { id: c.producerId, name: nameOf(p), phone: p?.phone ?? null },
+      amountFcfa: c.amountFcfa,
+      status: c.status,
+      dueBy: c.dueBy.toISOString(),
+      paidAt: c.paidAt?.toISOString() ?? null,
+      paidVia: c.paidVia,
+      claimReason: c.claimReason,
+      claimedAt: c.claimedAt?.toISOString() ?? null,
+      decisionNote: c.decisionNote,
+      refundRef: c.refundRef,
+      refundedAt: c.refundedAt?.toISOString() ?? null,
+      createdAt: c.createdAt.toISOString(),
+    };
+  };
+  const COMMISSION_TABS = {
+    reclamations: ['claimed'],
+    a_rembourser: ['to_refund'],
+    en_attente: ['due'],
+    reglees: ['paid'],
+    toutes: undefined,
+  } as const;
+  app.get(
+    '/cash-commissions',
+    {
+      preHandler: g,
+      schema: {
+        querystring: z.object({
+          tab: z
+            .enum(Object.keys(COMMISSION_TABS) as [keyof typeof COMMISSION_TABS])
+            .default('reclamations'),
+        }),
+      },
+    },
+    async (req) => {
+      const all = await opts.commissions.listAll();
+      const statuses: readonly string[] | undefined = COMMISSION_TABS[req.query.tab];
+      const list = statuses ? all.filter((c) => statuses.includes(c.status)) : all;
+      const sum = (s: string) =>
+        all.filter((c) => c.status === s).reduce((n, c) => n + c.amountFcfa, 0);
+      return {
+        items: await Promise.all(list.slice(0, 200).map(commissionDto)),
+        counts: Object.fromEntries(
+          Object.entries(COMMISSION_TABS).map(([k, v]) => [
+            k,
+            v ? all.filter((c) => (v as readonly string[]).includes(c.status)).length : all.length,
+          ]),
+        ),
+        totals: { paidFcfa: sum('paid'), toRefundFcfa: sum('to_refund') },
+      };
+    },
+  );
+  app.post(
+    '/cash-commissions/:id/decision',
+    {
+      preHandler: gManage,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ approve: z.boolean(), note: z.string().trim().max(300).optional() }),
+      },
+    },
+    async (req, reply) => {
+      const r = await opts.service.decideCommissionClaim(
+        req.params.id,
+        getStaff(req).user.id,
+        req.body.approve,
+        req.body.note || null,
+      );
+      if (r === 'not_found') return reply.code(404).send({ error: r });
+      if (r === 'bad_transition') return reply.code(409).send({ error: r });
+      return commissionDto(r);
+    },
+  );
+  app.post(
+    '/cash-commissions/:id/refunded',
+    {
+      preHandler: gManage,
+      schema: {
+        params: z.object({ id: z.string() }),
+        body: z.object({ ref: z.string().trim().min(3).max(80) }),
+      },
+    },
+    async (req, reply) => {
+      const r = await opts.service.markCommissionRefunded(req.params.id, req.body.ref);
+      if (r === 'not_found') return reply.code(404).send({ error: r });
+      if (r === 'bad_transition') return reply.code(409).send({ error: r });
+      return commissionDto(r);
     },
   );
 };

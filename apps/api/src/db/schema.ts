@@ -626,6 +626,8 @@ export const orders = pgTable(
       .$type<Record<string, string>>()
       .notNull()
       .default({}),
+    /** Espèces : relances envoyées à l'acheteur pour qu'il confirme la réception. */
+    buyerReminders: integer('buyer_reminders').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -757,6 +759,62 @@ export const withdrawals = pgTable(
 );
 
 /** Stock du kiosque (US-FRA-003) : une ligne par produit de référence (clé = premier mot normalisé). */
+/**
+ * Paiement à la livraison : commission de la plateforme sur la part d'un producteur, réglée par le
+ * producteur (Wave / Orange Money) pour valider la commande, avant de la préparer.
+ * due → paid ; void si la commande s'arrête avant le paiement ; claimed (livraison non effectuée,
+ * réclamation du producteur) → to_refund → refunded, ou retour à paid si la réclamation est rejetée.
+ */
+export const cashCommissions = pgTable(
+  'cash_commissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    producerId: uuid('producer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    amountFcfa: integer('amount_fcfa').notNull(),
+    status: text('status').notNull().default('due'),
+    dueBy: timestamp('due_by', { withTimezone: true }).notNull(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    paidVia: text('paid_via'),
+    claimReason: text('claim_reason'),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decisionNote: text('decision_note'),
+    refundRef: text('refund_ref'),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('cash_commissions_order_producer_uq').on(t.orderId, t.producerId),
+    index('cash_commissions_producer_idx').on(t.producerId),
+    index('cash_commissions_status_idx').on(t.status),
+  ],
+);
+
+/** Tentatives de paiement d'une commission (une session Wave / Orange Money chacune). */
+export const cashCommissionPayments = pgTable(
+  'cash_commission_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    commissionId: uuid('commission_id')
+      .notNull()
+      .references(() => cashCommissions.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref').unique(),
+    status: paymentStatusEnum('status').notNull().default('pending'),
+    amountFcfa: integer('amount_fcfa').notNull(),
+    launchUrl: text('launch_url'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('cash_commission_payments_commission_idx').on(t.commissionId)],
+);
+
 export const kioskStock = pgTable(
   'kiosk_stock',
   {

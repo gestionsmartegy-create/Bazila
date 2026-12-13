@@ -9,7 +9,7 @@ import type { Notifier } from '../notifications/repo.js';
 import type { OrdersRepo, OrderRecord, PaymentRecord } from '../orders/repo.js';
 import { executePayout } from '../payments/execute-payout.js';
 import type { PayoutProvider } from '../payments/payout.js';
-import { producerSales } from '../revenue/cash.js';
+import { prepaidOrders, producerSales } from '../revenue/cash.js';
 import { RELEASED, type WithdrawalRecord, type WithdrawalsRepo } from '../revenue/repo.js';
 import type { CartRepo } from '../cart/repo.js';
 import { buildReceipt, receiptFileName, paymentState } from '../orders/receipt.js';
@@ -31,6 +31,8 @@ export interface AdminTreasuryRoutesOptions {
   /** Destinataire par défaut des reçus envoyés au contrôle. */
   controlEmail: string | null;
   jwtSecret: string;
+  /** Commissions espèces réglées par les producteurs (paiement à la livraison). */
+  commissions?: import('../orders/commission-repo.js').CashCommissionsRepo;
 }
 
 const DAY = 86_400_000;
@@ -64,7 +66,12 @@ export const adminTreasuryRoutes: FastifyPluginAsyncZod<AdminTreasuryRoutesOptio
       opts.disputes.listForProducer(userId),
     ]);
     const byOrder = new Map(orders.map((o) => [o.id, o]));
-    const earned = producerSales(userId, items, byOrder).credited;
+    const earned = producerSales(
+      userId,
+      items,
+      byOrder,
+      await prepaidOrders(opts.commissions, userId),
+    ).credited;
     const reserved = withdrawals
       .filter((w) => w.id !== exclude && !RELEASED.includes(w.status))
       .reduce((n, w) => n + w.amountFcfa + w.feeFcfa, 0);
