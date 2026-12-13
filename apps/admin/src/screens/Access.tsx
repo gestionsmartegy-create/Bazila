@@ -106,13 +106,21 @@ const GRANTS = [
   ['security.manage', 'Gérer la sécurité'],
 ] as const;
 
+const ROLE_NAME: Record<StaffRole, string> = {
+  support: 'Support',
+  admin: 'Admin',
+  super_admin: 'Super Admin',
+};
+
 /** US-WEB-010 · Accès & rôles (A13). */
 export function Access() {
   const q = useQuery({ queryKey: ['team'], queryFn: getTeam });
   const [role, setRole] = useState<StaffRole>('super_admin');
   const [inviting, setInviting] = useState(false);
-  const [member, setMember] = useState<TeamMember | null>(null);
+  const [memberId, setMemberId] = useState<string | null>(null);
   const d = q.data;
+  // Toujours la version à jour : la fiche suit chaque changement sans être rouverte.
+  const member = d?.members.find((x) => x.id === memberId) ?? null;
   const r = ROLES[role];
   return (
     <>
@@ -280,7 +288,7 @@ export function Access() {
               </td>
               <td>{m.lastActivityAt ? dateTime(m.lastActivityAt) : 'Jamais connecté'}</td>
               <td className="flex items-center gap-2">
-                <Button size="sm" onClick={() => setMember(m)}>
+                <Button size="sm" onClick={() => setMemberId(m.id)}>
                   Voir
                 </Button>
                 <Badge tone={m.reviewDue ? 'amber' : 'green'}>
@@ -296,7 +304,7 @@ export function Access() {
         d’un départ.
       </p>
       {inviting && <Invite onClose={() => setInviting(false)} />}
-      {member && <MemberPanel m={member} onClose={() => setMember(null)} />}
+      {member && <MemberPanel m={member} onClose={() => setMemberId(null)} />}
     </>
   );
 }
@@ -488,15 +496,75 @@ function Invite({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Met à jour le membre dans la liste dès la réponse du serveur (la case et le rôle changent tout de suite). */
+const useApplyMember = () => {
+  const qc = useQueryClient();
+  return async (r: unknown) => {
+    if (r && typeof r === 'object' && 'id' in r && 'access' in r) {
+      const next = r as TeamMember;
+      qc.setQueryData<Awaited<ReturnType<typeof getTeam>>>(['team'], (old) =>
+        old
+          ? { ...old, members: old.members.map((x) => (x.id === next.id ? { ...x, ...next } : x)) }
+          : old,
+      );
+    }
+    await qc.invalidateQueries({ queryKey: ['team'] });
+  };
+};
+
+/** Changement à confirmer avant de l'envoyer. */
+interface Pending {
+  title: string;
+  detail?: string;
+  confirmLabel: string;
+  danger?: boolean;
+  run: () => void;
+}
+
+function ConfirmBar({ p, onCancel }: { p: Pending; onCancel: () => void }) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label={p.title}
+      className="flex flex-col gap-3 rounded-ctl border border-line bg-amber px-4 py-3 text-amber-ink"
+    >
+      <div>
+        <p className="font-medium">{p.title}</p>
+        {p.detail && <p className="text-table">{p.detail}</p>}
+      </div>
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant={p.danger ? 'danger' : 'primary'}
+          onClick={() => {
+            p.run();
+            onCancel();
+          }}
+        >
+          {p.confirmLabel}
+        </Button>
+        <Button size="sm" onClick={onCancel}>
+          Annuler
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const me = useMe();
   const self = me.data?.userId === m.id;
+  const apply = useApplyMember();
+  const [pending, setPending] = useState<Pending | null>(null);
   const run = useMutation({
     mutationFn: async (fn: () => Promise<unknown>) => fn(),
-    onSuccess: async () => qc.invalidateQueries({ queryKey: ['team'] }),
-    onError: (e) => toast(fail(e), 'err'),
+    onSuccess: apply,
+    onError: async (e) => {
+      toast(fail(e), 'err');
+      await qc.invalidateQueries({ queryKey: ['team'] });
+    },
   });
   const act = (fn: () => Promise<unknown>, ok: string, close = false) =>
     run.mutate(fn, {
@@ -520,7 +588,15 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
             <Button
               variant="danger"
               onClick={() =>
-                act(() => removeMember(m.id), 'Accès retiré : sessions révoquées', true)
+                setPending({
+                  title: `Retirer l’accès de ${m.name} ?`,
+                  detail:
+                    'Ses sessions sont révoquées et il ne pourra plus se connecter à l’admin.',
+                  confirmLabel: 'Retirer l’accès',
+                  danger: true,
+                  run: () =>
+                    act(() => removeMember(m.id), 'Accès retiré : sessions révoquées', true),
+                })
               }
             >
               Retirer l’accès
@@ -533,7 +609,8 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
         <p>
           {m.phone} · dernière revue : {m.lastReviewAt ? dateTime(m.lastReviewAt) : 'jamais'}
         </p>
-        <AccessSection m={m} self={self} />
+        {pending && <ConfirmBar p={pending} onCancel={() => setPending(null)} />}
+        <AccessSection m={m} self={self} confirm={setPending} />
         {self ? (
           <p className="rounded-ctl bg-amber px-3 py-2 text-amber-ink">
             Vos propres droits sont modifiés par un autre Super Admin.
@@ -544,9 +621,19 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
               Rôle
               <select
                 value={m.role}
-                onChange={(e) =>
-                  act(() => setMemberRole(m.id, e.target.value as StaffRole), 'Rôle modifié', true)
-                }
+                onChange={(e) => {
+                  const role = e.target.value as StaffRole;
+                  setPending({
+                    title: `Passer ${m.name} en ${ROLE_NAME[role]} ?`,
+                    detail:
+                      role === 'super_admin'
+                        ? 'Un Super Admin a tous les droits, y compris la gestion de l’équipe.'
+                        : 'Ses droits changent dès maintenant.',
+                    confirmLabel: 'Changer le rôle',
+                    run: () =>
+                      act(() => setMemberRole(m.id, role), `Rôle modifié : ${ROLE_NAME[role]}`),
+                  });
+                }}
                 className="h-9 rounded-ctl border border-line px-2"
               >
                 <option value="support">Support</option>
@@ -562,13 +649,21 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
                     <input
                       type="checkbox"
                       checked={m.grants.includes(k)}
-                      onChange={(e) =>
-                        act(
-                          () => setMemberGrant(m.id, k, e.target.checked),
-                          'Habilitation mise à jour',
-                          true,
-                        )
-                      }
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setPending({
+                          title: `${on ? 'Accorder' : 'Retirer'} « ${label} » à ${m.name} ?`,
+                          confirmLabel: on ? 'Accorder' : 'Retirer',
+                          danger: !on,
+                          run: () =>
+                            act(
+                              () => setMemberGrant(m.id, k, on),
+                              on
+                                ? `Habilitation accordée : ${label}`
+                                : `Habilitation retirée : ${label}`,
+                            ),
+                        });
+                      }}
                     />
                     {label}
                   </label>
@@ -583,12 +678,19 @@ function MemberPanel({ m, onClose }: { m: TeamMember; onClose: () => void }) {
 }
 
 /** API-WEB-017 · Accès email + 2FA d'un collaborateur, géré par un Super Admin. */
-function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
-  const qc = useQueryClient();
+function AccessSection({
+  m,
+  self,
+  confirm,
+}: {
+  m: TeamMember;
+  self: boolean;
+  confirm: (p: Pending) => void;
+}) {
   const toast = useToast();
+  const apply = useApplyMember();
   const [email, setEmail] = useState(m.access.email ?? '');
   const [link, setLink] = useState<SetupLink | null>(null);
-  const done = async () => qc.invalidateQueries({ queryKey: ['team'] });
   const send = useMutation({
     mutationFn: (reset2fa: boolean) =>
       sendAccessLink(m.id, {
@@ -599,27 +701,28 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
       }),
     onSuccess: async (r) => {
       setLink({ setupUrl: r.setupUrl, expiresInHours: r.expiresInHours, emailSent: r.emailSent });
-      await done();
+      toast(r.emailSent === false ? 'Lien créé : à transmettre' : 'Lien envoyé par email');
+      await apply(r);
     },
     onError: (e) => toast(fail(e), 'err'),
   });
   const required = useMutation({
     mutationFn: (on: boolean) => setMember2faRequired(m.id, on),
-    onSuccess: async (_r, on) => {
+    onSuccess: async (r, on) => {
       toast(
         on
-          ? '2FA exigée : nouveau QR code à la prochaine connexion'
+          ? '2FA activée : nouveau QR code à la prochaine connexion'
           : '2FA désactivée : connexion par mot de passe seul',
       );
-      await done();
+      await apply(r);
     },
     onError: (e) => toast(fail(e), 'err'),
   });
   const reset = useMutation({
     mutationFn: () => resetMember2fa(m.id),
-    onSuccess: async () => {
+    onSuccess: async (r) => {
       toast('2FA réinitialisée : nouveau QR code à la prochaine connexion');
-      await done();
+      await apply(r);
     },
     onError: (e) => toast(fail(e), 'err'),
   });
@@ -668,7 +771,16 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
               <Button
                 size="sm"
                 disabled={reset.isPending || !a.totpEnabled}
-                onClick={() => reset.mutate()}
+                onClick={() =>
+                  confirm({
+                    title: `Réinitialiser la 2FA de ${m.name} ?`,
+                    detail:
+                      'Son application actuelle ne marchera plus : il scannera un nouveau QR code.',
+                    confirmLabel: 'Réinitialiser',
+                    danger: true,
+                    run: () => reset.mutate(),
+                  })
+                }
               >
                 Réinitialiser la 2FA (téléphone perdu)
               </Button>
@@ -680,7 +792,20 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
                 type="checkbox"
                 checked={a.totpRequired}
                 disabled={required.isPending}
-                onChange={(e) => required.mutate(e.target.checked)}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  confirm({
+                    title: on
+                      ? `Activer la 2FA pour ${m.name} ?`
+                      : `Désactiver la 2FA pour ${m.name} ?`,
+                    detail: on
+                      ? 'À sa prochaine connexion, il scannera un QR code avec une application d’authentification.'
+                      : 'Il se connectera avec son email et son mot de passe seulement. Son application actuelle est effacée.',
+                    confirmLabel: on ? 'Activer la 2FA' : 'Désactiver la 2FA',
+                    danger: !on,
+                    run: () => required.mutate(on),
+                  });
+                }}
               />
               Exiger la 2FA à la connexion
             </label>
