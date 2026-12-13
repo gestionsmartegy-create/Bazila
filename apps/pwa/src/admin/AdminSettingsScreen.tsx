@@ -30,6 +30,7 @@ const FIELDS: { key: NumKey; unit: string }[] = [
   { key: 'withdrawalCapWithoutKycFcfa', unit: 'FCFA' },
   { key: 'cashOnDeliveryCapFcfa', unit: 'FCFA' },
   { key: 'cashCommissionPayHours', unit: 'h' },
+  { key: 'commissionCreditLowFcfa', unit: 'FCFA' },
   { key: 'offerExpiryMinutes', unit: 'min' },
   { key: 'pickupReminderHours', unit: 'h' },
   { key: 'negotiationMinKg', unit: 'kg' },

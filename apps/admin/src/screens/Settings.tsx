@@ -10,7 +10,11 @@ import { DeliveryZonesCard, zonesSummary } from './DeliveryZones';
 
 type Key = keyof PlatformSettings;
 const NUMBERS: { key: Key; label: string; unit: string }[] = [
-  { key: 'producerCommissionPercent', label: 'Commission producteur', unit: '%' },
+  {
+    key: 'producerCommissionPercent',
+    label: 'Taux de commission producteur (chaque vente, crédit commission compris)',
+    unit: '%',
+  },
   { key: 'franchiseCommissionPercent', label: 'Commission franchisé', unit: '%' },
   { key: 'deliveryMaxKg', label: 'Poids maximal au frais fixe de livraison', unit: 'kg' },
   { key: 'franchiseDeliveryFeeFcfa', label: 'Frais de livraison par un franchisé', unit: 'FCFA' },
@@ -20,6 +24,11 @@ const NUMBERS: { key: Key; label: string; unit: string }[] = [
     key: 'cashCommissionPayHours',
     label: 'Délai pour régler la commission (paiement à la livraison)',
     unit: 'h',
+  },
+  {
+    key: 'commissionCreditLowFcfa',
+    label: 'Seuil d’alerte crédit commission bas (0 = pas d’alerte)',
+    unit: 'FCFA',
   },
   { key: 'offerExpiryMinutes', label: 'Expiration des offres de négociation', unit: 'min' },
   { key: 'pickupReminderHours', label: 'Relance Click & Collect', unit: 'h' },

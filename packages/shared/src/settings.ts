@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { DEFAULT_DELIVERY_ZONES, DeliveryZones } from './delivery.js';
 
 /**
+ * Crédit commission : recharge minimale (contrainte technique des encaisseurs, montant libre au-delà)
+ * et maximale (évite une faute de frappe à six zéros).
+ */
+export const COMMISSION_CREDIT_MIN_TOPUP_FCFA = 100;
+export const COMMISSION_CREDIT_MAX_TOPUP_FCFA = 1_000_000;
+
+/**
  * Règles métier paramétrables (US-ADM-006). Valeurs par défaut issues des maquettes
  * et des placeholders signalés dans les user stories.
  */
@@ -13,6 +20,11 @@ export const PlatformSettings = z.object({
    * commande et la valider ; passé ce délai, la commande est annulée.
    */
   cashCommissionPayHours: z.number().int().min(1).max(72).default(6),
+  /**
+   * Crédit commission prépayé : sous ce solde (FCFA), le producteur est prévenu (notification et
+   * SMS) qu'il doit recharger. 0 désactive l'alerte.
+   */
+  commissionCreditLowFcfa: z.number().int().min(0).max(1_000_000).default(1000),
   /** Zones de livraison et frais fixe de chacune, selon le département de l'acheteur. */
   deliveryZones: DeliveryZones.default(DEFAULT_DELIVERY_ZONES),
   /** Le frais fixe s'applique jusqu'à ce poids ; au-delà, la livraison est à convenir. */

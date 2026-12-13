@@ -2,12 +2,22 @@ import { CATEGORY_LABELS, formatFcfa } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Award, Camera, CircleCheck, Handshake, Package, TrendingUp, Volume2 } from 'lucide-react';
+import {
+  Award,
+  Camera,
+  CircleCheck,
+  Handshake,
+  Package,
+  TrendingUp,
+  Volume2,
+  Wallet,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BellButton } from '../components/BellButton.js';
 import { OfflineBanner } from '../components/OfflineBanner.js';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
 import { emojiFor } from '../lib/catalog-api.js';
+import { getCommissionCredit } from '../lib/credit-api.js';
 import { getDashboard, getMyProducts, photoSrc } from '../lib/producer-api.js';
 import { discountBadge } from '../lib/promo.js';
 import { SCREEN_BG, useScreenBackground } from '../lib/screen-background.js';
@@ -27,6 +37,12 @@ export function ProducerDashboard() {
   const me = useQuery({ queryKey: ['me'], queryFn: getMe });
   const dash = useQuery({ queryKey: ['producer', 'dashboard'], queryFn: getDashboard });
   const products = useQuery({ queryKey: ['producer', 'products'], queryFn: getMyProducts });
+  const credit = useQuery({
+    queryKey: ['producer', 'commission-credit'],
+    queryFn: getCommissionCredit,
+  });
+  const cr = credit.data;
+  const creditLow = !!cr && cr.lowThresholdFcfa > 0 && cr.balanceFcfa < cr.lowThresholdFcfa;
   const d = dash.data;
   const promos = (products.data?.active ?? []).filter((p) => p.promo);
   const bestPct = promos.reduce((m, p) => Math.max(m, p.promo?.discountPct ?? 0), 0);
@@ -69,6 +85,22 @@ export function ProducerDashboard() {
               : t('pdash.noSalesYet')}
           </span>
         </div>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => void navigate({ to: '/producer/credit' })}
+        className={`mt-2 flex w-full items-center gap-2 rounded-card px-4 py-2.5 text-left text-caption shadow-card ${
+          creditLow ? 'bg-gold-soft' : 'bg-surface'
+        }`}
+      >
+        <Wallet size={16} strokeWidth={1.75} aria-hidden />
+        <span className="flex-1">
+          {t('credit.entry')} ·{' '}
+          <strong className="tabular-nums">{cr ? formatFcfa(cr.balanceFcfa) : '—'}</strong>
+          {cr?.dueCount ? ` · ${t('credit.due', { count: cr.dueCount })}` : ''}
+        </span>
+        <span className="font-bold text-primary">›</span>
       </button>
 
       <Button

@@ -53,6 +53,7 @@ import { WithdrawScreen } from './revenue/WithdrawScreen.js';
 import { AddressesScreen } from './cart/AddressesScreen.js';
 import { AddressFormScreen } from './cart/AddressFormScreen.js';
 import { ProducerDashboard } from './producer/ProducerDashboard.js';
+import { CommissionCreditScreen } from './producer/CommissionCreditScreen.js';
 import { MyProductsScreen } from './producer/MyProductsScreen.js';
 import { ProductPhotoStep } from './producer/ProductPhotoStep.js';
 import { ProductQuantityStep } from './producer/ProductQuantityStep.js';
@@ -489,6 +490,11 @@ const producerOrderDetailRoute = createRoute({
   path: '/producer/orders/$id',
   component: ProducerOrdersScreen,
 });
+const producerCreditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/producer/credit',
+  component: CommissionCreditScreen,
+});
 const producerWithdrawRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/producer/withdraw',
@@ -575,6 +581,7 @@ const routeTree = rootRoute.addChildren([
   producerLabelRoute,
   producerRevenueRoute,
   producerWithdrawRoute,
+  producerCreditRoute,
   orderReviewRoute,
 ]);
 

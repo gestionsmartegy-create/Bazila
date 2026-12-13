@@ -1050,3 +1050,43 @@ export const markCommissionRefunded = (id: string, ref: string) =>
   api<AdminCashCommission>(`${A}/cash-commissions/${encodeURIComponent(id)}/refunded`, {
     json: { ref },
   });
+
+// ---- Crédit commission prépayé des producteurs (non remboursable)
+export type CreditEntryKind = 'topup' | 'debit' | 'refund' | 'adjustment';
+export interface AdminCreditBalance {
+  producerId: string;
+  name: string;
+  phone: string | null;
+  balanceFcfa: number;
+  lastAt: string;
+}
+export interface AdminCreditDetail {
+  producer: { id: string; name: string; phone: string };
+  balanceFcfa: number;
+  entries: {
+    id: string;
+    kind: CreditEntryKind;
+    amountFcfa: number;
+    note: string | null;
+    commissionId: string | null;
+    by: string | null;
+    createdAt: string;
+  }[];
+  topups: {
+    id: string;
+    amountFcfa: number;
+    provider: string;
+    providerRef: string | null;
+    status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+    createdAt: string;
+  }[];
+}
+export const getCommissionCredits = () =>
+  api<{ items: AdminCreditBalance[]; totalFcfa: number }>(`${A}/commission-credit`);
+export const getCommissionCreditDetail = (producerId: string) =>
+  api<AdminCreditDetail>(`${A}/commission-credit/${encodeURIComponent(producerId)}`);
+export const adjustCommissionCredit = (producerId: string, amountFcfa: number, reason: string) =>
+  api<{ balanceFcfa: number; entryId: string }>(
+    `${A}/commission-credit/${encodeURIComponent(producerId)}/adjust`,
+    { json: { amountFcfa, reason } },
+  );

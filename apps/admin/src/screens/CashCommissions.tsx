@@ -109,7 +109,9 @@ function Row({ c }: { c: AdminCashCommission }) {
       toast(
         r.status === 'to_refund'
           ? 'Réclamation acceptée : commission à rembourser.'
-          : 'Réclamation refusée : le producteur est prévenu.',
+          : r.status === 'refunded'
+            ? 'Réclamation acceptée : commission rendue sur le crédit du producteur.'
+            : 'Réclamation refusée : le producteur est prévenu.',
       );
       await refresh();
     },
@@ -142,7 +144,15 @@ function Row({ c }: { c: AdminCashCommission }) {
         {c.paidAt && (
           <p className="text-ink-muted">
             Réglée le {dateTime(c.paidAt)}
-            {c.paidVia ? ` · ${c.paidVia === 'orange_money' ? 'Orange Money' : 'Wave'}` : ''}
+            {c.paidVia
+              ? ` · ${
+                  c.paidVia === 'credit'
+                    ? 'Crédit commission'
+                    : c.paidVia === 'orange_money'
+                      ? 'Orange Money'
+                      : 'Wave'
+                }`
+              : ''}
           </p>
         )}
         {c.claimReason && <p className="mt-1">« {c.claimReason} »</p>}
