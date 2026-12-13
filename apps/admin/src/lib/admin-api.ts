@@ -6,6 +6,7 @@ const A = '/v1/admin';
 // ---------- Connexion (API-WEB-017) : email + mot de passe → code de l'application d'authentification
 
 export type PasswordLoginResult =
+  | { step: 'done'; accessToken: string; userId: string }
   | { step: 'totp'; challengeToken: string }
   | {
       step: 'totp_setup';
@@ -715,7 +716,13 @@ export interface TeamMember {
   grants: string[];
   protection: string;
   /** Accès à la console (API-WEB-017). */
-  access: { email: string | null; totpEnabled: boolean; recoveryCodesLeft: number };
+  access: {
+    email: string | null;
+    totpEnabled: boolean;
+    /** 2FA exigée à la connexion (toujours vraie pour un Super Admin). */
+    totpRequired: boolean;
+    recoveryCodesLeft: number;
+  };
   lastActivityAt: string | null;
   lastReviewAt: string | null;
   reviewDue: boolean;
@@ -739,9 +746,12 @@ export const inviteMember = (b: {
   role: StaffRole;
   firstName?: string;
   lastName?: string;
+  require2fa?: boolean;
 }) => api<TeamMember & SetupLink>(`${A}/team/invite`, { json: b });
 export const sendAccessLink = (id: string, b: { email?: string; reset2fa?: boolean }) =>
   api<TeamMember & SetupLink>(`${A}/team/${id}/access`, { json: b });
+export const setMember2faRequired = (id: string, required: boolean) =>
+  api<TeamMember>(`${A}/team/${id}/2fa-required`, { method: 'PUT', json: { required } });
 export const resetMember2fa = (id: string) =>
   api<TeamMember>(`${A}/team/${id}/reset-2fa`, { json: {} });
 export const setMemberRole = (id: string, role: StaffRole) =>

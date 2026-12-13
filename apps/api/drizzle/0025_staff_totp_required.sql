@@ -1,0 +1,1 @@
+ALTER TABLE "staff_credentials" ADD COLUMN "totp_required" boolean DEFAULT true NOT NULL;

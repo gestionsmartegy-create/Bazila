@@ -7,6 +7,7 @@ import {
   inviteMember,
   removeMember,
   resetMember2fa,
+  setMember2faRequired,
   reviewMember,
   sendAccessLink,
   setMemberGrant,
@@ -352,6 +353,7 @@ const fail = (e: unknown) =>
       email_required: 'Indiquez l’email professionnel du collaborateur.',
       suspended: 'Ce compte est suspendu : réactivez-le avant de lui donner un accès.',
       no_access: 'Ce collaborateur n’a pas encore d’accès email.',
+      super_admin_requires_2fa: 'La 2FA est toujours exigée pour un Super Admin.',
     }) as Record<string, string>
   )[e instanceof ApiError ? String(e.body?.error) : ''] ?? 'L’action a échoué.';
 
@@ -365,6 +367,7 @@ function Invite({ onClose }: { onClose: () => void }) {
     role: 'support' as StaffRole,
     firstName: '',
     lastName: '',
+    require2fa: true,
   });
   const [link, setLink] = useState<SetupLink | null>(null);
   const m = useMutation({
@@ -373,6 +376,7 @@ function Invite({ onClose }: { onClose: () => void }) {
         phone: toE164Senegal(f.phone),
         email: f.email.trim().toLowerCase(),
         role: f.role,
+        require2fa: f.require2fa || f.role === 'super_admin',
         ...(f.firstName.trim() ? { firstName: f.firstName.trim() } : {}),
         ...(f.lastName.trim() ? { lastName: f.lastName.trim() } : {}),
       }),
@@ -464,10 +468,24 @@ function Invite({ onClose }: { onClose: () => void }) {
               <option value="super_admin">Super Admin</option>
             </select>
           </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={f.require2fa || f.role === 'super_admin'}
+              disabled={f.role === 'super_admin'}
+              onChange={(e) => setF({ ...f, require2fa: e.target.checked })}
+            />
+            Exiger la 2FA à la connexion
+            {f.role === 'super_admin' && (
+              <span className="text-ink-muted">(toujours exigée pour un Super Admin)</span>
+            )}
+          </label>
           <p className="text-ink-muted">
             La personne reçoit par email un lien pour choisir son mot de passe (et un SMS pour la
-            prévenir). À sa première connexion, elle active la 2FA avec une application
-            d’authentification.
+            prévenir).{' '}
+            {f.require2fa || f.role === 'super_admin'
+              ? 'À sa première connexion, elle active la 2FA avec une application d’authentification.'
+              : 'Elle se connectera avec son email et son mot de passe, sans 2FA.'}
           </p>
         </div>
       )}
@@ -590,6 +608,18 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
     },
     onError: (e) => toast(fail(e), 'err'),
   });
+  const required = useMutation({
+    mutationFn: (on: boolean) => setMember2faRequired(m.id, on),
+    onSuccess: async (_r, on) => {
+      toast(
+        on
+          ? '2FA exigée : nouveau QR code à la prochaine connexion'
+          : '2FA désactivée : connexion par mot de passe seul',
+      );
+      await done();
+    },
+    onError: (e) => toast(fail(e), 'err'),
+  });
   const reset = useMutation({
     mutationFn: () => resetMember2fa(m.id),
     onSuccess: async () => {
@@ -639,7 +669,7 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
             >
               {a.email ? 'Envoyer un lien « mot de passe oublié »' : 'Créer l’accès email'}
             </Button>
-            {a.email && (
+            {a.email && a.totpRequired && (
               <Button
                 size="sm"
                 disabled={reset.isPending || !a.totpEnabled}
@@ -649,6 +679,20 @@ function AccessSection({ m, self }: { m: TeamMember; self: boolean }) {
               </Button>
             )}
           </div>
+          {a.email && (
+            <label className="flex items-center gap-2 text-table">
+              <input
+                type="checkbox"
+                checked={a.totpRequired}
+                disabled={m.role === 'super_admin' || required.isPending}
+                onChange={(e) => required.mutate(e.target.checked)}
+              />
+              Exiger la 2FA à la connexion
+              {m.role === 'super_admin' && (
+                <span className="text-ink-muted">(toujours exigée pour un Super Admin)</span>
+              )}
+            </label>
+          )}
           {link && <LinkResult link={link} />}
         </>
       )}

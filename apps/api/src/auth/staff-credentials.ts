@@ -8,6 +8,8 @@ export interface StaffCredential {
   totpPendingSecret: string | null;
   totpEnabledAt: Date | null;
   totpLastStep: number | null;
+  /** 2FA exigée à la connexion (réglée par un Super Admin ; toujours exigée pour un Super Admin). */
+  totpRequired: boolean;
   /** Empreintes des codes de secours restants. */
   recoveryCodes: string[];
   passwordUpdatedAt: Date;
@@ -32,6 +34,8 @@ export interface StaffCredentialsRepo {
   ): Promise<void>;
   setTotpLastStep(userId: string, step: number): Promise<void>;
   setRecoveryCodes(userId: string, recoveryHashes: string[]): Promise<void>;
+  /** Exige ou non la 2FA ; la désactiver efface l'application d'authentification enrôlée. */
+  setTotpRequired(userId: string, required: boolean): Promise<void>;
 }
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -57,6 +61,7 @@ export class MemoryStaffCredentialsRepo implements StaffCredentialsRepo {
       totpPendingSecret: null,
       totpEnabledAt: keepTotp ? prev.totpEnabledAt : null,
       totpLastStep: keepTotp ? prev.totpLastStep : null,
+      totpRequired: prev?.totpRequired ?? true,
       recoveryCodes: keepTotp ? prev.recoveryCodes : [],
       passwordUpdatedAt: new Date(),
     });
@@ -87,5 +92,20 @@ export class MemoryStaffCredentialsRepo implements StaffCredentialsRepo {
   }
   async setRecoveryCodes(userId: string, recoveryHashes: string[]) {
     this.patch(userId, { recoveryCodes: recoveryHashes });
+  }
+  async setTotpRequired(userId: string, required: boolean) {
+    this.patch(
+      userId,
+      required
+        ? { totpRequired: true }
+        : {
+            totpRequired: false,
+            totpSecret: null,
+            totpPendingSecret: null,
+            totpEnabledAt: null,
+            totpLastStep: null,
+            recoveryCodes: [],
+          },
+    );
   }
 }

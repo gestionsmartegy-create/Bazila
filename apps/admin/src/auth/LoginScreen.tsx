@@ -268,6 +268,8 @@ export function LoginScreen() {
       void run(async () => {
         const r = await passwordLogin(email, password);
         setPassword('');
+        // 2FA non exigée pour ce compte par le Super Admin : connecté directement.
+        if (r.step === 'done') return setToken(r.accessToken);
         setChallenge(r.challengeToken);
         setSetup(r.step === 'totp_setup' ? r : null);
         setCode('');
