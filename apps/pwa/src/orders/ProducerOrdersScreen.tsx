@@ -1,5 +1,5 @@
 import { Check, Coins, Package, Pause, ShoppingBasket, Store, Truck } from 'lucide-react';
-import { formatFcfa } from '@bazila/shared';
+import { formatFcfa, toE164Senegal } from '@bazila/shared';
 import { Button } from '@bazila/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ProducerTabBar } from '../components/ProducerTabBar.js';
 import { ScreenHeader } from '../components/ScreenHeader.js';
 import { toast } from '../components/Toast.js';
+import { ApiError } from '../lib/api.js';
 import { emojiFor } from '../lib/catalog-api.js';
 import {
   CASH_CONFIRMABLE,
@@ -45,6 +46,10 @@ export function ProducerOrdersScreen() {
   });
   const [shipping, setShipping] = useState<string | null>(null);
   const [agent, setAgent] = useState('');
+  const [agentPhone, setAgentPhone] = useState('');
+  /** Commande dont le producteur saisit le code de livraison donné par l'acheteur. */
+  const [codeFor, setCodeFor] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [eta, setEta] = useState('14h–16h');
   /** Réclamation de commission en cours de saisie (commande, motif). */
   const [claimDraft, setClaimDraft] = useState<{ id: string; reason: string } | null>(null);
@@ -55,22 +60,33 @@ export function ProducerOrdersScreen() {
       id,
       status,
       agentName,
+      agentPhone,
       etaLabel,
       prepMinutes,
+      deliveryCode,
     }: {
       id: string;
       status: 'preparing' | 'in_transit' | 'delivered';
       agentName?: string;
+      agentPhone?: string;
       etaLabel?: string;
       prepMinutes?: number;
+      deliveryCode?: string;
     }) =>
       setProducerOrderStatus(id, {
         status,
         ...(agentName ? { agentName } : {}),
+        ...(agentPhone ? { agentPhone } : {}),
         ...(etaLabel ? { etaLabel } : {}),
         ...(prepMinutes ? { prepMinutes } : {}),
+        ...(deliveryCode ? { deliveryCode } : {}),
       }),
-    onError: () => {
+    onError: (e) => {
+      const err = e instanceof ApiError ? (e.body as { error?: string } | null)?.error : null;
+      if (err === 'delivery_code_invalid' || err === 'delivery_code_required') {
+        toast(t('porders.deliveryCodeInvalid'));
+        return;
+      }
       // ex. demande d'annulation arrivée entre-temps : on recharge pour l'afficher
       void qc.invalidateQueries({ queryKey: ['producer'] });
       toast(t('porders.actionFailed'));
@@ -78,6 +94,7 @@ export function ProducerOrdersScreen() {
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ['producer'] });
       setShipping(null);
+      setCodeFor(null);
       setPrepFor(null);
       toast(t(`porders.toast.${d.status}`, { defaultValue: STATUS_LABEL[d.status] }));
     },
@@ -187,7 +204,10 @@ export function ProducerOrdersScreen() {
               className="!w-auto !min-h-0 !px-4 !py-2 !text-caption"
               icon={<Check size={18} strokeWidth={2} />}
               loading={act.isPending}
-              onClick={() => act.mutate({ id: o.id, status: 'delivered' })}
+              onClick={() => {
+                setCode('');
+                setCodeFor(codeFor === o.id ? null : o.id);
+              }}
             >
               {t('porders.delivered')}
             </Button>
@@ -243,6 +263,21 @@ export function ProducerOrdersScreen() {
                   />
                 </label>
                 <label className="mt-2 block text-caption font-bold">
+                  {t('porders.agentPhone')}
+                  <input
+                    value={agentPhone}
+                    onChange={(e) => setAgentPhone(e.target.value)}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    placeholder="77 123 45 67"
+                    className="mt-1 w-full rounded-button border border-black/10 bg-surface px-3 py-2 text-body font-normal"
+                  />
+                  <span className="mt-1 block font-normal text-ink-secondary">
+                    {t('porders.agentPhoneHint')}
+                  </span>
+                </label>
+                <label className="mt-2 block text-caption font-bold">
                   {t('porders.eta')}
                   <input
                     value={eta}
@@ -265,11 +300,42 @@ export function ProducerOrdersScreen() {
                   id: o.id,
                   status: 'in_transit',
                   ...(o.mode === 'delivery' && agent.trim() ? { agentName: agent.trim() } : {}),
+                  ...(o.mode === 'delivery' && agent.trim() && agentPhone.trim()
+                    ? { agentPhone: toE164Senegal(agentPhone) }
+                    : {}),
                   ...(o.mode === 'delivery' && eta.trim() ? { etaLabel: eta.trim() } : {}),
                 })
               }
             >
               {t('porders.confirmShip')}
+            </Button>
+          </div>
+        ) : null}
+        {codeFor === o.id && o.status === 'in_transit' && o.mode === 'delivery' ? (
+          <div className="mt-3 rounded-card bg-bg p-3">
+            <label className="block text-caption font-bold">
+              {t('porders.deliveryCode')}
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="0000"
+                aria-describedby={`code-hint-${o.id}`}
+                className="mt-1 w-full rounded-button border border-black/10 bg-surface px-3 py-2 text-center font-mono text-h3 tracking-[0.4em]"
+              />
+            </label>
+            <p id={`code-hint-${o.id}`} className="mt-1 text-caption text-ink-secondary">
+              {t('porders.deliveryCodeHint')}
+            </p>
+            <Button
+              className="mt-3"
+              icon={<Check size={18} strokeWidth={2} />}
+              disabled={code.length !== 4}
+              loading={act.isPending}
+              onClick={() => act.mutate({ id: o.id, status: 'delivered', deliveryCode: code })}
+            >
+              {t('porders.confirmDelivered')}
             </Button>
           </div>
         ) : null}

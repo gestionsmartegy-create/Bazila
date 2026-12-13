@@ -40,6 +40,8 @@ export interface OrderDto {
   deliveredAt: string | null;
   /** Heure annoncée par le producteur à laquelle la commande sera prête. */
   readyBy?: string | null;
+  /** Acheteur seulement : code à donner au livreur à la remise (livraison à domicile). */
+  deliveryCode?: string | null;
   /** Demande d'annulation envoyée à l'équipe (commande payée en ligne). */
   cancelRequest?: { at: string; reason: string | null } | null;
   refund?: { status: 'to_refund' | 'refunded'; at: string | null; ref: string | null } | null;
@@ -187,6 +189,8 @@ export const setProducerOrderStatus = (
     etaLabel?: string;
     /** Passage en préparation : temps annoncé avant que la commande soit prête. */
     prepMinutes?: number;
+    /** Passage en « livrée » : code à 4 chiffres donné par l'acheteur au livreur. */
+    deliveryCode?: string;
   },
 ) => api<OrderDetail>(`/v1/me/producer/orders/${id}/status`, { json: body, headers: auth() });
 /** Espèces : le producteur confirme avoir reçu l'argent de sa part. */

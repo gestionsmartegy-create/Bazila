@@ -24,3 +24,19 @@ export function readCashConfirmToken(token: string, secret: string): string | nu
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   return orderId;
 }
+
+/**
+ * Code de livraison à 4 chiffres d'une commande livrée à domicile. L'acheteur le donne au livreur à
+ * la remise ; le producteur le saisit pour passer sa part en « livrée » (preuve de remise). Dérivé de
+ * l'id de commande par HMAC : rien à stocker, impossible à deviner sans le secret.
+ */
+export function deliveryCode(orderId: string, secret: string): string {
+  const h = createHmac('sha256', `delivery-code:${secret}`).update(orderId).digest();
+  return String(h.readUInt32BE(0) % 10_000).padStart(4, '0');
+}
+
+export function checkDeliveryCode(orderId: string, given: string, secret: string): boolean {
+  const a = Buffer.from(deliveryCode(orderId, secret));
+  const b = Buffer.from(given.trim());
+  return a.length === b.length && timingSafeEqual(a, b);
+}

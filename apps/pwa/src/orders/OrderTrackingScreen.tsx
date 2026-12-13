@@ -301,6 +301,23 @@ export function OrderTrackingScreen() {
         </section>
       ) : null}
 
+      {o.mode === 'delivery' &&
+      o.deliveryCode &&
+      ['confirmed', 'preparing', 'in_transit'].includes(o.status) ? (
+        <section className="mx-page mt-3 flex items-center gap-3 rounded-card bg-surface px-4 py-3 shadow-card">
+          <div className="min-w-0 flex-1">
+            <p className="text-caption font-bold text-ink-secondary">{t('track.deliveryCode')}</p>
+            <p className="text-caption text-ink-secondary">{t('track.deliveryCodeHint')}</p>
+          </div>
+          <p
+            className="font-mono text-title2 font-bold tracking-[0.3em] tabular-nums"
+            aria-label={`${t('track.deliveryCode')} ${o.deliveryCode.split('').join(' ')}`}
+          >
+            {o.deliveryCode}
+          </p>
+        </section>
+      ) : null}
+
       {o.mode === 'delivery' && o.agent ? (
         <section className="mx-page mt-3 flex items-center gap-3 rounded-card bg-surface px-4 py-3 shadow-card">
           <span

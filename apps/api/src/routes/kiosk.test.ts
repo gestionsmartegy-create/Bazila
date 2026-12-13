@@ -13,6 +13,7 @@ import { payCashCommission } from '../orders/pay-commission.testutil.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
+import { deliveryCode } from '../orders/confirm-link.js';
 
 const env = {
   NODE_ENV: 'test' as const,
@@ -164,7 +165,7 @@ describe('kiosque : stock, vente au comptoir, rapport du jour (US-FRA-003/004/00
         method: 'POST',
         url: `/v1/me/producer/orders/${id}/status`,
         headers: producer,
-        payload: { status },
+        payload: { status, deliveryCode: deliveryCode(id, env.JWT_SECRET) },
       });
     const stock = await app.inject({
       method: 'GET',

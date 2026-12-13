@@ -18,7 +18,7 @@ import {
   type CashCommissionsRepo,
   type CommissionPaymentRecord,
 } from '../orders/commission-repo.js';
-import { readCashConfirmToken } from '../orders/confirm-link.js';
+import { deliveryCode, readCashConfirmToken } from '../orders/confirm-link.js';
 import type { CommissionCreditRepo, CreditTopupRecord } from '../orders/credit-repo.js';
 import type { OrderRecord, OrdersRepo } from '../orders/repo.js';
 import { buildReceipt, receiptFileName, type ReceiptAudience } from '../orders/receipt.js';
@@ -59,6 +59,8 @@ const ERR: Record<CheckoutError, number> = {
   cancel_pending: 409,
   not_cash: 409,
   commission_due: 409,
+  delivery_code_required: 409,
+  delivery_code_invalid: 409,
   commission_not_due: 409,
   buyer_confirmed: 409,
   credit_insufficient: 409,
@@ -245,6 +247,14 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       .header('cache-control', 'no-store')
       .send(pdf);
   };
+  /** Vue acheteur : le code de livraison n'est montré qu'à lui (jamais au producteur). */
+  const buyerDto = async (o: OrderRecord) => ({
+    ...(await dto(o, true)),
+    deliveryCode:
+      o.mode === 'delivery' && o.status !== 'pending_payment' && o.status !== 'cancelled'
+        ? deliveryCode(o.id, opts.jwtSecret)
+        : null,
+  });
   const fail = (
     reply: { code: (n: number) => { send: (b: unknown) => unknown } },
     e: CheckoutError,
@@ -258,7 +268,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       const r = await svc.checkout(getAuth(req).userId, req.body.method);
       if (typeof r === 'string') return fail(reply, r);
       return reply.code(201).send({
-        order: await dto(r.order, true),
+        order: await buyerDto(r.order),
         launchUrl: r.payment?.launchUrl ?? null,
         paymentId: r.payment?.id ?? null,
       });
@@ -301,7 +311,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       const o = await opts.orders.findById(req.params.id);
       if (!o || o.buyerId !== getAuth(req).userId)
         return reply.code(404).send({ error: 'not_found' });
-      return dto(o, true);
+      return buyerDto(o);
     },
   );
   app.post(
@@ -309,7 +319,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     { preHandler: guard, schema: { params: z.object({ id: z.string() }) } },
     async (req, reply) => {
       const r = await svc.cancelByBuyer(req.params.id, getAuth(req).userId);
-      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+      return typeof r === 'string' ? fail(reply, r) : buyerDto(r);
     },
   );
   app.post(
@@ -323,7 +333,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     },
     async (req, reply) => {
       const r = await svc.requestCancel(req.params.id, getAuth(req).userId, req.body.reason);
-      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+      return typeof r === 'string' ? fail(reply, r) : buyerDto(r);
     },
   );
   /** Espèces : l'acheteur confirme avoir reçu la marchandise et payé le livreur / producteur. */
@@ -335,7 +345,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       if (!o || o.buyerId !== getAuth(req).userId)
         return reply.code(404).send({ error: 'not_found' });
       const r = await svc.confirmCash(o, { role: 'buyer' });
-      return typeof r === 'string' ? fail(reply, r) : dto(r, true);
+      return typeof r === 'string' ? fail(reply, r) : buyerDto(r);
     },
   );
   app.get(
@@ -599,12 +609,27 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
     '/me/producer/orders/:id/status',
     {
       preHandler: guard,
+      // Code de livraison à 4 chiffres : peu d'essais par commande pour empêcher de le deviner.
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: '15 minutes',
+          keyGenerator: (req: { params: unknown; ip: string }) =>
+            `order-status:${(req.params as { id?: string }).id ?? req.ip}`,
+        },
+      },
       schema: {
         params: z.object({ id: z.string() }),
         body: z.object({
           status: OrderStatus.extract(['preparing', 'in_transit', 'delivered']),
           agentName: z.string().trim().max(80).optional(),
           agentPhone: z.string().trim().max(20).optional(),
+          /** Passage en « livrée » : code à 4 chiffres donné par l'acheteur au livreur. */
+          deliveryCode: z
+            .string()
+            .trim()
+            .regex(/^\d{4}$/)
+            .optional(),
           etaLabel: z.string().trim().max(40).optional(),
           /** Au passage en préparation : temps annoncé avant que la commande soit prête. */
           prepMinutes: z
@@ -634,6 +659,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (a
       const fresh = (await opts.orders.findById(o.id))!;
       const r = await svc.advanceProducerPart(fresh, u.id, req.body.status, {
         ...(req.body.prepMinutes ? { prepMinutes: req.body.prepMinutes } : {}),
+        ...(req.body.deliveryCode ? { deliveryCode: req.body.deliveryCode } : {}),
       });
       return typeof r === 'string' ? fail(reply, r) : await producerView(r, u.id);
     },

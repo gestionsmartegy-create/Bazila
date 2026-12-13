@@ -12,6 +12,7 @@ import { payCashCommission } from '../orders/pay-commission.testutil.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
+import { deliveryCode } from '../orders/confirm-link.js';
 
 const env = {
   NODE_ENV: 'test' as const,
@@ -336,12 +337,28 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
         })
       ).statusCode,
     ).toBe(409);
-    const del = await app.inject({
-      method: 'POST',
-      url: `/v1/me/producer/orders/${o.id}/status`,
-      headers: producer,
-      payload: { status: 'delivered' },
-    });
+    // Code de livraison : l'acheteur le voit (et l'a reçu « en route »), jamais le producteur.
+    const code = deliveryCode(o.id, env.JWT_SECRET);
+    expect(ship.json().deliveryCode).toBeUndefined();
+    const seen = (
+      await app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: buyer })
+    ).json();
+    expect(seen.deliveryCode).toBe(code);
+    expect(seen.agent).toEqual({ name: 'Abdou Ndiaye', phone: '+221779876543' });
+    const inbox = (await app.inject({ method: 'GET', url: '/v1/me/inbox', headers: buyer })).json()
+      .items as { body: string }[];
+    expect(inbox.some((n) => n.body.includes(`Donnez le code ${code}`))).toBe(true);
+    const deliver = (deliveryCode?: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/me/producer/orders/${o.id}/status`,
+        headers: producer,
+        payload: { status: 'delivered', ...(deliveryCode ? { deliveryCode } : {}) },
+      });
+    expect((await deliver()).json()).toEqual({ error: 'delivery_code_required' });
+    const wrong = code === '0000' ? '1111' : '0000';
+    expect((await deliver(wrong)).json()).toEqual({ error: 'delivery_code_invalid' });
+    const del = await deliver(code);
     expect(del.json().status).toBe('delivered');
     const mine = (
       await app.inject({ method: 'GET', url: '/v1/me/orders/' + o.id, headers: buyer })
@@ -593,7 +610,7 @@ describe('commandes et paiements (US-ACH-007..010, US-PROD-009, US-FRA-002)', ()
         method: 'POST',
         url: `/v1/me/producer/orders/${o.id}/status`,
         headers: h,
-        payload: { status },
+        payload: { status, deliveryCode: deliveryCode(o.id, env.JWT_SECRET) },
       });
     const buyerView = async () =>
       (await app.inject({ method: 'GET', url: `/v1/me/orders/${o.id}`, headers: buyer })).json();

@@ -15,6 +15,7 @@ import type { PaymentProvider } from '../payments/provider.js';
 import { MemoryProducerRepo } from '../producer/repo.memory.js';
 import { MemoryStorage } from '../storage/s3.js';
 import { MemoryUsersRepo } from '../users/repo.js';
+import { deliveryCode } from '../orders/confirm-link.js';
 
 const env = {
   NODE_ENV: 'test' as const,
@@ -158,7 +159,7 @@ async function setup(paymentProvider?: PaymentProvider) {
       method: 'POST',
       url: `/v1/me/producer/orders/${id}/status`,
       headers: who.auth,
-      payload: { status },
+      payload: { status, deliveryCode: deliveryCode(id, env.JWT_SECRET) },
     });
   const deliver = async (id: string, who: { auth: Record<string, string> }) => {
     for (const s of ['preparing', 'in_transit', 'delivered'])
