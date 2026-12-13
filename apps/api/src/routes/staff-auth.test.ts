@@ -336,6 +336,75 @@ describe("connexion de l'équipe : email + mot de passe + 2FA (API-WEB-017)", ()
     expect(again.json().setupUrl).toContain('activation=');
     expect(admin.audit.some((a) => a.action === 'staff_access_link')).toBe(true);
   });
+  it('2FA exigée ou non par compte, réglée par un Super Admin sans supprimer le compte', async () => {
+    const app = await appP;
+    await users.addRole(ids.Fatou!, 'super_admin');
+    const sa = {
+      authorization: `Bearer ${await signAccessToken({ userId: ids.Fatou!, roles: ['super_admin'] }, env.JWT_SECRET)}`,
+    };
+    const set2fa = (id: string, required: boolean, headers = sa) =>
+      app.inject({
+        method: 'PUT',
+        url: `/v1/admin/team/${id}/2fa-required`,
+        headers,
+        payload: { required },
+      });
+
+    // Désactivée : connexion par mot de passe seul, application d'authentification effacée.
+    const off = await set2fa(ids.Awa!, false);
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({
+      protection: 'Mot de passe seul',
+      access: { totpRequired: false, totpEnabled: false },
+    });
+    const direct = await login('awa@bazila.sn', PASSWORD);
+    expect(direct.json()).toMatchObject({ step: 'done', userId: ids.Awa });
+    expect(typeof direct.json().accessToken).toBe('string');
+    expect(admin.audit.some((a) => a.action === 'staff_2fa_required')).toBe(true);
+
+    // Un admin ne peut pas le régler ; personne ne règle sa propre 2FA.
+    const awa = {
+      authorization: `Bearer ${await signAccessToken({ userId: ids.Awa!, roles: ['admin'] }, env.JWT_SECRET)}`,
+    };
+    expect((await set2fa(ids.Awa!, true, awa)).statusCode).toBe(403);
+    expect((await set2fa(ids.Fatou!, false)).json()).toEqual({ error: 'self' });
+
+    // Réactivée : nouveau QR code à la prochaine connexion.
+    expect((await set2fa(ids.Awa!, true)).json().access.totpRequired).toBe(true);
+    expect((await login('awa@bazila.sn', PASSWORD)).json().step).toBe('totp_setup');
+
+    // À la création : case « Exiger la 2FA » ; jamais désactivable pour un Super Admin.
+    const inv = await app.inject({
+      method: 'POST',
+      url: '/v1/admin/team/invite',
+      headers: sa,
+      payload: {
+        phone: '+221776000011',
+        email: 'ibou@bazila.sn',
+        role: 'admin',
+        require2fa: false,
+      },
+    });
+    expect(inv.json()).toMatchObject({
+      protection: 'Mot de passe seul',
+      access: { totpRequired: false },
+    });
+    const boss = await app.inject({
+      method: 'POST',
+      url: '/v1/admin/team/invite',
+      headers: sa,
+      payload: {
+        phone: '+221776000012',
+        email: 'khady@bazila.sn',
+        role: 'super_admin',
+        require2fa: false,
+      },
+    });
+    expect(boss.json().access.totpRequired).toBe(true);
+    expect((await set2fa(boss.json().id, false)).json()).toEqual({
+      error: 'super_admin_requires_2fa',
+    });
+  });
   it('mot de passe oublié : email de réinitialisation, réponse identique pour un inconnu', async () => {
     const app = await appP;
     const forgot = (email: string) =>

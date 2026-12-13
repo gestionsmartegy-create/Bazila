@@ -15,6 +15,7 @@ const toCredential = (r: typeof staffCredentials.$inferSelect): StaffCredential 
   totpPendingSecret: r.totpPendingSecret,
   totpEnabledAt: r.totpEnabledAt,
   totpLastStep: r.totpLastStep,
+  totpRequired: r.totpRequired,
   recoveryCodes: r.recoveryCodes ? (JSON.parse(r.recoveryCodes) as string[]) : [],
   passwordUpdatedAt: r.passwordUpdatedAt,
 });
@@ -98,6 +99,24 @@ export class DrizzleStaffCredentialsRepo implements StaffCredentialsRepo {
     await this.db
       .update(staffCredentials)
       .set({ recoveryCodes: JSON.stringify(recoveryHashes), updatedAt: new Date() })
+      .where(eq(staffCredentials.userId, userId));
+  }
+  async setTotpRequired(userId: string, required: boolean) {
+    await this.db
+      .update(staffCredentials)
+      .set(
+        required
+          ? { totpRequired: true, updatedAt: new Date() }
+          : {
+              totpRequired: false,
+              totpSecret: null,
+              totpPendingSecret: null,
+              totpEnabledAt: null,
+              totpLastStep: null,
+              recoveryCodes: null,
+              updatedAt: new Date(),
+            },
+      )
       .where(eq(staffCredentials.userId, userId));
   }
 }

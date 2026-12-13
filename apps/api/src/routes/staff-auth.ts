@@ -107,6 +107,7 @@ export const staffAuthRoutes: FastifyPluginAsyncZod<StaffAuthRoutesOptions> = as
         }),
         response: {
           200: z.discriminatedUnion('step', [
+            z.object({ step: z.literal('done'), accessToken: z.string(), userId: z.string() }),
             z.object({ step: z.literal('totp'), challengeToken: z.string() }),
             z.object({
               step: z.literal('totp_setup'),
@@ -154,6 +155,29 @@ export const staffAuthRoutes: FastifyPluginAsyncZod<StaffAuthRoutesOptions> = as
 
       if (cred.totpSecret)
         return { step: 'totp' as const, challengeToken: await signChallenge(cred.userId, 'totp') };
+
+      // 2FA non exigée par le Super Admin pour ce compte : le mot de passe suffit (jamais pour un
+      // Super Admin).
+      if (!cred.totpRequired && who.role !== 'super_admin') {
+        await opts.audit?.log({
+          adminId: cred.userId,
+          action: 'staff_login',
+          targetUserId: null,
+          details: JSON.stringify({
+            role: who.role,
+            method: 'password',
+            device: deviceNameFrom(req.headers['user-agent']),
+          }),
+        });
+        return {
+          step: 'done' as const,
+          accessToken: await signAccessToken(
+            { userId: cred.userId, roles: who.user.roles },
+            opts.jwtSecret,
+          ),
+          userId: cred.userId,
+        };
+      }
 
       // Premier accès (ou 2FA réinitialisée) : nouveau secret à scanner, confirmé par un premier code.
       const secret = newTotpSecret();

@@ -156,11 +156,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
               : 'Réseau opérationnel'
             : missing.length
               ? `${STEP_LABEL[missing[0]!]} : ${k.checks.find((c) => c.step === missing[0])?.note ?? 'à contrôler'}`
-              : !k.ninea
-                ? 'NINEA à renseigner'
-                : 'Prêt pour activation',
+              : 'Prêt pour activation',
       ninea: k.ninea ?? null,
-      canActivate: k.networkStatus !== 'actif' && missing.length === 0 && Boolean(k.ninea),
+      canActivate: k.networkStatus !== 'actif' && missing.length === 0,
       updatedAt: (lastCheck?.updatedAt ?? k.activatedAt ?? k.createdAt).toISOString(),
     };
   };
@@ -209,10 +207,6 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       const blockers = [];
       for (const k of all.filter((x) => x.networkStatus !== 'actif')) {
         const m = blocking(k)[0];
-        if (!m && !k.ninea) {
-          blockers.push({ kioskId: k.id, label: 'NINEA manquant', detail: k.name });
-          continue;
-        }
         if (m)
           blockers.push({
             kioskId: k.id,
@@ -356,7 +350,6 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       if (k.networkStatus === 'actif') return reply.code(409).send({ error: 'already_active' });
       const missing = blocking(k);
       if (missing.length) return reply.code(409).send({ error: 'blocked', missing });
-      if (!k.ninea) return reply.code(409).send({ error: 'ninea_missing' });
       const me = getStaff(req).user.id;
       const now = new Date();
       await opts.network.setCheck(k.id, 'activation', 'ok', 'Accord final', me);
@@ -874,9 +867,11 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
   /** Accès à la console : email, 2FA par application, codes de secours restants (API-WEB-017). */
   const accessOf = async (userId: string) => {
     const c = await opts.credentials.findByUserId(userId);
+    const u = await opts.users.findById(userId);
     const access = {
       email: c?.email ?? null,
       totpEnabled: Boolean(c?.totpSecret),
+      totpRequired: Boolean(u?.roles.includes('super_admin')) || (c?.totpRequired ?? true),
       recoveryCodesLeft: c?.totpSecret ? c.recoveryCodes.length : 0,
     };
     return {
@@ -885,7 +880,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
         ? 'Aucun accès'
         : access.totpEnabled
           ? 'Mot de passe + 2FA'
-          : 'Activation en attente',
+          : !access.totpRequired
+            ? 'Mot de passe seul'
+            : 'Activation en attente',
     };
   };
   /**
@@ -970,6 +967,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           firstName: z.string().trim().min(1).max(40).optional(),
           lastName: z.string().trim().min(1).max(40).optional(),
           email: z.string().trim().toLowerCase().email().max(254),
+          require2fa: z.boolean().default(true),
         }),
       },
     },
@@ -988,8 +986,14 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
           roles: [b.role],
         });
       else await opts.users.addRole(u.id, b.role);
-      await log(getStaff(req).user.id, 'staff_invited', u.id, { role: b.role, email: b.email });
+      const require2fa = b.require2fa || b.role === 'super_admin';
+      await log(getStaff(req).user.id, 'staff_invited', u.id, {
+        role: b.role,
+        email: b.email,
+        require2fa,
+      });
       const link = await issueAccess(u, b.email, true);
+      await opts.credentials.setTotpRequired(u.id, require2fa);
       return reply
         .code(201)
         .send({ ...(await teamDto((await opts.users.findById(u.id))!, [])), ...link });
@@ -1096,6 +1100,32 @@ export const adminOpsRoutes: FastifyPluginAsyncZod<AdminOpsRoutesOptions> = asyn
       await opts.credentials.setPassword(u.id, c.email, c.passwordHash, true);
       const devices = await revokeDevices(u.id);
       await log(me, 'staff_2fa_reset', u.id, { devices });
+      return teamDto(u, await opts.admin.listRecentAudit(2000));
+    },
+  );
+
+  // 2FA exigée ou non pour ce compte, sans le supprimer. La désactiver efface l'application
+  // d'authentification ; la réactiver impose un nouveau QR code à la prochaine connexion. Toujours
+  // exigée pour un Super Admin.
+  app.put(
+    '/team/:id/2fa-required',
+    {
+      preHandler: g('roles.manage'),
+      schema: { params: z.object({ id: z.string() }), body: z.object({ required: z.boolean() }) },
+    },
+    async (req, reply) => {
+      const me = getStaff(req).user.id;
+      if (req.params.id === me) return reply.code(409).send({ error: 'self' });
+      const u = await opts.users.findById(req.params.id);
+      if (!u || !staffRoleOf(u.roles)) return reply.code(404).send({ error: 'not_found' });
+      if (!req.body.required && u.roles.includes('super_admin'))
+        return reply.code(409).send({ error: 'super_admin_requires_2fa' });
+      const c = await opts.credentials.findByUserId(u.id);
+      if (!c) return reply.code(409).send({ error: 'no_access' });
+      if (c.totpRequired !== req.body.required) {
+        await opts.credentials.setTotpRequired(u.id, req.body.required);
+        await log(me, 'staff_2fa_required', u.id, { required: req.body.required });
+      }
       return teamDto(u, await opts.admin.listRecentAudit(2000));
     },
   );
