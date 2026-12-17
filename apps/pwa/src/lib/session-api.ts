@@ -37,7 +37,9 @@ const bearer = (t: string | null) => (t ? { Authorization: `Bearer ${t}` } : {})
 
 /** US-AUTH-001 / 007 · Comptes mémorisés sur cet appareil, le plus récent en premier. */
 export const getRememberedAccounts = () =>
-  api<{ accounts: RememberedAccount[] }>('/v1/auth/session').then((r) => r.accounts);
+  api<{ accounts: RememberedAccount[] }>('/v1/auth/session', { timeoutMs: 5_000 }).then(
+    (r) => r.accounts,
+  );
 /** Oublie un compte, ou tous les comptes de l'appareil sans userId. */
 export const forgetAccount = (userId?: string) =>
   api<null>('/v1/auth/forget', userId ? { json: { userId } } : { method: 'POST' });
