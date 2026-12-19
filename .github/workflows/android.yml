@@ -19,7 +19,7 @@ on:
       api_url:
         description: "API utilisée par l'app"
         required: true
-        default: 'https://api-bazila.2-24-110-184.sslip.io'
+        default: 'https://bazila.sn/api'
 concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   apk:
@@ -36,7 +36,7 @@ jobs:
       - name: Build natif et synchronisation Capacitor
         working-directory: apps/pwa
         env:
-          VITE_API_URL: https://api-bazila.2-24-110-184.sslip.io
+          VITE_API_URL: https://bazila.sn/api
           VITE_APP_VERSION: ${{ github.sha }}
         run: pnpm build:native && pnpm exec cap sync android
       - name: APK de debug
