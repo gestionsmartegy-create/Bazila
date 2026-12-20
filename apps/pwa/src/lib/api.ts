@@ -14,8 +14,14 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
-  const { json, ...rest } = init ?? {};
+/** Délai max d'une requête : un réseau qui ne répond pas ne doit jamais figer un écran. */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
+export async function api<T>(
+  path: string,
+  init?: RequestInit & { json?: unknown; timeoutMs?: number },
+): Promise<T> {
+  const { json, timeoutMs = REQUEST_TIMEOUT_MS, ...rest } = init ?? {};
   const device = nativeDeviceToken();
   const req: RequestInit = {
     ...rest,
@@ -28,8 +34,16 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     credentials: 'include',
   };
   if (json !== undefined) req.body = JSON.stringify(json);
-  const res = await fetch(`${BASE}${path}`, req);
-  const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, body);
-  return body as T;
+  // AbortController plutôt qu'AbortSignal.timeout : ce dernier manque aux WebView iOS < 16.
+  const ctrl = rest.signal ? null : new AbortController();
+  if (ctrl) req.signal = ctrl.signal;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : undefined;
+  try {
+    const res = await fetch(`${BASE}${path}`, req);
+    const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, body);
+    return body as T;
+  } finally {
+    clearTimeout(timer);
+  }
 }

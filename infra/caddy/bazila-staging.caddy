@@ -77,6 +77,12 @@ vitrine-bazila.2-24-110-184.sslip.io {
 
 # Domaine public de la vitrine Bazila.
 bazila.sn {
+    # API pour les apps mobiles : un domaine propre, car des réseaux filtrent *.sslip.io
+    # (rejet App Store, décembre 2026 : aucune requête de l'examinateur n'atteignait l'API).
+    handle_path /api/* {
+        reverse_proxy 127.0.0.1:3001
+    }
+
     root * /opt/bazila/vitrine
     encode zstd gzip
     header {
